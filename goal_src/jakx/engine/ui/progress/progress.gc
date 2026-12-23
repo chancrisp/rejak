@@ -1,0 +1,14 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; name: progress.gc
+;; name in dgo: progress
+;; dgos: ENGINE, GAME
+
+;; DECOMP BEGINS
+
+(kmemopen global "progress-data")
+
+(define *progress-process* (the-as (pointer process) #f))
+
+(kmemclose)

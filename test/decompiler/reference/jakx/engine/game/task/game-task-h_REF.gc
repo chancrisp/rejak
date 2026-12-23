@@ -1,0 +1,570 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition for symbol *net-play-mode-names*, type (array symbol)
+(define *net-play-mode-names* (new 'static 'boxed-array :type symbol
+                                'race
+                                'deathrace
+                                'timebox
+                                'timetrial
+                                'deathmatch
+                                'hunt
+                                'collect
+                                'ctf
+                                'reversi
+                                'team-deathmatch
+                                'football
+                                'artifact
+                                'king-of-hill
+                                'rushhour
+                                'assassin
+                                'training
+                                'training2
+                                'boss-battle
+                                'artist
+                                'invalid
+                                'intro-b
+                                )
+        )
+
+;; definition for symbol *net-play-mode-text-ids*, type (pointer text-id)
+(define *net-play-mode-text-ids* (new 'static 'array text-id 24
+                                   (text-id task-circuit-race)
+                                   (text-id task-death-race)
+                                   (text-id task-freeze-rally)
+                                   (text-id task-time-trial)
+                                   (text-id task-deathmatch)
+                                   (text-id task-sport-hunt)
+                                   (text-id task-collectathon)
+                                   (text-id task-capture)
+                                   (text-id task-reversi)
+                                   (text-id task-team-deathmatch)
+                                   (text-id task-turbo-dash)
+                                   (text-id task-artifact-race)
+                                   (text-id task-tag-2)
+                                   (text-id task-rush-hour)
+                                   (text-id task-assassin)
+                                   (text-id task-learn-to-drive)
+                                   (text-id task-learn-to-drive)
+                                   (text-id task-yet-more-training)
+                                   (text-id text-0000)
+                                   (text-id text-0000)
+                                   (text-id text-0000)
+                                   (text-id text-0000)
+                                   (text-id text-0000)
+                                   (text-id text-0000)
+                                   )
+        )
+
+;; definition for symbol *net-play-mode-icon-string*, type (array string)
+(define *net-play-mode-icon-string* (new 'static 'boxed-array :type string
+                                      "amode-icon-crace-01"
+                                      "amode-icon-drace-01"
+                                      "amode-icon-ttrial-01"
+                                      "amode-icon-ttrial-01"
+                                      "amode-icon-dmatch-01"
+                                      "amode-icon-shunt-01"
+                                      "common-white"
+                                      "amode-icon-cflag-01"
+                                      "common-white"
+                                      "common-white"
+                                      "amode-icon-derby-01"
+                                      "amode-icon-arace-01"
+                                      "common-white"
+                                      "amode-icon-rhour-01"
+                                      "common-white"
+                                      "common-white"
+                                      "common-white"
+                                      "common-white"
+                                      "common-white"
+                                      "common-white"
+                                      )
+        )
+
+;; definition of type task-level-info
+(deftype task-level-info (structure)
+  ((flags                task-level-info-flag)
+   (text-id              text-id)
+   (venue-text-id        text-id)
+   (caps-text-id         text-id)
+   (tex-name             string)
+   (race-mesh-name       string)
+   (race-banner-name     string)
+   (race-ai-tuning-name  string)
+   )
+  )
+
+;; definition for method 3 of type task-level-info
+(defmethod inspect ((this task-level-info))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this 'task-level-info)
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Ttext-id: ~D~%" (-> this text-id))
+  (format #t "~1Tvenue-text-id: ~D~%" (-> this venue-text-id))
+  (format #t "~1Tcaps-text-id: ~D~%" (-> this caps-text-id))
+  (format #t "~1Ttex-name: ~A~%" (-> this tex-name))
+  (format #t "~1Trace-mesh-name: ~A~%" (-> this race-mesh-name))
+  (format #t "~1Trace-banner-name: ~A~%" (-> this race-banner-name))
+  (format #t "~1Trace-ai-tuning-name: ~A~%" (-> this race-ai-tuning-name))
+  (label cfg-4)
+  this
+  )
+
+;; definition for symbol *task-level*, type (array symbol)
+(define *task-level* (new 'static 'boxed-array :type symbol
+                       'default
+                       'brdroom
+                       'jungle
+                       'snow
+                       'kras
+                       'canyon
+                       'canspar
+                       'temple
+                       'spartem
+                       'haven
+                       'havjung
+                       'havsew
+                       'havtour
+                       'ice
+                       'sewer
+                       'coliseum
+                       'desarena
+                       'snobowl
+                       'cliffs
+                       'spargus
+                       'spatour
+                       'docks
+                       'dockkra
+                       'dromdoc
+                       'kcross
+                       'peak
+                       'iceberg
+                       'icepass
+                       'drome
+                       'kratour
+                       'icetour
+                       'desisle
+                       'atoll
+                       'fort
+                       'garage
+                       'hiphog
+                       'eight
+                       'eightb
+                       'rustyh
+                       'curve
+                       'andrew
+                       'ben
+                       'test
+                       'city
+                       'artist
+                       )
+        )
+
+;; definition for symbol *task-level-info*, type (array task-level-info)
+(define *task-level-info* (new 'static 'boxed-array :type task-level-info
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id menu2-forbidden-jungle)
+                              :venue-text-id (text-id task-venue-forbidden-jungle-desc)
+                              :caps-text-id (text-id task-forbidden-jungle)
+                              :tex-name "icon-jungle"
+                              :race-mesh-name "race-mesh-25"
+                              :race-banner-name "race-banner-4"
+                              :race-ai-tuning-name "*jungle-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-frozen-speedway)
+                              :venue-text-id (text-id task-venue-frozen-speedway-desc)
+                              :caps-text-id (text-id task-frozen-speedway-caps)
+                              :tex-name "icon-snow"
+                              :race-mesh-name "race-mesh-26"
+                              :race-banner-name "race-banner-2"
+                              :race-ai-tuning-name "*snow-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id menu2-kras-city)
+                              :venue-text-id (text-id task-venue-kras-city-desc)
+                              :caps-text-id (text-id task-kras-city)
+                              :tex-name "icon-kras"
+                              :race-mesh-name "race-mesh-22"
+                              :race-banner-name "race-banner-3"
+                              :race-ai-tuning-name "*kras-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-canyon-run)
+                              :venue-text-id (text-id task-venue-canyon-run-desc)
+                              :caps-text-id (text-id task-canyon-run-caps)
+                              :tex-name "icon-canyon"
+                              :race-mesh-name "race-mesh-41"
+                              :race-banner-name "race-banner-12"
+                              :race-ai-tuning-name "*canyon-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-beachfront-drive-2)
+                              :venue-text-id (text-id task-venue-beachfront-drive-desc)
+                              :caps-text-id (text-id task-beachfront-drive)
+                              :tex-name "icon-canspar"
+                              :race-mesh-name "race-mesh-42"
+                              :race-banner-name "race-banner-9"
+                              :race-ai-tuning-name "*canspar-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-precursor-temple)
+                              :venue-text-id (text-id task-venue-precursor-temple-desc)
+                              :caps-text-id (text-id task-precursor-temple-caps)
+                              :tex-name "icon-temple"
+                              :race-mesh-name "race-mesh-55"
+                              :race-banner-name "race-banner-20"
+                              :race-ai-tuning-name "*temple-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-badland-sanctuary-2)
+                              :venue-text-id (text-id task-venue-badland-sanctuary-desc)
+                              :caps-text-id (text-id task-badland-sanctuary)
+                              :tex-name "icon-spartem"
+                              :race-mesh-name "race-mesh-56"
+                              :race-banner-name "race-banner-21"
+                              :race-ai-tuning-name "*spartem-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-haven-city)
+                              :venue-text-id (text-id task-venue-haven-city-desc)
+                              :caps-text-id (text-id task-haven-city-caps)
+                              :tex-name "icon-haven"
+                              :race-mesh-name "race-mesh-27"
+                              :race-banner-name "race-banner-5"
+                              :race-ai-tuning-name "*haven-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-city-outskirts)
+                              :venue-text-id (text-id task-venue-city-outskirts-desc)
+                              :caps-text-id (text-id task-city-outskirts-caps)
+                              :tex-name "icon-havjung"
+                              :race-mesh-name "race-mesh-31"
+                              :race-banner-name "race-banner-6"
+                              :race-ai-tuning-name "*havjung-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-waterworks-circuit-2)
+                              :venue-text-id (text-id task-venue-waterworks-circuit-desc)
+                              :caps-text-id (text-id task-waterworks-circuit)
+                              :tex-name "icon-havsew"
+                              :race-mesh-name "race-mesh-40"
+                              :race-banner-name "race-banner-8"
+                              :race-ai-tuning-name "*havsew-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-eastern-tour-2)
+                              :venue-text-id (text-id task-venue-eastern-tour-desc)
+                              :caps-text-id (text-id task-eastern-tour)
+                              :tex-name "icon-havtour"
+                              :race-mesh-name "race-mesh-50"
+                              :race-banner-name "race-banner-10"
+                              :race-ai-tuning-name "*havtour-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-icebound-citadel-2)
+                              :venue-text-id (text-id task-venue-icebound-citadel-desc)
+                              :caps-text-id (text-id task-icebound-citadel)
+                              :tex-name "icon-ice"
+                              :race-mesh-name "race-mesh-66"
+                              :race-banner-name "race-banner-18"
+                              :race-ai-tuning-name "*ice-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-sewer-raceway)
+                              :venue-text-id (text-id task-venue-sewer-raceway-desc)
+                              :caps-text-id (text-id task-sewer-raceway-caps)
+                              :tex-name "icon-sewer"
+                              :race-mesh-name "race-mesh-37"
+                              :race-banner-name "race-banner-11"
+                              :race-ai-tuning-name "*sewer-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-mar-coliseum)
+                              :venue-text-id (text-id task-venue-mar-coliseum-desc)
+                              :caps-text-id (text-id task-mar-coliseum-caps)
+                              :tex-name "icon-coliseum"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-desert-arena)
+                              :venue-text-id (text-id task-venue-desert-arena-desc)
+                              :caps-text-id (text-id task-desert-arena-caps)
+                              :tex-name "icon-desert"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-ice-pit)
+                              :venue-text-id (text-id task-venue-ice-pit-desc)
+                              :caps-text-id (text-id task-ice-pit-caps)
+                              :tex-name "icon-snobowl"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id menu2-clifftop-battlefield)
+                              :venue-text-id (text-id task-venue-clifftop-battlefield-desc)
+                              :caps-text-id (text-id task-clifftop-battlefield)
+                              :tex-name "icon-cliffs"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-spargus-city-2)
+                              :venue-text-id (text-id task-venue-spargus-city-desc)
+                              :caps-text-id (text-id task-spargus-city)
+                              :tex-name "icon-spargus"
+                              :race-mesh-name "race-mesh-38"
+                              :race-banner-name "race-banner-7"
+                              :race-ai-tuning-name "*spargus-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-northern-tour)
+                              :venue-text-id (text-id task-venue-northern-tour-desc)
+                              :caps-text-id (text-id task-northern-tour-caps)
+                              :tex-name "icon-spatour"
+                              :race-mesh-name "race-mesh-79"
+                              :race-banner-name "race-banner-15"
+                              :race-ai-tuning-name "*spatour-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-loading-docks)
+                              :venue-text-id (text-id task-venue-loading-docks-desc)
+                              :caps-text-id (text-id task-loading-docks-caps)
+                              :tex-name "icon-docks"
+                              :race-mesh-name "race-mesh-44"
+                              :race-banner-name "race-banner-13"
+                              :race-ai-tuning-name "*docks-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-waterfront-loop-2)
+                              :venue-text-id (text-id task-venue-waterfront-loop-desc)
+                              :caps-text-id (text-id task-waterfront-loop)
+                              :tex-name "icon-dockkra"
+                              :race-mesh-name "race-mesh-45"
+                              :race-banner-name "race-banner-14"
+                              :race-ai-tuning-name "*dockkra-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-seaport-strip)
+                              :venue-text-id (text-id task-venue-seaport-strip-desc)
+                              :caps-text-id (text-id task-seaport-strip-caps)
+                              :tex-name "icon-dromdoc"
+                              :race-mesh-name "race-mesh-73"
+                              :race-banner-name "race-banner-19"
+                              :race-ai-tuning-name "*dromdoc-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id menu2-dirt-stadium)
+                              :venue-text-id (text-id task-venue-dirt-stadium-desc)
+                              :caps-text-id (text-id task-dirt-stadium)
+                              :tex-name "icon-kcross"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-mountaintop-highway-2)
+                              :venue-text-id (text-id task-venue-mountaintop-highway-desc)
+                              :caps-text-id (text-id task-mountaintop-highway)
+                              :tex-name "icon-peak"
+                              :race-mesh-name "race-mesh-69"
+                              :race-banner-name "race-banner-23"
+                              :race-ai-tuning-name "*peak-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-glacier-alley-2)
+                              :venue-text-id (text-id task-venue-glacier-alley-desc)
+                              :caps-text-id (text-id task-glacier-alley)
+                              :tex-name "icon-iceberg"
+                              :race-mesh-name "race-mesh-64"
+                              :race-banner-name "race-banner-22"
+                              :race-ai-tuning-name "*iceberg-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-timberline-track-2)
+                              :venue-text-id (text-id task-venue-timberline-track-desc)
+                              :caps-text-id (text-id task-timberline-track)
+                              :tex-name "icon-icepass"
+                              :race-mesh-name "race-mesh-63"
+                              :race-banner-name "race-banner-25"
+                              :race-ai-tuning-name "*icepass-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-dethdrome-2)
+                              :venue-text-id (text-id task-venue-dethdrome-desc)
+                              :caps-text-id (text-id task-dethdrome)
+                              :tex-name "icon-drome"
+                              :race-mesh-name "race-mesh-72"
+                              :race-banner-name "race-banner-16"
+                              :race-ai-tuning-name "*drome-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-western-tour)
+                              :venue-text-id (text-id task-venue-western-tour-desc)
+                              :caps-text-id (text-id task-western-tour-caps)
+                              :tex-name "icon-kratour"
+                              :race-mesh-name "race-mesh-76"
+                              :race-banner-name "race-banner-24"
+                              :race-ai-tuning-name "*kratour-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-southern-tour)
+                              :venue-text-id (text-id task-venue-southern-tour-desc)
+                              :caps-text-id (text-id task-southern-tour-caps)
+                              :tex-name "icon-icetour"
+                              :race-mesh-name "race-mesh-84"
+                              :race-banner-name "race-banner-26"
+                              :race-ai-tuning-name "*icetour-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-wasteland-isle-2)
+                              :venue-text-id (text-id task-venue-wasteland-isle-desc)
+                              :caps-text-id (text-id task-wasteland-isle)
+                              :tex-name "icon-desisle"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-atoll-arena)
+                              :venue-text-id (text-id task-venue-atoll-arena-desc)
+                              :caps-text-id (text-id task-atoll-arena-caps)
+                              :tex-name "icon-atoll"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :text-id (text-id task-marauder-fortress)
+                              :caps-text-id (text-id task-marauder-fortress-caps)
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name "race-mesh-1"
+                              :race-banner-name ""
+                              :race-ai-tuning-name "*generic-ai-tuning*"
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            (new 'static 'task-level-info
+                              :tex-name "common-white"
+                              :race-mesh-name ""
+                              :race-banner-name ""
+                              :race-ai-tuning-name ""
+                              )
+                            )
+        )
+
+;; definition for symbol *driver-list-cup1*, type (array uint8)
+(define *driver-list-cup1* (new 'static 'boxed-array :type uint8 #xb #xa #x1 #x5 #x7 #x9 #x6))
+
+;; definition for symbol *driver-list-cup1-gp*, type (array uint8)
+(define *driver-list-cup1-gp* (new 'static 'boxed-array :type uint8 #xb #xa #x1 #x5 #x7))
+
+;; definition for symbol *driver-list-cup1-temp*, type (array uint8)
+(define *driver-list-cup1-temp* (new 'static 'boxed-array :type uint8 #x1 #x5 #xa #x9 #x6))
+
+;; definition for symbol *driver-list-cup2*, type (array uint8)
+(define *driver-list-cup2* (new 'static 'boxed-array :type uint8 #x3))
+
+;; definition for symbol *driver-list-cup2-gp*, type (array uint8)
+(define *driver-list-cup2-gp* (new 'static 'boxed-array :type uint8 #x3 #x1 #xb #xa #x7))
+
+;; definition for symbol *driver-list-cup3*, type (array uint8)
+(define *driver-list-cup3* (new 'static 'boxed-array :type uint8 #x2 #xd))
+
+;; definition for symbol *driver-list-cup3-capture*, type (array uint8)
+(define *driver-list-cup3-capture* (new 'static 'boxed-array :type uint8 #xb #x1 #x3 #xa #x7))
+
+;; definition for symbol *driver-list-cup3-gp*, type (array uint8)
+(define *driver-list-cup3-gp* (new 'static 'boxed-array :type uint8 #x2 #xb #xd #x3 #xa))
+
+;; definition for symbol *driver-list-cup4-capture*, type (array uint8)
+(define *driver-list-cup4-capture* (new 'static 'boxed-array :type uint8 #xb #x1 #x2 #xa #x7))
+
+;; definition for symbol *driver-list-cup4-gp*, type (array uint8)
+(define *driver-list-cup4-gp* (new 'static 'boxed-array :type uint8 #x13 #x2 #xb #x3 #x4))
+
+;; definition for symbol *driver-list-boss*, type (array uint8)
+(define *driver-list-boss* (new 'static 'boxed-array :type uint8 #x13))
+
+;; definition for symbol *driver-list-training*, type (array uint8)
+(define *driver-list-training* (new 'static 'boxed-array :type uint8 #x5 #x6 #x7 #xb))

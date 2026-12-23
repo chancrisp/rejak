@@ -1,0 +1,61 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; name: net-predict-h.gc
+;; name in dgo: net-predict-h
+;; dgos: ENGINE, GAME
+
+;; +++net-predictor-flag
+(defenum net-predictor-flag
+  :type uint8
+  :bitfield #t
+  (snapped 0)
+  (stale 1)
+  )
+;; ---net-predictor-flag
+
+;; DECOMP BEGINS
+
+(deftype net-predictor-simple-state (structure)
+  ((time    int32)
+   (pos     vector      :inline)
+   (vel     vector      :inline)
+   (rot     quaternion  :inline)
+   (angvel  vector      :inline)
+   )
+  )
+
+
+(deftype net-predictor-simple (structure)
+  ((last-net           net-predictor-simple-state  :inline)
+   (extrapolated       net-predictor-simple-state  :inline)
+   (active             net-predictor-simple-state  :inline)
+   (vel-scale          vector                      :inline)
+   (angvel-scale       vector                      :inline)
+   (min-delay          int32)
+   (max-delay          int32)
+   (pos-err-thresh     float)
+   (rot-err-thresh     float)
+   (pos-track-factor   float)
+   (vel-track-factor   float)
+   (max-extrapolation  int32)
+   (error-snap         float)
+   (flags              net-predictor-flag)
+   )
+  (:methods
+    (init! (_type_ vector quaternion) none)
+    (write-state (_type_ mem-buffer) none)
+    (read-state (_type_ mem-buffer int) none)
+    (needs-send? (_type_) symbol)
+    (update! (_type_) none)
+    (extrapolate-from-last-net! (_type_) none)
+    (extrapolate-with-collision! (_type_) none)
+    (track-extrapolated! (_type_) none)
+    (snap-to-last-net! (_type_) none)
+    )
+  )
+
+
+(deftype net-predictor-sphcol (net-predictor-simple)
+  ()
+  )

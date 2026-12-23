@@ -1,0 +1,256 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; name: process-nettable-h.gc
+;; name in dgo: process-nettable-h
+;; dgos: ENGINE, GAME
+
+;; +++net-flag
+(defenum net-flag
+  :type uint64
+  :bitfield #t
+  (registered 0)
+  (updated 1)
+  )
+;; ---net-flag
+
+(declare-type net-process-class-info structure)
+
+(define-extern write-msg-map-rec (function type net-process-class-info none))
+
+;; DECOMP BEGINS
+
+(deftype net-process-class-info (structure)
+  ((msg-map            (array symbol))
+   (msg-count          int32)
+   (send-packet-count  int32)
+   (recv-packet-count  int32)
+   (send-byte-count    int32)
+   (recv-byte-count    int32)
+   (owner-type         type)
+   )
+  )
+
+
+(define *net-process-class-count* 0)
+
+(define *net-process-class-array*
+  (new 'static 'boxed-array :type net-process-class-info :length 0 :allocated-length 96)
+  )
+
+(define *net-process-class-names* (the-as (pointer symbol) (new 'static 'array uint32 95
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             #x0
+                                                             )
+                                                           )
+        )
+
+;; WARN: Function net-process-class-register has a return type of none, but the expression builder found a return statement.
+(defun net-process-class-register ((arg0 net-process-class-info))
+  (dotimes (v1-0 *net-process-class-count*)
+    (when (= (-> *net-process-class-names* v1-0) (-> arg0 owner-type symbol))
+      (set! (-> *net-process-class-array* v1-0) arg0)
+      (return #f)
+      )
+    )
+  (when (>= *net-process-class-count* 96)
+    (format 0 "net-process-class-count limit exceeded~%")
+    (break!)
+    0
+    )
+  (set! (-> *net-process-class-array* *net-process-class-count*) arg0)
+  (set! (-> *net-process-class-names* *net-process-class-count*) (-> arg0 owner-type symbol))
+  (set! *net-process-class-count* (+ *net-process-class-count* 1))
+  0
+  (none)
+  )
+
+(deftype net-process-id (uint16)
+  ((id  uint16 :offset   0 :size  10)
+   (msg uint8  :offset  10 :size   6)
+   )
+  )
+
+(deftype proximity-ownership-params (basic)
+  ((ownable-radius           float)
+   (force-local              symbol)
+   (last-ownership-req-time  int32)
+   (min-ownership-req-delay  int32)
+   (consider-ai-players      symbol)
+   )
+  (:methods
+    (init! (_type_) none)
+    )
+  )
+
+
+(deftype process-nettable (process)
+  ((owner-idx             int8)
+   (net-flags             net-flag)
+   (desired-owner-idx     int8)
+   (net-id                uint16)
+   (jump-in-send-pending  uint16)
+   (prox                  proximity-ownership-params)
+   (owner-link            list-link  :inline)
+   (active-link           list-link  :inline)
+   )
+  (:methods
+    (write-create-data (_type_ mem-buffer) none)
+    (on-owner-change (_type_) none)
+    (handle-net-msg (_type_ symbol mem-buffer int) none)
+    (on-destroy (_type_ mem-buffer) none)
+    (on-destroy-silent (_type_) none)
+    (on-owner-left (_type_) none)
+    (update-desired-owner (_type_) none)
+    (owner-is-local? (_type_) symbol)
+    (unowned? (_type_) symbol)
+    (has-owner? (_type_) symbol)
+    (registered? (_type_) symbol)
+    (set-desired-owner (_type_ int symbol) none)
+    (alloc-msg (_type_ symbol) mem-buffer)
+    (free-msg (_type_ mem-buffer) none)
+    (send-msg (_type_ mem-buffer int int) none)
+    (unregister (_type_ symbol mem-buffer) object)
+    (update-proximity-ownership (_type_ vector) none)
+    (link-entity-more-perm (_type_ entity-actor) none)
+    (unlink-entity-more-perm (_type_ entity-actor) none)
+    (register (_type_ int int) none)
+    (init-remote (_type_ mem-buffer) none)
+    (post-init-remote (_type_) none)
+    (write-msg-map (_type_ net-process-class-info) none)
+    (msg-map-val->idx (_type_ symbol) int)
+    (msg-map-idx->val (_type_ int) symbol)
+    (get-class-info (_type_) net-process-class-info)
+    (spawn-remote (_type_ mem-buffer) process)
+    )
+  )
+
+
+(defmethod write-msg-map ((this process-nettable) (arg0 net-process-class-info))
+  (set! (-> arg0 msg-map 0) 'create)
+  (set! (-> arg0 msg-map 1) 'destroy)
+  (set! (-> arg0 msg-map 2) 'destroy-silent)
+  (set! (-> arg0 msg-map 3) 'ownership-request)
+  (set! (-> arg0 msg-map 4) 'ownership-update)
+  (set! (-> arg0 msg-map 5) 'ownership-reject)
+  (set! (-> arg0 msg-map 6) 'please-describe)
+  (set! (-> arg0 msg-map 7) 'state)
+  (set! (-> arg0 msg-count) 8)
+  0
+  (none)
+  )
+
+;; og:preserve-this manually must be made a recursive function
+(defun-recursive write-msg-map-rec none ((arg0 type) (arg1 net-process-class-info))
+  (let* ((s3-0 37)
+         (s5-0 (the-as (function process-nettable net-process-class-info none) (-> arg0 method-table s3-0)))
+         )
+    (cond
+      ((= arg0 process-nettable)
+       (set! (-> arg1 msg-count) 0)
+       (s5-0 (the-as process-nettable #f) arg1)
+       )
+      (else
+        (write-msg-map-rec (-> arg0 parent) arg1)
+        (if (!= (-> arg0 parent method-table s3-0) s5-0)
+            (s5-0 (the-as process-nettable #f) arg1)
+            )
+        )
+      )
+    )
+  0
+  (none)
+  )

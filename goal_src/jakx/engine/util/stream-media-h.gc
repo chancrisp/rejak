@@ -1,0 +1,10 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; name: stream-media-h.gc
+;; name in dgo: stream-media-h
+;; dgos: ENGINE, GAME
+
+(define-extern init-stream-media-params (function net-stream-media-params object))
+
+;; DECOMP BEGINS

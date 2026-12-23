@@ -1,0 +1,24 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; name: texture-finish.gc
+;; name in dgo: texture-finish
+;; dgos: ART, GAME
+
+;; DECOMP BEGINS
+
+(setup-font-texture *texture-pool*)
+
+(init! *sky-texture-anim-array*)
+
+(init! *ocean-texture-anim-array*)
+
+(init! *default-pris-texture-anim-array*)
+
+(init! *default-car-texture-anim-array*)
+
+(init! *default-water-texture-anim-array*)
+
+(init! *default-hud-texture-anim-array*)
+
+(kmemclose)
