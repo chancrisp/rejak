@@ -754,7 +754,11 @@
   (set-width! arg0 300)
   (set-height! arg0 40)
   (set! (-> arg0 flags) (font-flags shadow kerning middle middle-vert large))
-  (print-game-text-scaled (lookup-text! *common-text* (text-id quit?) #f) (-> this transition-percentage-invert) arg0 128)
+  (let ((prompt (text-id quit?)))
+    (#when PC_PORT
+      (when (= (-> this display-state) (progress-screen quit))
+        (set! prompt (text-id return-to-title?))))
+    (print-game-text-scaled (lookup-text! *common-text* prompt #f) (-> this transition-percentage-invert) arg0 128))
   0
   (none))
 

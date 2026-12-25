@@ -22,6 +22,7 @@ internal static class EditionChecks
     private static readonly HashSet<string> KnownJak1SettingsKeys = new(StringComparer.Ordinal)
     {
         "fps",
+        "camera-distance",
         "window-size",
         "smooth-movement?",
         "game-size",
@@ -131,6 +132,7 @@ internal static class EditionChecks
             ("ProfilePaths_AbsoluteDistinctAndReadOnly", TestProfilePathsAbsoluteDistinctAndReadOnly),
             ("Reimagined_TerrainDetailIsChildOnly", TestTerrainDetailIsolation),
             ("Read_ReadOnlyDefaultsAndReasonableValues", TestReadReadOnlyDefaultsAndReasonableValues),
+            ("Camera_Settings", TestCameraSettings),
             ("SmoothMovement_OptIn", TestSmoothMovement),
             ("SaveAndRead_RoundTripAndGoalSyntax", TestSaveAndReadRoundTripAndGoalSyntax),
             ("SaveAndRead_CultureInvariantFloatFormatting", TestCultureInvariantFloatFormatting),
@@ -226,7 +228,7 @@ internal static class EditionChecks
         AssertEqual(1, faithful.Msaa, "Faithful default Msaa (PC_DEFAULT_MSAA is 1 = off)");
         AssertFloatNear(0.3f, faithful.Deadzone, 0.001f, "Faithful default Deadzone (stock stick-deadzone is 0.3)");
         AssertEqual(false, faithful.Subtitles, "Faithful default Subtitles (retail default is #f)");
-        AssertEqual(true, faithful.InvertCameraX, "Faithful default InvertCameraX (original third-camera-h-inverted? is #t)");
+        AssertEqual(false, faithful.InvertCameraX, "New Faithful profiles use the modern horizontal camera");
         AssertEqual(false, faithful.VSync, "New Faithful profile VSync");
 
         // Reimagined defaults should differ from Faithful and stay at least as enhanced.
@@ -235,6 +237,31 @@ internal static class EditionChecks
         AssertTrue(reimagined.Fps >= faithful.Fps, "Reimagined default Fps should not be lower than Faithful.");
         AssertTrue(reimagined.Deadzone <= faithful.Deadzone + 0.001f,
             "Reimagined default Deadzone should not be looser than Faithful.");
+    }
+
+    private static void TestCameraSettings(string root)
+    {
+        Directory.CreateDirectory(root);
+        var store = new EditionStore(root);
+        foreach (var edition in new[] { Edition.Faithful, Edition.Reimagined })
+        {
+            var original = store.Read(edition);
+            AssertTrue(!original.InvertCameraX && original.CameraDistance == 0, "New profile camera");
+            var file = SettingsFilePath(store, edition);
+            store.Save(edition, original);
+            var baseline = File.ReadAllText(file);
+            AssertTrue(baseline.Contains("(third-camera-h-inverted? #f)") &&
+                       !baseline.Contains("camera-distance"), "Modern X with original distance");
+            foreach (int distance in new[] { 1, 2 })
+            {
+                var tuned = original with { CameraDistance = distance, InvertCameraX = true, SmoothMovement = true };
+                store.Save(edition, tuned);
+                AssertSettingsEqual(tuned, new EditionStore(root).Read(edition), "Camera reload");
+                AssertTrue(File.ReadAllText(file).Contains($"(camera-distance {distance})"), "Distance token");
+            }
+            store.Save(edition, original);
+            AssertEqual(baseline, File.ReadAllText(file), "Reverting camera and movement restores settings");
+        }
     }
 
     private static void TestSmoothMovement(string root)
@@ -594,6 +621,8 @@ internal static class EditionChecks
         var malformedCases = new (string Label, string Content)[]
         {
             ("EmptyFile", ""),
+            ("InvalidCameraDistance", "(settings #x1000a00040000 (camera-distance 3))"),
+            ("MalformedCameraDistance", "(settings #x1000a00040000 (camera-distance 1 2))"),
             ("InvalidSmoothMovement", "(settings #x1000a00040000 (smooth-movement? maybe))"),
             ("ExtraSmoothMovementValue", "(settings #x1000a00040000 (smooth-movement? #t #f))"),
             ("TruncatedParens", "(settings #x1000a00040000\n  (fps 150\n"),
@@ -1252,6 +1281,7 @@ internal static class EditionChecks
         AssertFloatNear(expected.Deadzone, actual.Deadzone, 0.001f, $"{context} Deadzone");
         AssertEqual(expected.Subtitles, actual.Subtitles, $"{context} Subtitles");
         AssertEqual(expected.InvertCameraX, actual.InvertCameraX, $"{context} InvertCameraX");
+        AssertEqual(expected.CameraDistance, actual.CameraDistance, $"{context} CameraDistance");
         AssertEqual(expected.SmoothMovement, actual.SmoothMovement, $"{context} SmoothMovement");
         AssertEqual(expected.VSync, actual.VSync, $"{context} VSync");
     }

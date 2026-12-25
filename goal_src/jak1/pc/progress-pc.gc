@@ -158,6 +158,12 @@
             :option-type (game-option-type menu)
             :name (text-id quit-game)
             :scale #t
+            :param3 (game-option-menu quit-title))
+       (new 'static
+            'game-option
+            :option-type (game-option-type menu)
+            :name (text-id return-to-title)
+            :scale #t
             :param3 (game-option-menu quit))
        (new 'static 'game-option :option-type (game-option-type button) :name (text-id back) :scale #t)))
 
@@ -212,6 +218,12 @@
             'game-option
             :option-type (game-option-type menu)
             :name (text-id quit-game)
+            :scale #t
+            :param3 (game-option-menu quit-title))
+       (new 'static
+            'game-option
+            :option-type (game-option-type menu)
+            :name (text-id return-to-title)
             :scale #t
             :param3 (game-option-menu quit))
        (new 'static 'game-option :option-type (game-option-type button) :name (text-id back) :scale #t)))

@@ -608,6 +608,8 @@
   (100fps #x1062)
   (150fps #x1063)
   (120fps #x1064)
+  (return-to-title #x1065)
+  (return-to-title? #x1066)
   (lod-bg #x1070)
   (lod-fg #x1071)
   (lod-highest #x1072)

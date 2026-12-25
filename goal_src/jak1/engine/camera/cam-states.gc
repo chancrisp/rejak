@@ -1576,6 +1576,20 @@
     (set! (-> self string-min-val quad) (-> *camera* string-min value quad))
     (let ((v0-0 (-> self string-max-val))) (set! (-> v0-0 quad) (-> *camera* string-max value quad)) v0-0)))
 
+;; og:preserve-this added for pc port
+(defbehavior cam-string-widen camera-slave ()
+  "Move the camera out as the follow distance option grows. Without this it would only move once jak runs away from it.
+   Skipped if the camera is already pulled in close or is steering around something. cam-string-move still does collision."
+  (let ((dist (vector-length (-> self view-flat))))
+    (if (and (< 1.0 *camera-distance-step*)
+             (not (-> self string-val-locked))
+             (< (-> self string-min-val z) dist)
+             (< dist (-> self string-max-val z))
+             (!= (-> self los-state) (slave-los-state ccw))
+             (!= (-> self los-state) (slave-los-state cw)))
+      (vector-normalize! (-> self view-flat) (fmin (-> self string-max-val z) (* dist *camera-distance-step*)))))
+  (none))
+
 (defstate cam-string (camera-slave)
   :event
     (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
@@ -1695,6 +1709,7 @@
       (loop
         (when (not (paused?))
           (set-string-parms)
+          (cam-string-widen)
           (cam-string-code)
           (tracking-spline-method-9 (-> self position-spline))
           (set! (-> self have-phony-joystick) #f))

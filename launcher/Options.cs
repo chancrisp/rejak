@@ -15,21 +15,21 @@ public partial class MainWindow
     private void BuildOptions()
     {
         string[] labels = ["Frame rate", "Anti aliasing", "VSync", "Stick deadzone",
-                           "Smooth movement", "Invert camera X", "Subtitles"];
+                           "Smooth movement", "Camera X", "Camera distance", "Subtitles"];
         foreach (string label in labels)
         {
             int index = rows.Count;
-            var grid = new Grid { Height = 55, Focusable = true, Background = Brushes.Transparent };
+            var grid = new Grid { Height = 50, Focusable = true, Background = Brushes.Transparent };
             KeyboardNavigation.SetIsTabStop(grid, true);
             AutomationProperties.SetName(grid, label);
             var text = new MenuText
             {
-                Text = label, Height = 34, Width = 425, AlignLeft = true, HorizontalAlignment = HorizontalAlignment.Left,
+                Text = label, Height = 34, Width = 416, AlignLeft = true, HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16,0,0,0)
             };
             var value = new MenuText
             {
-                Height = 34, Width = 166,
+                Height = 34, Width = 192,
                 VerticalAlignment = VerticalAlignment.Center
             };
             var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -72,6 +72,7 @@ public partial class MainWindow
 
     private void Change(int index, int step)
     {
+        var previous = draft;
         draft = index switch
         {
             0 => draft with { Fps = Cycle(draft.Fps, step, 60, 100, 120, 150) },
@@ -80,9 +81,11 @@ public partial class MainWindow
             3 => draft with { Deadzone = Math.Clamp(MathF.Round(draft.Deadzone + step * .01f, 2), 0, 1) },
             4 => draft with { SmoothMovement = !draft.SmoothMovement },
             5 => draft with { InvertCameraX = !draft.InvertCameraX },
-            6 => draft with { Subtitles = !draft.Subtitles },
+            6 => draft with { CameraDistance = Cycle(draft.CameraDistance, step, 0, 1, 2) },
+            7 => draft with { Subtitles = !draft.Subtitles },
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
+        if (draft != previous) sounds.Adjust();
         DisplayValues();
     }
 
@@ -91,7 +94,9 @@ public partial class MainWindow
         static string Toggle(bool on) => on ? "On" : "Off";
         string[] values = [$"{draft.Fps} FPS", draft.Msaa == 1 ? "Off" : $"{draft.Msaa}X MSAA",
                            Toggle(draft.VSync), FormattableString.Invariant($"{draft.Deadzone:0.##%}"),
-                           Toggle(draft.SmoothMovement), Toggle(draft.InvertCameraX), Toggle(draft.Subtitles)];
+                           Toggle(draft.SmoothMovement), draft.InvertCameraX ? "Original" : "Modern",
+                           draft.CameraDistance switch { 1 => "Far", 2 => "Farther", _ => "Original" },
+                           Toggle(draft.Subtitles)];
         for (int i = 0; i < rows.Count; i++)
         {
             rows[i].Value.Text = values[i];
@@ -111,11 +116,18 @@ public partial class MainWindow
             Home.Visibility = Visibility.Collapsed;
             Options.Visibility = Visibility.Visible;
             rows[0].Row.Focus();
+            sounds.Confirm();
         }
         catch (Exception error) { Report(error); }
     }
 
     private void CancelSettings(object sender, RoutedEventArgs e)
+    {
+        sounds.Back();
+        CloseSettings();
+    }
+
+    private void CloseSettings()
     {
         Options.Visibility = Visibility.Collapsed;
         Home.Visibility = Visibility.Visible;
@@ -128,7 +140,8 @@ public partial class MainWindow
         {
             CheckIdle();
             store.Save(Selected, draft);
-            CancelSettings(sender, e);
+            sounds.Confirm();
+            CloseSettings();
         }
         catch (Exception error) { Report(error); }
     }

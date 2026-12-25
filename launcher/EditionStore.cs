@@ -9,7 +9,8 @@ namespace ReJak.Launcher;
 public enum Edition { Faithful, Reimagined }
 
 public sealed record EditionSettings(
-    int Fps, int Msaa, float Deadzone, bool Subtitles, bool InvertCameraX, bool VSync, bool SmoothMovement = false);
+    int Fps, int Msaa, float Deadzone, bool Subtitles, bool InvertCameraX, bool VSync,
+    bool SmoothMovement = false, int CameraDistance = 0);
 
 /// <summary>
 /// Reads and edits the per-edition game profiles and prepares the game process.
@@ -79,7 +80,7 @@ public sealed class EditionStore(string root)
         if (Exists(path)) return Document.Parse(path, File.ReadAllBytes(path)).Read(defaults);
         // Only seed the high-rate preset for a new profile. Missing keys in
         // existing Faithful files must keep their engine defaults.
-        return edition == Edition.Faithful ? defaults with { Fps = 120, VSync = false } : defaults;
+        return edition == Edition.Faithful ? defaults with { Fps = 120, VSync = false, InvertCameraX = false } : defaults;
     });
 
     public void Save(Edition edition, EditionSettings settings) => Guard(() =>
@@ -158,6 +159,7 @@ public sealed class EditionStore(string root)
     private static string? Problem(EditionSettings settings) =>
         settings.Fps is < 50 or > 300 ? "Frame rate must be from 50 to 300."
         : settings.Msaa is not (1 or 2 or 4 or 8 or 16) ? "MSAA must be 1, 2, 4, 8 or 16."
+        : settings.CameraDistance is < 0 or > 2 ? "Select Original, Far or Farther for camera distance."
         : !(settings.Deadzone >= 0 && settings.Deadzone <= 1) ? "Stick deadzone must be from 0 to 1."
         : null;
 
@@ -169,15 +171,24 @@ public sealed class EditionStore(string root)
         ("stick-deadzone", settings.Deadzone.ToString("F4", CultureInfo.InvariantCulture)),
         ("third-camera-h-inverted?", Symbol(settings.InvertCameraX)),
         ("subtitles?", Symbol(settings.Subtitles)),
+        ("camera-distance", settings.CameraDistance.ToString(CultureInfo.InvariantCulture)),
         ("smooth-movement?", Symbol(settings.SmoothMovement)),
     ];
 
     private static string Symbol(bool value) => value ? "#t" : "#f";
 
+    // Older game builds reject unknown keys. Only write extensions when opted in.
+    private static bool Omit(string key, EditionSettings settings) => key switch
+    {
+        "smooth-movement?" => !settings.SmoothMovement,
+        "camera-distance" => settings.CameraDistance == 0,
+        _ => false
+    };
+
     // fps comes first because loading it can turn vsync off. Resolution is left for the game to pick.
     private static byte[] NewSettingsFile(EditionSettings settings) => Encoding.Latin1.GetBytes(
         "(settings #x1000A00040000\n" +
-        string.Concat(Entries(settings).Where(entry => entry.Key != "smooth-movement?" || settings.SmoothMovement)
+        string.Concat(Entries(settings).Where(entry => !Omit(entry.Key, settings))
             .Select(entry => $"  ({entry.Key} {entry.Value})\n")) +
         "  (discord-rpc? #f)\n  )\n");
 
@@ -352,7 +363,8 @@ public sealed class EditionStore(string root)
                 Value("subtitles?", defaults.Subtitles, Boolean),
                 Value("third-camera-h-inverted?", defaults.InvertCameraX, Boolean),
                 Value("vsync", defaults.VSync, Boolean),
-                Value("smooth-movement?", defaults.SmoothMovement, Boolean));
+                Value("smooth-movement?", defaults.SmoothMovement, Boolean),
+                Value("camera-distance", defaults.CameraDistance, Integer));
             return Problem(settings) is { } problem
                 ? throw new InvalidDataException($"{problem} Correct this file, then try again: {_path}")
                 : settings;
@@ -381,8 +393,7 @@ public sealed class EditionStore(string root)
                 if (reorder && (key is "fps" or "vsync"))
                     continue;
                 var matches = _entries.Where(entry => entry.Key == key).ToArray();
-                // Older game builds reject unknown keys. Remove the opt-in when disabled.
-                if (key == "smooth-movement?" && !settings.SmoothMovement)
+                if (Omit(key, settings))
                 {
                     foreach (var entry in matches)
                     {

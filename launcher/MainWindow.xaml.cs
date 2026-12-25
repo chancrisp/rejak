@@ -16,6 +16,7 @@ namespace ReJak.Launcher;
 public partial class MainWindow : Window
 {
     private readonly EditionStore store;
+    private readonly MenuSounds sounds;
     private readonly string root;
     private bool playing;
     private Edition Selected => Reimagined.IsChecked == true ? Edition.Reimagined : Edition.Faithful;
@@ -26,6 +27,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         this.root = root;
         store = new(root);
+        sounds = new(root);
+        Closed += (_, _) => sounds.Dispose();
         var area = SystemParameters.WorkArea;
         Width = Math.Min(1120, Math.Min(area.Width * .95, area.Height * .95 * 16 / 9));
         Height = Width * 9 / 16;
@@ -95,6 +98,7 @@ public partial class MainWindow : Window
 
     private void ChooseEdition(object sender, RoutedEventArgs e)
     {
+        if (IsLoaded) sounds.Adjust();
         bool faithful = Selected == Edition.Faithful;
         Shade(DayShade, !faithful);
         Shade(SunsetShade, faithful);
@@ -156,6 +160,7 @@ public partial class MainWindow : Window
     private async void PlayGame(object sender, RoutedEventArgs e)
     {
         if (playing || Options.IsVisible) return;
+        sounds.Confirm();
         playing = true;
         IsEnabled = false;
         try
@@ -204,6 +209,14 @@ public partial class MainWindow : Window
     private void Navigate(Key key)
     {
         if (playing) return;
+        var previous = Keyboard.FocusedElement;
+        NavigateCore(key);
+        if ((key is Key.Up or Key.Down) && previous != Keyboard.FocusedElement)
+            sounds.Move();
+    }
+
+    private void NavigateCore(Key key)
+    {
         if (key is Key.Enter or Key.Space && Keyboard.FocusedElement is Button button)
         {
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

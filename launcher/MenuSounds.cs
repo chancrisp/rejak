@@ -1,0 +1,606 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+
+namespace ReJak.Launcher;
+
+// Quiet, low-latency Windows playback for locally generated Jak 1 menu cues.
+// Loads PCM WAV clips into memory from out/launcher/sounds and software-mixes overlapping cues
+// through an on-demand winmm waveOut stream that closes automatically when idle.
+// Never modifies Windows system/app volume or mute state, and degrades to silent no-ops if
+// assets are missing, invalid, or no audio output device is available.
+public sealed class MenuSounds : IDisposable
+{
+    private const int SampleRate = 48000;
+    private const int OutputChannels = 2;
+    private const int BufferFrames = 480; // 10 ms per buffer @ 48 kHz
+    private const int BufferSamples = BufferFrames * OutputChannels;
+    private const int BufferCount = 3;
+    private const int MaxVoices = 8;
+    private const int FadeOutFrames = 192; // 4 ms click-free voice replacement ramp
+    private const int RepeatDebounceMs = 25;
+    private const int IdleCloseMs = 400;
+    private const int MaxClipBytes = 8 * 1024 * 1024;
+
+    private const uint WaveMapper = unchecked((uint)-1);
+    private const uint CallbackEvent = 0x00050000u;
+    private const uint WhdrDone = 0x00000001u;
+    private const uint WhdrPrepared = 0x00000002u;
+
+    internal enum Cue
+    {
+        Move = 0,
+        Confirm = 1,
+        Back = 2,
+        Adjust = 3,
+    }
+
+    private struct Voice
+    {
+        public Cue Cue;
+        public short[]? Samples; // Interleaved stereo 48 kHz PCM
+        public int FramePos;
+        public int FadeRemaining; // > 0 when smoothly fading out a superseded voice
+        public long StartedTick;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    internal struct WaveFormatEx
+    {
+        public ushort FormatTag;
+        public ushort Channels;
+        public uint SamplesPerSec;
+        public uint AvgBytesPerSec;
+        public ushort BlockAlign;
+        public ushort BitsPerSample;
+        public ushort Size;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WaveHdr
+    {
+        public IntPtr Data;
+        public uint BufferLength;
+        public uint BytesRecorded;
+        public IntPtr User;
+        public uint Flags;
+        public uint Loops;
+        public IntPtr Next;
+        public IntPtr Reserved;
+    }
+
+    [DllImport("winmm.dll")]
+    private static extern uint waveOutOpen(
+        out IntPtr handle,
+        uint deviceId,
+        ref WaveFormatEx format,
+        IntPtr callback,
+        IntPtr instance,
+        uint flags);
+
+    [DllImport("winmm.dll")]
+    private static extern uint waveOutPrepareHeader(IntPtr handle, IntPtr header, uint size);
+
+    [DllImport("winmm.dll")]
+    private static extern uint waveOutUnprepareHeader(IntPtr handle, IntPtr header, uint size);
+
+    [DllImport("winmm.dll")]
+    private static extern uint waveOutWrite(IntPtr handle, IntPtr header, uint size);
+
+    [DllImport("winmm.dll")]
+    private static extern uint waveOutReset(IntPtr handle);
+
+    [DllImport("winmm.dll")]
+    private static extern uint waveOutClose(IntPtr handle);
+
+    private readonly object gate = new();
+    private readonly short[]?[] clips = new short[]?[4];
+    private readonly Voice[] voices = new Voice[MaxVoices];
+    private readonly long[] lastCueTick = new long[4];
+    private readonly int[] mixScratch = new int[BufferSamples];
+    private readonly AutoResetEvent wake = new(false);
+    private readonly AutoResetEvent waveEvent = new(false);
+
+    private Thread? worker;
+    private bool disposed;
+
+    public MenuSounds(string root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return;
+        string dir;
+        try
+        {
+            dir = Path.Combine(root, "out", "launcher", "sounds");
+        }
+        catch (ArgumentException ex)
+        {
+            Debug.WriteLine(ex);
+            return;
+        }
+        if (!Directory.Exists(dir)) return;
+
+        clips[(int)Cue.Move] = LoadWave(Path.Combine(dir, "move.wav"));
+        clips[(int)Cue.Confirm] = LoadWave(Path.Combine(dir, "confirm.wav"));
+        clips[(int)Cue.Back] = LoadWave(Path.Combine(dir, "back.wav"));
+        clips[(int)Cue.Adjust] = LoadWave(Path.Combine(dir, "adjust.wav"));
+    }
+
+    internal bool HasClip(Cue cue) => clips[(int)cue] is not null;
+    internal int ClipFrameCount(Cue cue) => (clips[(int)cue]?.Length ?? 0) / OutputChannels;
+
+    public void Move() => Trigger(Cue.Move);
+    public void Confirm() => Trigger(Cue.Confirm);
+    public void Back() => Trigger(Cue.Back);
+    public void Adjust() => Trigger(Cue.Adjust);
+
+    private void Trigger(Cue cue)
+    {
+        EnqueueVoice(cue, Environment.TickCount64, startWorker: true);
+    }
+
+    internal bool EnqueueVoice(Cue cue, long nowTick, bool startWorker)
+    {
+        var clip = clips[(int)cue];
+        if (clip is null || clip.Length == 0) return false;
+
+        lock (gate)
+        {
+            if (disposed) return false;
+
+            // Prevent double-fire bursts on rapid Move/Adjust repeats without delaying Confirm/Back.
+            if (cue is Cue.Move or Cue.Adjust)
+            {
+                long prev = lastCueTick[(int)cue];
+                if (prev != 0 && nowTick - prev < RepeatDebounceMs)
+                    return false;
+            }
+            lastCueTick[(int)cue] = nowTick;
+
+            // Gently fade out excess overlapping instances of the same navigation cue.
+            if (cue is Cue.Move or Cue.Adjust)
+            {
+                int sameCount = 0;
+                int oldestSame = -1;
+                long oldestSameTick = long.MaxValue;
+                for (int i = 0; i < voices.Length; i++)
+                {
+                    if (voices[i].Samples is not null && voices[i].Cue == cue && voices[i].FadeRemaining == 0)
+                    {
+                        sameCount++;
+                        if (voices[i].StartedTick < oldestSameTick)
+                        {
+                            oldestSameTick = voices[i].StartedTick;
+                            oldestSame = i;
+                        }
+                    }
+                }
+                if (sameCount >= 2 && oldestSame >= 0)
+                    voices[oldestSame].FadeRemaining = FadeOutFrames;
+            }
+
+            // Pick a free voice slot, or replace the oldest active voice.
+            int slot = -1;
+            int oldest = 0;
+            long oldestTick = long.MaxValue;
+            for (int i = 0; i < voices.Length; i++)
+            {
+                if (voices[i].Samples is null)
+                {
+                    slot = i;
+                    break;
+                }
+                if (voices[i].StartedTick < oldestTick)
+                {
+                    oldestTick = voices[i].StartedTick;
+                    oldest = i;
+                }
+            }
+            if (slot < 0) slot = oldest;
+
+            voices[slot] = new Voice
+            {
+                Cue = cue,
+                Samples = clip,
+                FramePos = 0,
+                FadeRemaining = 0,
+                StartedTick = nowTick,
+            };
+
+            if (startWorker)
+            {
+                if (worker is null)
+                {
+                    worker = new Thread(MixerLoop)
+                    {
+                        IsBackground = true,
+                        Name = "ReJak.MenuSounds",
+                    };
+                    worker.Start();
+                }
+                wake.Set();
+            }
+            return true;
+        }
+    }
+
+    internal bool MixBlock(short[] destination)
+    {
+        if (destination.Length < BufferSamples)
+            throw new ArgumentException($"Destination buffer must hold at least {BufferSamples} samples.", nameof(destination));
+
+        bool hadAudio = false;
+        Array.Clear(mixScratch, 0, BufferSamples);
+
+        lock (gate)
+        {
+            for (int v = 0; v < voices.Length; v++)
+            {
+                var samples = voices[v].Samples;
+                if (samples is null) continue;
+
+                int totalFrames = samples.Length / OutputChannels;
+                int pos = voices[v].FramePos;
+                if (pos >= totalFrames)
+                {
+                    voices[v].Samples = null;
+                    continue;
+                }
+
+                hadAudio = true;
+                int framesToMix = Math.Min(BufferFrames, totalFrames - pos);
+                int fade = voices[v].FadeRemaining;
+
+                if (fade > 0)
+                {
+                    int fadeCount = Math.Min(framesToMix, fade);
+                    for (int f = 0; f < fadeCount; f++)
+                    {
+                        int num = fade - f;
+                        int srcIdx = (pos + f) * OutputChannels;
+                        int dstIdx = f * OutputChannels;
+                        mixScratch[dstIdx] += samples[srcIdx] * num / FadeOutFrames;
+                        mixScratch[dstIdx + 1] += samples[srcIdx + 1] * num / FadeOutFrames;
+                    }
+                    pos += fadeCount;
+                    fade -= fadeCount;
+                    voices[v].FramePos = pos;
+                    voices[v].FadeRemaining = fade;
+                    if (fade <= 0 || pos >= totalFrames)
+                        voices[v].Samples = null;
+                }
+                else
+                {
+                    int srcBase = pos * OutputChannels;
+                    int count = framesToMix * OutputChannels;
+                    for (int i = 0; i < count; i++)
+                        mixScratch[i] += samples[srcBase + i];
+                    pos += framesToMix;
+                    voices[v].FramePos = pos;
+                    if (pos >= totalFrames)
+                        voices[v].Samples = null;
+                }
+            }
+        }
+
+        if (!hadAudio)
+        {
+            Array.Clear(destination, 0, BufferSamples);
+            return false;
+        }
+
+        for (int i = 0; i < BufferSamples; i++)
+            destination[i] = (short)Math.Clamp(mixScratch[i], short.MinValue, short.MaxValue);
+        return true;
+    }
+
+    private bool HasActiveVoices()
+    {
+        lock (gate)
+        {
+            for (int i = 0; i < voices.Length; i++)
+            {
+                if (voices[i].Samples is not null)
+                    return true;
+            }
+            return false;
+        }
+    }
+
+    private void ClearVoices()
+    {
+        lock (gate)
+        {
+            Array.Clear(voices, 0, voices.Length);
+        }
+    }
+
+    private void MixerLoop()
+    {
+        var buffers = new short[BufferCount][];
+        var bufferPins = new GCHandle[BufferCount];
+        var headers = new WaveHdr[BufferCount];
+        var inFlight = new bool[BufferCount];
+        var prepared = new bool[BufferCount];
+        GCHandle headersPin = default;
+        IntPtr waveOut = IntPtr.Zero;
+        uint hdrSize = (uint)Marshal.SizeOf<WaveHdr>();
+        var waitHandles = new WaitHandle[] { wake, waveEvent };
+
+        void CloseDevice()
+        {
+            if (waveOut == IntPtr.Zero) return;
+            try
+            {
+                _ = waveOutReset(waveOut);
+                IntPtr headersAddr = headersPin.AddrOfPinnedObject();
+                for (int i = 0; i < BufferCount; i++)
+                {
+                    if (prepared[i])
+                    {
+                        IntPtr hdrPtr = IntPtr.Add(headersAddr, i * (int)hdrSize);
+                        _ = waveOutUnprepareHeader(waveOut, hdrPtr, hdrSize);
+                        prepared[i] = false;
+                    }
+                    inFlight[i] = false;
+                }
+                _ = waveOutClose(waveOut);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+            finally
+            {
+                waveOut = IntPtr.Zero;
+            }
+        }
+
+        bool OpenDevice()
+        {
+            var format = new WaveFormatEx
+            {
+                FormatTag = 1, // WAVE_FORMAT_PCM
+                Channels = OutputChannels,
+                SamplesPerSec = SampleRate,
+                BitsPerSample = 16,
+                BlockAlign = OutputChannels * 2,
+                AvgBytesPerSec = SampleRate * OutputChannels * 2,
+                Size = 0,
+            };
+
+            waveEvent.Reset();
+            uint res = waveOutOpen(
+                out waveOut,
+                WaveMapper,
+                ref format,
+                waveEvent.SafeWaitHandle.DangerousGetHandle(),
+                IntPtr.Zero,
+                CallbackEvent);
+            if (res != 0 || waveOut == IntPtr.Zero)
+            {
+                waveOut = IntPtr.Zero;
+                return false;
+            }
+
+            IntPtr headersAddr = headersPin.AddrOfPinnedObject();
+            for (int i = 0; i < BufferCount; i++)
+            {
+                headers[i] = new WaveHdr
+                {
+                    Data = bufferPins[i].AddrOfPinnedObject(),
+                    BufferLength = (uint)(BufferSamples * sizeof(short)),
+                };
+                IntPtr hdrPtr = IntPtr.Add(headersAddr, i * (int)hdrSize);
+                if (waveOutPrepareHeader(waveOut, hdrPtr, hdrSize) != 0)
+                {
+                    CloseDevice();
+                    return false;
+                }
+                prepared[i] = true;
+                inFlight[i] = false;
+            }
+            return true;
+        }
+
+        try
+        {
+            for (int i = 0; i < BufferCount; i++)
+            {
+                buffers[i] = new short[BufferSamples];
+                bufferPins[i] = GCHandle.Alloc(buffers[i], GCHandleType.Pinned);
+            }
+            headersPin = GCHandle.Alloc(headers, GCHandleType.Pinned);
+            IntPtr headersAddr = headersPin.AddrOfPinnedObject();
+
+            while (!Volatile.Read(ref disposed))
+            {
+                if (!HasActiveVoices())
+                {
+                    if (waveOut != IntPtr.Zero)
+                    {
+                        // Keep the device warm briefly for rapid UI navigation, then release it.
+                        bool signaled = wake.WaitOne(IdleCloseMs);
+                        if (Volatile.Read(ref disposed)) break;
+                        if (!signaled && !HasActiveVoices())
+                        {
+                            CloseDevice();
+                            continue;
+                        }
+                        if (!HasActiveVoices()) continue;
+                    }
+                    else
+                    {
+                        wake.WaitOne();
+                        continue;
+                    }
+                }
+
+                if (waveOut == IntPtr.Zero && !OpenDevice())
+                {
+                    ClearVoices();
+                    continue;
+                }
+
+                bool deviceError = false;
+                while (!Volatile.Read(ref disposed))
+                {
+                    int activeBuffers = 0;
+                    for (int i = 0; i < BufferCount; i++)
+                    {
+                        if (inFlight[i] && (headers[i].Flags & WhdrDone) != 0)
+                            inFlight[i] = false;
+                        if (inFlight[i])
+                            activeBuffers++;
+                    }
+
+                    bool submitted = false;
+                    for (int i = 0; i < BufferCount; i++)
+                    {
+                        if (inFlight[i]) continue;
+                        if (!MixBlock(buffers[i])) break;
+
+                        headers[i].Flags &= ~WhdrDone;
+                        IntPtr hdrPtr = IntPtr.Add(headersAddr, i * (int)hdrSize);
+                        if (waveOutWrite(waveOut, hdrPtr, hdrSize) != 0)
+                        {
+                            deviceError = true;
+                            break;
+                        }
+                        inFlight[i] = true;
+                        activeBuffers++;
+                        submitted = true;
+                    }
+
+                    if (deviceError)
+                    {
+                        CloseDevice();
+                        ClearVoices();
+                        break;
+                    }
+
+                    if (activeBuffers == 0 && !submitted)
+                        break;
+
+                    // Wait for a buffer completion (or disposal/new trigger wakeup).
+                    WaitHandle.WaitAny(waitHandles, 50);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+        finally
+        {
+            CloseDevice();
+            if (headersPin.IsAllocated) headersPin.Free();
+            for (int i = 0; i < BufferCount; i++)
+            {
+                if (bufferPins[i].IsAllocated) bufferPins[i].Free();
+            }
+        }
+    }
+
+    internal static short[]? LoadWave(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            var info = new FileInfo(path);
+            if (info.Length <= 44 || info.Length > MaxClipBytes) return null;
+
+            byte[] bytes = File.ReadAllBytes(path);
+            if (bytes.Length < 44) return null;
+            if (bytes[0] != 'R' || bytes[1] != 'I' || bytes[2] != 'F' || bytes[3] != 'F') return null;
+            if (bytes[8] != 'W' || bytes[9] != 'A' || bytes[10] != 'V' || bytes[11] != 'E') return null;
+
+            ushort formatTag = 0;
+            ushort channels = 0;
+            uint sampleRate = 0;
+            ushort bitsPerSample = 0;
+            bool hasFmt = false;
+            int dataOffset = -1;
+            int dataSize = 0;
+
+            int pos = 12;
+            while (pos + 8 <= bytes.Length)
+            {
+                uint chunkId = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(pos, 4));
+                uint chunkSize = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(pos + 4, 4));
+                pos += 8;
+                if (chunkSize > (uint)(bytes.Length - pos)) return null;
+
+                if (chunkId == 0x20746D66u) // "fmt "
+                {
+                    if (chunkSize < 16) return null;
+                    formatTag = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(pos, 2));
+                    channels = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(pos + 2, 2));
+                    sampleRate = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(pos + 4, 4));
+                    bitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(pos + 14, 2));
+                    hasFmt = true;
+                }
+                else if (chunkId == 0x61746164u) // "data"
+                {
+                    dataOffset = pos;
+                    dataSize = (int)chunkSize;
+                }
+
+                pos += (int)chunkSize + ((chunkSize & 1u) != 0 ? 1 : 0);
+            }
+
+            if (!hasFmt || dataOffset < 0 || dataSize <= 0) return null;
+            if (formatTag != 1 || bitsPerSample != 16 || sampleRate != SampleRate) return null;
+            if (channels is not (1 or 2)) return null;
+
+            int frameBytes = channels * 2;
+            int frameCount = dataSize / frameBytes;
+            if (frameCount <= 0) return null;
+
+            var stereo = new short[frameCount * OutputChannels];
+            var span = bytes.AsSpan(dataOffset, frameCount * frameBytes);
+            if (channels == 1)
+            {
+                for (int i = 0; i < frameCount; i++)
+                {
+                    short s = BinaryPrimitives.ReadInt16LittleEndian(span.Slice(i * 2, 2));
+                    stereo[i * 2] = s;
+                    stereo[i * 2 + 1] = s;
+                }
+            }
+            else
+            {
+                for (int i = 0; i < frameCount * 2; i++)
+                    stereo[i] = BinaryPrimitives.ReadInt16LittleEndian(span.Slice(i * 2, 2));
+            }
+            return stereo;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            Debug.WriteLine(ex);
+            return null;
+        }
+    }
+
+    public void Dispose()
+    {
+        Thread? thread;
+        lock (gate)
+        {
+            if (disposed) return;
+            disposed = true;
+            Array.Clear(voices, 0, voices.Length);
+            thread = worker;
+        }
+
+        try { wake.Set(); } catch (ObjectDisposedException) { }
+        try { waveEvent.Set(); } catch (ObjectDisposedException) { }
+
+        bool joined = thread is null || thread.Join(1000);
+        if (joined)
+        {
+            wake.Dispose();
+            waveEvent.Dispose();
+        }
+    }
+}

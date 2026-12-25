@@ -47,12 +47,16 @@ void FrameLimiter::run(double target_fps,
 #define NOMINMAX
 #include <Windows.h>
 
+static constexpr UINT kTimerPeriodMs = 1;
+
 FrameLimiter::FrameLimiter() {
-  timeBeginPeriod(1);
+  m_timer_period_requested = timeBeginPeriod(kTimerPeriodMs) == TIMERR_NOERROR;
 }
 
 FrameLimiter::~FrameLimiter() {
-  timeEndPeriod(0);
+  if (m_timer_period_requested) {
+    timeEndPeriod(kTimerPeriodMs);
+  }
 }
 
 void FrameLimiter::run(double target_fps,

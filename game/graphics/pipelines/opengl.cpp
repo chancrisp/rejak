@@ -99,6 +99,72 @@ struct GraphicsData {
 
 std::unique_ptr<GraphicsData> g_gfx_data;
 
+// Splits slow frames into consecutive steps, measured from one swap returning to the next.
+// Only used by the graphics thread, and only active with REJAK_DISPLAY_TIMING=1.
+struct FrameTiming {
+  enum Step { PREPARE, DMA_WAIT, RENDER, OVERLAY, LIMITER, SWAP, STEP_COUNT };
+  static constexpr u64 REPORT_WINDOW_NS = 1'000'000'000;
+  static constexpr int MAX_REPORTS_PER_WINDOW = 8;
+
+  bool active = false;
+  bool got_chain = false;
+  u64 frame_start = 0;
+  u64 last_mark = 0;
+  u64 steps[STEP_COUNT] = {};
+  u64 last_release = 0;  // when the frame limiter last returned
+  u64 release_late = 0;  // excess between submissions, including prior swap and current rendering
+  u64 window_start = 0;
+  int reports = 0;
+  int skipped = 0;
+
+  void mark(Step step, u64 now) {
+    steps[step] += now - last_mark;
+    last_mark = now;
+  }
+
+  void mark(Step step) {
+    if (active) {
+      mark(step, SDL_GetTicksNS());
+    }
+  }
+
+  void limiter_released(u64 now, u64 target_ns) {
+    const u64 elapsed = now - last_release;
+    release_late = last_release && target_ns && elapsed > target_ns ? elapsed - target_ns : 0;
+    last_release = now;
+  }
+
+  // True if the frame ending now took over 1.5x the target and is within the report limit.
+  // Frames without game data are ignored: those are DMA wait timeouts during loads.
+  bool should_report(u64 now, u64 target_ns) {
+    if (!got_chain || !target_ns || now - frame_start <= target_ns + target_ns / 2) {
+      return false;
+    }
+    if (now - window_start >= REPORT_WINDOW_NS) {
+      window_start = now;
+      reports = 0;
+    }
+    if (reports >= MAX_REPORTS_PER_WINDOW) {
+      skipped++;
+      return false;
+    }
+    reports++;
+    return true;
+  }
+
+  void begin(u64 now) {
+    active = true;
+    got_chain = false;
+    frame_start = last_mark = now;
+    release_late = 0;
+    for (auto& step : steps) {
+      step = 0;
+    }
+  }
+};
+
+static FrameTiming g_frame_timing;
+
 static bool gl_inited = false;
 static int gl_init(GfxGlobalSettings& settings) {
   prof().instant_event("ROOT");
@@ -325,6 +391,11 @@ GLDisplay::GLDisplay(SDL_Window* window, SDL_GLContext gl_context, bool is_main)
       m_display_manager(std::make_shared<DisplayManager>(window)),
       m_input_manager(std::make_shared<InputManager>(window)) {
   m_main = is_main;
+  // This limit belongs to the current GL context, including for screenshot overrides.
+  glGetIntegerv(GL_MAX_SAMPLES, &m_max_samples);
+  if (is_main) {
+    g_frame_timing = {};
+  }
   m_display_manager->set_input_manager(m_input_manager);
   // Register commands
   m_input_manager->register_command(
@@ -481,6 +552,7 @@ void render_game_frame(int game_width,
                        int draw_region_width,
                        int draw_region_height,
                        int msaa_samples,
+                       int msaa_max,
                        int brightness_contrast_color,
                        int brightness_contrast_alpha,
                        bool take_screenshot) {
@@ -493,6 +565,8 @@ void render_game_frame(int game_width,
     got_chain = g_gfx_data->dma_cv.wait_for(lock, std::chrono::milliseconds(40),
                                             [=] { return g_gfx_data->has_data_to_render; });
   }
+  g_frame_timing.got_chain = got_chain;
+  g_frame_timing.mark(FrameTiming::DMA_WAIT);
   // render that chain.
   if (got_chain) {
     std::shared_ptr<const VideoFrame> movie_frame;
@@ -549,8 +623,6 @@ void render_game_frame(int game_width,
         g_gfx_data->debug_gui.master_enable && g_gfx_data->debug_gui.small_profiler;
     options.pmode_alp_register = movie_frame ? 1.f : g_gfx_data->pmode_alp;
 
-    GLint msaa_max;
-    glGetIntegerv(GL_MAX_SAMPLES, &msaa_max);
     if (options.msaa_samples > msaa_max) {
       options.msaa_samples = msaa_max;
     }
@@ -587,6 +659,31 @@ static void log_slow_display_step(const char* step, u64 start) {
       lg::info("[DISPLAY TIMING] {} at {:.3f}ms took {:.3f}ms", step, start / 1.0e6,
                (end - start) / 1.0e6);
     }
+  }
+}
+
+// From swap return to swap return. Logging and any debug glFinish after presentation
+// count towards the next frame's prepare step.
+static void log_slow_frame(u64 target_ns, u64 now) {
+  auto& t = g_frame_timing;
+  bool report = false;
+  if (t.active) {
+    t.mark(FrameTiming::SWAP, now);
+    report = t.should_report(now, target_ns);
+  }
+  const FrameTiming frame = t;
+  t.begin(now);
+  if (report) {
+    t.skipped = 0;
+    lg::info(
+        "[DISPLAY TIMING] slow frame at {:.3f}ms: total {:.3f}ms, prepare {:.3f}, dma wait {:.3f}, "
+        "render {:.3f}, overlay {:.3f}, limiter {:.3f}, swap {:.3f}, "
+        "submission overrun {:.3f}, unreported {}",
+        frame.frame_start / 1.0e6, (now - frame.frame_start) / 1.0e6,
+        frame.steps[FrameTiming::PREPARE] / 1.0e6, frame.steps[FrameTiming::DMA_WAIT] / 1.0e6,
+        frame.steps[FrameTiming::RENDER] / 1.0e6, frame.steps[FrameTiming::OVERLAY] / 1.0e6,
+        frame.steps[FrameTiming::LIMITER] / 1.0e6, frame.steps[FrameTiming::SWAP] / 1.0e6,
+        frame.release_late / 1.0e6, frame.skipped);
   }
 }
 
@@ -694,13 +791,15 @@ void GLDisplay::render() {
       draw_splash(fbuf_w, fbuf_h);
     }
 
+    g_frame_timing.mark(FrameTiming::PREPARE);
     const u64 render_start = m_display_manager->timing_enabled() ? SDL_GetTicksNS() : 0;
     render_game_frame(
         game_res_w, game_res_h, fbuf_w, fbuf_h, Gfx::g_global_settings.lbox_w,
-        Gfx::g_global_settings.lbox_h, Gfx::g_global_settings.msaa_samples,
+        Gfx::g_global_settings.lbox_h, Gfx::g_global_settings.msaa_samples, m_max_samples,
         Gfx::g_global_settings.brightness_contrast_color,
         Gfx::g_global_settings.brightness_contrast_alpha,
         m_take_screenshot_next_frame && g_gfx_data->debug_gui.screenshot_hotkey_enabled);
+    g_frame_timing.mark(FrameTiming::RENDER);
     log_slow_display_step("render_game_frame", render_start);
     // If we took a screenshot, stop taking them now!
     if (m_take_screenshot_next_frame) {
@@ -721,18 +820,35 @@ void GLDisplay::render() {
 
   // actual vsync
   g_gfx_data->debug_gui.finish_frame();
+  g_frame_timing.mark(FrameTiming::OVERLAY);
   if (Gfx::g_global_settings.framelimiter) {
     auto p = scoped_prof("frame-limiter");
     g_gfx_data->frame_limiter.run(
         Gfx::g_global_settings.target_fps, Gfx::g_global_settings.experimental_accurate_lag,
         Gfx::g_global_settings.sleep_in_frame_limiter, g_gfx_data->last_engine_time);
   }
+  u64 target_ns = 0;
+  if (g_frame_timing.active) {
+    const float target_fps = Gfx::g_global_settings.target_fps;
+    if (target_fps >= 1.f) {
+      target_ns = static_cast<u64>(1.0e9 / target_fps);
+    }
+    g_frame_timing.mark(FrameTiming::LIMITER);
+    // the accurate lag option uses a different target
+    const bool fixed_target =
+        Gfx::g_global_settings.framelimiter && !Gfx::g_global_settings.experimental_accurate_lag;
+    g_frame_timing.limiter_released(g_frame_timing.last_mark, fixed_target ? target_ns : 0);
+  }
 
   {
     auto p = scoped_prof("swap-buffers");
     const u64 swap_start = m_display_manager->timing_enabled() ? SDL_GetTicksNS() : 0;
     SDL_GL_SwapWindow(m_window);
+    const u64 swap_end = m_display_manager->timing_enabled() ? SDL_GetTicksNS() : 0;
     log_slow_display_step("SDL_GL_SwapWindow", swap_start);
+    if (swap_end) {
+      log_slow_frame(target_ns, swap_end);
+    }
   }
 
   // actually wait for vsync

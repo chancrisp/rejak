@@ -6,6 +6,8 @@ class FrameLimiter {
  public:
   FrameLimiter();
   ~FrameLimiter();
+  FrameLimiter(const FrameLimiter&) = delete;
+  FrameLimiter& operator=(const FrameLimiter&) = delete;
 
   void run(double target_fps, bool experimental_accurate_lag, bool do_sleeps, double engine_time);
 
@@ -13,4 +15,7 @@ class FrameLimiter {
   double round_to_nearest_60fps(double current);
 
   Timer m_timer;
+#ifdef _WIN32
+  bool m_timer_period_requested = false;
+#endif
 };

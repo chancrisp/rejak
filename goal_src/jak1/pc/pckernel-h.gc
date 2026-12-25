@@ -75,6 +75,13 @@
 ;; how many entries the spool anim log has. only 164 are used in-game.
 (defconstant PC_SPOOL_LOG_LENGTH 170)
 
+;; third-person follow camera distance: 0 = original, 1 = far (+15%), 2 = farther (+30%)
+(defconstant PC_CAMERA_DISTANCE_ORIGINAL 0)
+
+(defconstant PC_CAMERA_DISTANCE_FAR 1)
+
+(defconstant PC_CAMERA_DISTANCE_FARTHER 2)
+
 (define *PC-MIRROR-MODE-SET* #f)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -201,7 +208,8 @@
    (memcard-volume-music             float)
    (memcard-volume-dialog            float)
    (memcard-vibration?               symbol)
-   (smooth-movement?                 symbol))
+   (smooth-movement?                 symbol)
+   (camera-distance                  int32)) ;; on-foot follow camera distance, see PC_CAMERA_DISTANCE_*
   (:methods
    (new (symbol type) _type_)
    (initialize (_type_) _type_)
@@ -411,6 +419,7 @@
   (set! (-> obj first-camera-v-inverted?) #t) ;; first-person vertical IS inverted in original game
   (set! (-> obj third-camera-h-inverted?) #t) ;; third person horizontal IS inverted in original game
   (set! (-> obj third-camera-v-inverted?) #t) ;; third-person vertical IS inverted in original game
+  (set! (-> obj camera-distance) PC_CAMERA_DISTANCE_ORIGINAL)
   0)
 
 (defmethod reset-extra ((obj pc-settings) (call-handlers symbol))

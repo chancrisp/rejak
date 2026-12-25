@@ -28,6 +28,7 @@ class GLDisplay : public GfxDisplay {
  private:
   SDL_Window* m_window;
   SDL_GLContext m_gl_context;
+  GLint m_max_samples = 1;
 
   std::shared_ptr<DisplayManager> m_display_manager;
   std::shared_ptr<InputManager> m_input_manager;

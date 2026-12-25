@@ -1,11 +1,15 @@
 # Play Jak 1 on Windows
 
-Double-click [ReJak](../ReJak.lnk) in the project folder. Choose **Faithful** or **Reimagined**, then **Play**. Closing the game returns to the launcher.
+Double-click [ReJak](../ReJak.lnk) in the project folder. Choose **Faithful** or **Reimagined**, then **Play**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
 
 * **Faithful** keeps the original campaign and your current saves. New profiles start at 120 FPS with VSync off. Existing profiles keep their own settings.
 * **Reimagined** previews a new filter for nearby terrain and scenery. Look at the grass and wooden boards on Geyser Rock. It uses the same campaign, movement and source textures, with independent save slots. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and non-inverted horizontal third-person camera. The [new gameplay ideas](rejak-reimagined-ideas.md) are still on paper.
 
 Click a scene or use Left/Right to choose. Enter starts the selected edition from its name or Play. F1 opens that edition's settings. Use Up/Down to pick a row, Left/Right to change it, and Enter to save or Escape to cancel. XInput controllers use the D-pad or left stick, A to confirm, X for settings and B to cancel. Frame-rate choices follow the game menu. MSAA depends on GPU support.
+
+**Camera X** defaults to **Modern** for new profiles. Push the right stick right to look right. Select **Original** for the reversed direction. This also changes horizontal third-person mouse and keyboard camera input. Vertical input stays the same.
+
+**Camera distance** adjusts the normal on-foot follow camera. Choose **Original**, **Far** (+15%) or **Farther** (+30%). Walls and authored camera regions can bring the camera closer. Save the setting before starting the game. Choose Original before opening the profile in an older build.
 
 **Smooth movement** is off by default. In Settings, turn it on for finer left-stick control when walking. The game scales the range outside the stick deadzone from zero to full speed. With a 30% deadzone, a 65% stick reading gives 50% movement input. The camera, triggers and button bindings stay the same. A 100% deadzone disables movement with this option on. Turn the option off and save before using a profile with an older build.
 
@@ -48,6 +52,8 @@ dotnet run --project launcher/tests/EditionChecks.csproj -c Release -p:NuGetAudi
 dotnet run --project launcher/tests/BackupChecks.csproj -c Release -p:NuGetAudit=false
 & .\out\build\Release\bin\goalc.exe --game jak1 --disable-ansi -c '(mi)'
 ```
+
+Run `python launcher/prepare_sounds.py` from the project root to regenerate the four launcher effects from your extracted `iso_data/jak1/SBK/COMMON.SBK`. The WAV files stay local in `out/launcher/sounds`. The launcher can run silently without them.
 
 The native executable opens `out/launcher/ReJak.Launcher.exe` when started without arguments. The picker starts the native game with an explicit profile and game arguments. If the picker is absent, the native executable boots Faithful directly. The console script also bypasses the picker. Keep the launcher output and its .NET runtime files together.
 
@@ -142,3 +148,11 @@ The Windows Release build skips fullscreen mode enumeration for unrelated displa
 Two [muted Sandover tests](../out/faithful-perf/play/runs/smoke1/report.md) used isolated copies of the same save, scripted pad input, 2560x1440, 120 FPS cap, VSync off and no MSAA. At a 30% deadzone, a 30.47% stick reading produced 30.47% movement input by default and 0.67% with Smooth movement. Both runs matched the expected magnitudes and directions across 11 inputs. These are computed input values, not character velocity or physical controller latency.
 
 The stationary samples lasted about eight seconds each. Default and Smooth movement averaged 118.17 and 118.57 swaps per second with longest intervals of 23.68 and 28.15 ms. These short samples cannot establish a sustained 120 FPS or a performance difference between the two input settings. Both save copies and the personal profiles were unchanged.
+
+### Windows frame pacing
+
+The renderer queries the MSAA limit once per OpenGL context. The Windows frame limiter releases its 1 ms timer request only when the request succeeded. The wait algorithm is unchanged. In a local interleaved trial, a higher-resolution wait reduced busy waiting but missed the deadline by more than 0.5 ms on 10 of 1,400 waits versus 7 of 1,397 with the existing method.
+
+Set `REJAK_DISPLAY_TIMING=1` before launch to diagnose a hitch. Slow-frame reports cover the time between swap returns. They separate preparation, waiting for game data, rendering, overlay, limiting and presentation. Submission overrun is the excess time between consecutive limiter releases. It includes earlier work, so do not add it to the phase durations or treat it as sleep time. Reports skip frames without game data and are capped at eight per second. Leave the variable unset for normal play.
+
+Two 20-second stationary Sandover samples at 2560x1440, 120 FPS cap, VSync off and no MSAA used muted instrumented Windows builds on a Ryzen 7 7700X and RTX 5070 Ti. The [baseline](../out/faithful-pacing/qa/runs/baseline/report.md) averaged 117.93 swaps/s with 32 intervals over 12.5 ms. The [follow-up](../out/faithful-pacing/qa/runs/final/report.md) averaged 119.48 with 12 such intervals. The worst baseline interval included 21.93 ms of rendering and 31.18 ms in presentation. Background load varied. Neither sample establishes a sustained performance gain or a fix for the intermittent stalls.
