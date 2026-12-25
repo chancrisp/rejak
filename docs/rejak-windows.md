@@ -1,6 +1,6 @@
 # Play Jak 1 on Windows
 
-Double-click [ReJak](../ReJak.lnk) in the project folder. Choose **Faithful** or **Reimagined**, then **Play**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
+Open `out/build/Release/bin/ReJak.exe` or your local ReJak shortcut. For a fresh checkout, start with [the Windows build](#building-the-windows-launcher). Choose **Faithful** or **Reimagined**, then **Play**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
 
 * **Faithful** keeps the original campaign and your current saves. New profiles start at 120 FPS with VSync off. Existing profiles keep their own settings.
 * **Reimagined** previews a new filter for nearby terrain and scenery. Look at the grass and wooden boards on Geyser Rock. It uses the same campaign, movement and source textures, with independent save slots. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and non-inverted horizontal third-person camera. The [new gameplay ideas](rejak-reimagined-ideas.md) are still on paper.
@@ -26,7 +26,7 @@ Once the game opens, press **Enter** to reach its menu, use the arrow keys to ch
 | Look around or skip a supported cutscene | R |
 | Toggle fullscreen | Alt + Enter |
 
-The shortcut opens [ReJak.exe](../out/build/Release/bin/ReJak.exe) directly, without a console. You can pin this app to the taskbar. It uses the previously extracted game data in `out/jak1`. Keep the executable with its DLLs. If you move this checkout, recreate the shortcut pointing to the executable with no arguments. [Play ReJak.cmd](../Play%20ReJak.cmd) remains available for console diagnostics and missing-file checks.
+The shortcut opens `ReJak.exe` directly, without a console. You can pin this app to the taskbar. It uses the previously extracted game data in `out/jak1`. Keep the executable with its DLLs. If you move this checkout, recreate the shortcut pointing to the executable with no arguments. [Play ReJak.cmd](../Play%20ReJak.cmd) remains available for console diagnostics and missing-file checks.
 
 To rebuild from a Windows x64 developer shell, run `cmake --build out/build/Release --target ReJak gk --parallel 4`. The [vector artwork](../game/assets/jak1/rejak.svg) has a [256px PNG](../game/assets/jak1/rejak.png) for SDL and a [multisize ICO](../game/assets/jak1/rejak.ico) embedded in the Windows executable.
 
@@ -44,7 +44,15 @@ To restore a snapshot, close the game and launcher. Rename the current `.rejak-p
 
 ## Building the Windows launcher
 
-With the .NET 10 Windows Desktop SDK, run these commands from the project root.
+Use an x64 Developer PowerShell with the [Windows build tools](setup/system/windows.md) and the .NET 10 SDK. From the project root, configure the Release build and compile the native tools. ReJak is a separate target that the default build skips.
+
+```powershell
+task gen-cmake-release
+task build-release
+cmake --build out/build/Release --target ReJak --parallel 4
+```
+
+Follow [Extract Assets](../OPENGOAL.md#extract-assets) with your own Jak 1 PS2 disc dump. Choose the configuration that matches your disc. Once extraction finishes, build the launcher, check its settings and backup logic, and compile the game.
 
 ```powershell
 dotnet build launcher/ReJak.Launcher.csproj -c Release -p:NuGetAudit=false
@@ -52,6 +60,8 @@ dotnet run --project launcher/tests/EditionChecks.csproj -c Release -p:NuGetAudi
 dotnet run --project launcher/tests/BackupChecks.csproj -c Release -p:NuGetAudit=false
 & .\out\build\Release\bin\goalc.exe --game jak1 --disable-ansi -c '(mi)'
 ```
+
+Open `out/build/Release/bin/ReJak.exe` to choose an edition. The launcher works without the optional local artwork.
 
 Run `python launcher/prepare_sounds.py` from the project root to regenerate the four launcher effects from your extracted `iso_data/jak1/SBK/COMMON.SBK`. The WAV files stay local in `out/launcher/sounds`. The launcher can run silently without them.
 
@@ -64,6 +74,8 @@ The private local scenes and menu textures are under `out/launcher/scenes`. To r
 The launcher draws the original 24-pixel font from the extracted game. The menu preparation script reconstructs each glyph at four times its original size and keeps the spacing in game units. The 820×302 ReJak wordmark contains its own painted highlights and hard shadow. The Windows app icon is independent. After changing the wordmark, regenerate the PNG and rebuild the launcher. After changing the font generator, regenerate the private menu images and restart the launcher.
 
 ## Local verification
+
+Screenshots, logs and test saves linked under `out/` are available only in the checkout where the tests ran.
 
 ### Faithful · December 24, 2026
 
@@ -139,7 +151,7 @@ The test was muted. Physical controller feel, audio, a return trip and village m
 
 **Display changes.** The [display manager](../game/system/hid/display_manager.cpp) now publishes the active monitor index with the corresponding monitor list, replaces old resolutions after a successful query, retains the last usable list on an empty query, checks invalid indices and frees the SDL arrays. The [OpenGL loop](../game/graphics/pipelines/opengl.cpp) can log slow polling, rendering and swap calls separately. Set `REJAK_DISPLAY_TIMING=1` in the launching process to enable diagnostics. It is off by default.
 
-The Windows Release targets rebuilt successfully. Sixteen mocked display cases passed with diagnostics off and again with them on. The independent failure cases also kept the correct active monitor and retained resolutions on a zero-mode response. [Mock results](../out/faithful-village/qa0.txt) and [independent checks](../out/faithful-village/review0.txt) are local. We did not change any monitor settings. During the first continuous test, Windows reported a fourth display without intervention. This was before the final display fixes. The longest gap between swaps was 9.12 seconds. The handler measured 6.90 seconds from the previous frame checkpoint to event delivery, then 2.29 seconds inside the fullscreen mode query. That query is a measurable contributor. We have not reproduced the event on the final build or established a reduction. From seconds 40�980 of this run, including captures and stalls, the renderer averaged 117.68 FPS with an 8.56 ms 95th-percentile swap interval. See the [timing log](../out/faithful-village/island120/game.log).
+The Windows Release targets rebuilt successfully. Sixteen mocked display cases passed with diagnostics off and again with them on. The independent failure cases also kept the correct active monitor and retained resolutions on a zero-mode response. [Mock results](../out/faithful-village/qa0.txt) and [independent checks](../out/faithful-village/review0.txt) are local. We did not change any monitor settings. During the first continuous test, Windows reported a fourth display without intervention. This was before the final display fixes. The longest gap between swaps was 9.12 seconds. The handler measured 6.90 seconds from the previous frame checkpoint to event delivery, then 2.29 seconds inside the fullscreen mode query. That query is a measurable contributor. We have not reproduced the event on the final build or established a reduction. From seconds 40–980 of this run, including captures and stalls, the renderer averaged 117.68 FPS with an 8.56 ms 95th-percentile swap interval. See the [timing log](../out/faithful-village/island120/game.log).
 
 ### Faithful display and movement checks
 
