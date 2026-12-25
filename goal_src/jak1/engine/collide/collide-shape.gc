@@ -921,8 +921,12 @@
   (vector-! (-> obj unknown-vector16) (-> obj unknown-vector14) (-> obj unknown-vector15))
   (let ((a1-6 (vector-! (new 'stack-no-clear 'vector) (-> obj unknown-vector11) (-> obj unknown-vector14))))
     (vector-seek! (-> obj unknown-vector12) a1-6 (* 16384.0 (-> *display* seconds-per-frame))))
-  (let ((s3-1 (vector+float*! (new-stack-vector0) arg0 (-> obj unknown-vector16) 60.0))
-        (s4-1 (new 'stack-no-clear 'vector)))
+  ;; og:preserve-this The animation supplies a displacement per update. Convert it
+  ;; to velocity for the collision step and undo the same conversion in the air.
+  ;; Keep the original scale for NTSC and PAL.
+  (let* ((offset-rate (fmax 60.0 (-> *display* frames-per-second)))
+         (s3-1 (vector+float*! (new-stack-vector0) arg0 (-> obj anim-collide-offset-delta-world) offset-rate))
+         (s4-1 (new 'stack-no-clear 'vector)))
     (set! (-> s4-1 quad) (-> arg0 quad))
     ;; call the normal integrate.
     (let ((t9-7 (method-of-type collide-shape-moving integrate-and-collide!))) (t9-7 obj s3-1))
@@ -963,7 +967,7 @@
              (set! (-> obj unknown-float71) (seek (-> obj unknown-float71) 0.0 (* 2.0 (-> *display* seconds-per-frame)))))))))
     (if (logtest? (-> obj status) 1)
       (set! (-> arg0 quad) (-> s3-1 quad))
-      (vector--float*! arg0 s3-1 (-> obj unknown-vector16) 60.0))
+      (vector--float*! arg0 s3-1 (-> obj anim-collide-offset-delta-world) offset-rate))
     (if (and (logtest? (-> obj status) 1)
              (and (zero? (logand (-> obj status) 520)) (< (vector-length (-> obj unknown-vector61)) (vector-length s4-1))))
       (set! (-> obj unknown-vector61 quad) (-> s4-1 quad))))

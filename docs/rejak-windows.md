@@ -194,3 +194,38 @@ Near the village wall, hold the right stick in each direction, then walk away fr
 The wall prevented complete turns during the 4.2-second sweeps. Starting angles differed between settings. Farther reached its usual 13 m follow distance but the wall still limited its maximum extension to about 15.5 m at the end of the route. The static mesh check found no line-of-sight obstruction over 10 cm between the camera and a point 2.15 m above Jak on this route. This check excludes moving objects and does not test other levels.
 
 For the zero-deadzone regression, hold each pair of center bytes (127 or 128 on each axis) at rest before walking. Previously three pairs entered the walk state at 120 FPS. After the fix all four stayed stationary, while adjacent inputs (126, 127) and (128, 129) still registered movement.
+
+### Jump height and punch distance at 120 FPS
+
+Both editions share Jak 1's movement code. At high frame rates the game now applies the full jump animation offset during collision checks and scales the gravity correction to half a physics step. Punches keep the original 1/60 s windup and slow down according to the length of each step after release. These changes require no new settings.
+
+Five muted Windows runs used isolated copies of a Sandover Village save at 2560×1440 with VSync and MSAA off. The table uses scripted inputs during steady play. Heights are relative to the starting position. Punch distances include the glide after release.
+
+| Action | 60 FPS reference | 120 FPS before | 120 FPS corrected |
+| --- | ---: | ---: | ---: |
+| Standing jump | 3.482 m | 3.199 m | 3.484 m |
+| Double jump | 5.836 m | 5.239 m | 5.769 m |
+| First punch (285°) | 4.886 m | 4.114 m | 4.932 m |
+| Return punch (105°) | 4.541 m | 3.919 m | 4.580 m |
+
+To repeat the comparison, start at rest near the Green Sage's hut. Hold Jump for 300 ms. For a double jump, press again 400 ms after the first press and hold for 250 ms. For a landing check, press again at 650 ms instead. At both rates Jak was grounded on that input and jumped on the following update.
+
+Tap Spin and Punch separately for 100 ms each. Before each punch, move at full stick for 200 ms in the indicated direction, then rest for 600 ms. Headings are measured from +Z toward +X. Spin lasted about 383 ms and Punch lasted 350 ms at both rates. In the first punch, travel after release was 2.184 m at 60 FPS and improved from 1.128 to 2.201 m at 120 FPS. The return punch starts on a slightly different slope.
+
+For the roll-jump, run for 400 ms, hold L1 for 100 ms, then press Jump 200 ms after releasing L1. The flip itself travelled 18.10 m at 60 FPS and 17.84 m at 120 FPS on this route. The roll code is unchanged.
+
+The last punch revision was replayed at 120 FPS only. The 60 FPS run used the preceding revision, which has the same 60 FPS windup and release multiplier. A 500 ms punch hold completed at 120 FPS. These tests cover movement and attack states in open space. Enemy hits and physical controller response still need separate checks.
+
+### Held jumps during a stall
+
+During texture loading, the game clock sometimes skipped the 100 ms point where a held jump reaches full strength. Two jumps in Sandover peaked at just 3.233 m and 3.084 m. [The jump code](../goal_src/jak1/engine/target/target.gc) now applies the missed adjustment once if Jump was held on both sides of the slow frame. This works at both 60 and 120 FPS for ordinary jumps and double jumps while rising, below the requested height and clear of ceilings. A release or fresh press detected on the first update after the stall gets no extra lift. The change does not shorten loading stalls.
+
+Two additional muted 120 FPS runs used the same isolated save and scripted inputs. The test build paused the graphics thread immediately after presenting a frame seven times per run. To reproduce the largest height loss, hold Jump for 300 ms and delay the update at tick 20 so the next update lands at tick 35. This skips tick 30 on the 300 Hz game clock. For the double jump, skip from tick 25 to 35 of the second press. Compare each jump with its uninterrupted control in the same run.
+
+| Jump | Before | After | Uninterrupted after |
+| --- | ---: | ---: | ---: |
+| Four held jumps with stalls | 2.690–3.325 m | 3.483–3.486 m | 3.483 m |
+| Double jump with a stall | 5.580 m | 5.803 m | 5.774 m |
+| 50 ms tap, stall after release | 2.124 m | 2.047 m | 2.047 m |
+
+The 50 ms tap matched its uninterrupted control in both runs. The last held sample fell on tick 13 in the first run and tick 12 in the second because the clock alternates between two and three ticks per update. A release first observed after the stall also stayed below full height. The stalled double jump peaked 2.9 cm above its control. These checks used scripted input on open ground. The 60 FPS stall cases were modeled only. Ceiling contact and physical controller timing remain untested in play.

@@ -656,6 +656,11 @@
           (ja :num! (seek!)))))
   :post target-post)
 
+;; og:preserve-this Gravity is applied before the position update. Compensate
+;; for half a physics step, keeping the original 1/120 s at 60 FPS and below.
+(defmacro jump-half-step ()
+  `(* 0.008333334 (fmin 1.0 DISPLAY_FPS_RATIO)))
+
 (defbehavior init-var-jump target ((arg0 float) (arg1 float) (arg2 vector) (arg3 vector) (arg4 vector))
   (logclear! (-> self control status) (cshape-moving-flags t-ceil-sticky))
   (delete-back-vel)
@@ -685,7 +690,7 @@
       (let* ((f0-17 (vector-length s4-1))
              (f1-11 f0-17)
              (f2-7 (- (sqrtf (* 2.0 (-> self control dynam gravity-length) arg0))
-                      (* 0.008333334 (- (-> self control dynam gravity-length))))))
+                      (* (jump-half-step) (- (-> self control dynam gravity-length))))))
         (vector+! arg4
                   (vector-float*! arg4 (-> self control dynam gravity-normal) f2-7)
                   (vector-float*! s4-1 s4-1 (/ f0-17 f1-11))))))
@@ -693,13 +698,28 @@
 
 (defbehavior mod-var-jump target ((arg0 symbol) (arg1 symbol) (arg2 symbol) (arg3 vector))
   (local-vars (v0-2 vector))
-  (let ((f30-0 (* 0.033333335 (the float (- (current-time) (-> self state-time))))))
+  (let ((progress (* 0.033333335 (the float (- (current-time) (-> self state-time))))))
+    ;; og:preserve-this If a slow frame skips the 100 ms cutoff, apply the
+    ;; last held sample once. A fresh press or a ceiling hit must not add lift.
+    (#when PC_PORT
+      (when (and (> progress 1.0)
+                 (< (- (-> *display* old-base-frame-counter) (-> self state-time)) (seconds 0.1))
+                 (> (-> *display* time-ratio) 1.0)
+                 (or (= (-> self state name) 'target-jump) (= (-> self state name) 'target-double-jump))
+                 arg2
+                 (not (cpad-pressed? (-> self control cpad number) x))
+                 (not (logtest? (-> self control status) (cshape-moving-flags t-ceil-sticky)))
+                 (> (vector-dot (-> self control dynam gravity-normal) arg3) 0.0)
+                 (< (vector-dot (-> self control dynam gravity-normal)
+                                (vector-! (new-stack-vector0) (-> self control trans) (-> self control unknown-vector102)))
+                    (the-as float (-> self control unknown-uint30))))
+        (set! progress 1.0)))
     (cond
-      ((or (< 1.0 f30-0) (< (-> self control unknown-float123) 0.0) (not arg2))
+      ((or (< 1.0 progress) (< (-> self control unknown-float123) 0.0) (not arg2))
        (set! (-> self control unknown-float123) -1.0))
       (else
-       (set! (-> self control unknown-float123) f30-0)
-       (set! (-> self control unknown-float124) f30-0)
+       (set! (-> self control unknown-float123) progress)
+       (set! (-> self control unknown-float124) progress)
        (when arg0
          (let ((s3-1 (vector-! (new-stack-vector0) (-> self control trans) (-> self control unknown-vector102)))
                (s4-0 (new-stack-vector0)))
@@ -712,11 +732,11 @@
                                       (-> self control dynam gravity-length)
                                       (- (lerp-scale (the-as float (-> self control unknown-uint20))
                                                      (the-as float (-> self control unknown-uint30))
-                                                     f30-0
+                                                     progress
                                                      (the-as float 0.0)
                                                      (the-as float 1.0))
                                          (vector-dot (-> self control dynam gravity-normal) s3-1))))
-                            (* 0.008333334 (- (-> self control dynam gravity-length))))))
+                            (* (jump-half-step) (- (-> self control dynam gravity-length))))))
              (vector+! arg3
                        (vector-float*! arg3 (-> self control dynam gravity-normal) f0-13)
                        (vector-float*! s4-0 s4-0 (/ f28-0 f26-0)))))))))
@@ -1339,7 +1359,7 @@
       (set! (-> self control dynam gravity-length) 368640.0)
       (let ((f28-0 0.0)
             (f30-0 1.0)
-            (gp-2 0))
+            (punch-frame 0))
         (until (ja-done? 0)
           (compute-alignment! (-> self align))
           (when (not (ja-min? 0))
@@ -1357,13 +1377,22 @@
                     (>= (the-as uint (- (current-time) (the-as int (-> self control unknown-uint30)))) (the-as uint 12)))
                (set-forward-vel (the-as float 0.0)))
               ((and (not (cpad-hold? (-> self control cpad number) square)) (time-elapsed? (-> self state-time) (seconds 0.05)))
-               (if (= (-> self control ground-pat material) (pat-material ice))
-                 (set-forward-vel (fmax 32768.0 (* 0.8 (-> self control ctrl-xz-vel))))
-                 (set-forward-vel (* 0.8 (-> self control ctrl-xz-vel)))))
+               ;; og:preserve-this Scale drag by the step length to keep the
+               ;; glide distance. At 60 FPS, 1 / (1 + 0.25) is the original 0.8.
+               (let* ((retain (/ 1.0 (+ 1.0 (* 0.25 (fmin 1.0 DISPLAY_FPS_RATIO)))))
+                      (speed (* retain (-> self control ctrl-xz-vel))))
+                 (set-forward-vel (if (= (-> self control ground-pat material) (pat-material ice))
+                                    (fmax 32768.0 speed)
+                                    speed))))
               ((ja-done? 0) (set-forward-vel f28-0))
               (else
                (set! f28-0 (* (target-align-vel-z-adjust (-> self align delta trans z)) (-> *display* frames-per-second) f30-0))
-               (set-forward-vel f28-0))))
+               ;; og:preserve-this The first animation sample has no forward
+               ;; motion. Keep its 1/60 s windup, including fractional updates.
+               (let ((windup (- (1/ DISPLAY_FPS_RATIO) (the float punch-frame))))
+                 (cond
+                   ((<= windup 0.0) (set-forward-vel f28-0))
+                   ((< windup 1.0) (set-forward-vel (lerp f28-0 (-> self control transv-ctrl z) windup))))))))
           (let ((s5-1 (new-stack-vector0)))
             (vector-matrix*! s5-1 (-> self control transv) (-> self control w-R-c))
             (set! (-> s5-1 y) 0.0)
@@ -1371,8 +1400,8 @@
           (suspend)
           (ja :num! (seek! max (-> self control current-surface align-speed)))
           (if (time-elapsed? (-> self state-time) (seconds 0.1)) (set! (-> *run-attack-mods* turnvv) 0.0))
-          (if (< 2 gp-2) (set! f30-0 (* f30-0 (fmin 1.0 (-> self control unknown-float140)))))
-          (+! gp-2 1)))
+          (if (< 2 punch-frame) (set! f30-0 (* f30-0 (fmin 1.0 (-> self control unknown-float140)))))
+          (+! punch-frame 1)))
       (if (and (not (logtest? (-> self control status) (cshape-moving-flags onsurf)))
                (time-elapsed? (-> self control last-time-on-surface) (-> *TARGET-bank* ground-timeout))
                (>= 0.0 (vector-dot (-> self control dynam gravity-normal) (-> self control transv)))
