@@ -497,7 +497,8 @@
       (vector-! s3-0 (-> self control transv) (vector-float*! s3-0 (-> self control dynam gravity-normal) f0-1)))
     (let* ((f0-2 (vector-length s3-0))
            (f1-1 f0-2)
-           (f2-1 (+ 2048.0 (sqrtf (* 491520.0 (-> arg0 shove-up))))))
+           ;; og:preserve-this 2048.0 was gravity * 1/120 s, half a 60 FPS step. Scale it above 60 FPS.
+           (f2-1 (+ (* (jump-half-step) GRAVITY_AMOUNT) (sqrtf (* 491520.0 (-> arg0 shove-up))))))
       (vector+! (-> self control transv)
                 (vector-float*! (-> self control transv) (-> self control dynam gravity-normal) f2-1)
                 (vector-float*! s3-0 s3-0 (/ f0-2 f1-1)))))

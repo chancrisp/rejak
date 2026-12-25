@@ -302,21 +302,27 @@ lurkerworm-default-post-behavior
       (let* ((f30-0 10.0)
              (f28-0 100.0)
              (s5-0 (the int (+ f30-0 (* f28-0 (rand-float-gen)))))
-             (gp-1 (nonzero? (-> self strike-count))))
+             (gp-1 (nonzero? (-> self strike-count)))
+             (last-check -1))
         (if gp-1 (+! (-> self strike-count) -1))
         (ja-no-eval :group! lurkerworm-idle-ja :num! (seek!) :frame-num 0.0)
         (until (ja-done? 0)
           (ja-blend-eval)
           (particle-effect self)
-          (when gp-1
-            (let* ((f0-13 (- 1.0
-                             (* 0.00009765625
-                                (+ -16384.0 (if *target* (vector-vector-distance (-> self root trans) (-> *target* control trans)) 4096000.0)))))
-                   (f30-2 (/ f0-13 5)))
-              (if (< (rand-float-gen) f30-2) (go lurkerworm-strike))))
-          (+! s5-0 -1)
-          (when (zero? s5-0)
-            (if gp-1 (go lurkerworm-strike) (go lurkerworm-sink)))
+          ;; og:preserve-this The attack roll and timeout share a 60 Hz clock.
+          ;; Check immediately, then once per five game ticks. Skip missed checks after a stall.
+          (let ((check (/ (- (current-time) (-> self state-time)) 5)))
+            (when (> check last-check)
+              (set! last-check check)
+              (when gp-1
+                (let* ((f0-13 (- 1.0
+                                 (* 0.00009765625
+                                    (+ -16384.0 (if *target* (vector-vector-distance (-> self root trans) (-> *target* control trans)) 4096000.0)))))
+                       (f30-2 (/ f0-13 5)))
+                  (if (< (rand-float-gen) f30-2) (go lurkerworm-strike))))
+              (+! s5-0 -1)
+              (when (zero? s5-0)
+                (if gp-1 (go lurkerworm-strike) (go lurkerworm-sink)))))
           (suspend)
           (ja :num! (seek!)))
         (if gp-1 (go lurkerworm-strike) (go lurkerworm-sink))))

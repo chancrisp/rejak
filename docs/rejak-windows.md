@@ -249,7 +249,7 @@ Tap Spin and Punch separately for 100 ms each. Before each punch, move at full s
 
 For the roll-jump, run for 400 ms, hold L1 for 100 ms, then press Jump 200 ms after releasing L1. The flip itself travelled 18.10 m at 60 FPS and 17.84 m at 120 FPS on this route. The roll code is unchanged.
 
-The last punch revision was replayed at 120 FPS only. The 60 FPS run used the preceding revision, which has the same 60 FPS windup and release multiplier. A 500 ms punch hold completed at 120 FPS. These tests cover movement and attack states in open space. Enemy hits and physical controller response still need separate checks.
+The last punch revision was replayed at 120 FPS only. The 60 FPS run used the preceding revision, which has the same 60 FPS windup and release multiplier. A 500 ms punch hold completed at 120 FPS. These tests cover movement and attack states in open space. See [enemy combat](#enemy-combat-at-60-and-120-fps) for the follow-up hit tests.
 
 ### Held jumps during a stall
 
@@ -264,3 +264,25 @@ Two additional muted 120 FPS runs used the same isolated save and scripted input
 | 50 ms tap, stall after release | 2.124 m | 2.047 m | 2.047 m |
 
 The 50 ms tap matched its uninterrupted control in both runs. The last held sample fell on tick 13 in the first run and tick 12 in the second because the clock alternates between two and three ticks per update. A release first observed after the stall also stayed below full height. The stalled double jump peaked 2.9 cm above its control. These checks used scripted input on open ground. The 60 FPS stall cases were modeled only. Ceiling contact and physical controller timing remain untested in play.
+
+### Enemy combat at 60 and 120 FPS
+
+On Sentinel Beach, the [Lurker Worm](../goal_src/jak1/levels/beach/lurkerworm.gc) used to check whether to strike and count down its rest on every frame. At 120 FPS it got twice as many chances to bite per second. It now checks immediately and then once per five ticks of the 300 Hz game clock. Animation and particles still update every frame.
+
+[Hit reactions](../goal_src/jak1/engine/target/target-death.gc) now use the same half-step gravity correction as jumping. The original 60 FPS correction added too much upward speed at higher frame rates. Both editions share this code. Damage values and invulnerability timers are unchanged.
+
+The comparison used isolated profiles and a test checkpoint on Sentinel Beach at 2560×1440 with VSync and MSAA off. For the worm test, stand still 4 m along +Z from actor 3253, facing it. Measure rise from the last sample before `target-hit` to the peak. For repeatable attack timing, the test build set each rest to 21 checks and made the proximity roll succeed only on check 11 of the second rest. The other three rests expired normally, including the last one before the worm sank.
+
+| Controlled encounter | 60 FPS before and after | 120 FPS before | 120 FPS after |
+| --- | ---: | ---: | ---: |
+| First rest | 333 ms | 167 ms | 333 ms |
+| Second rest | 167 ms | 83 ms | 167 ms |
+| Time between damaging hits | 3.550 s | 3.140 s | 3.557 s |
+| Rise on first hit | 1.221 m | 1.268 m | 1.219 m |
+| Rise on second hit | 1.213 m | 1.257 m | 1.207 m |
+
+Repeating with the normal random rolls gave the same heights to the nearest millimeter. Attack times varied as expected. Each damaging hit took one health point. No test checkpoint or fixed roll is part of the player build.
+
+For the crab test, face actor 2931 from 4.5 m along +Z. From the first grounded stance, tap Punch for 100 ms at 250 ms, then Spin for 100 ms at 2.067 s. Before the fixes, the punch pushed the closed crab 9.50 m at 60 FPS and 9.62 m at 120 FPS. At both rates the spin defeated the crab as it opened its shell. Jak kept all three health points.
+
+Omit Spin to let the crab counterattack. Jak lost one health point at both rates. His rise was 1.317 m at 60 FPS and changed from 1.454 m to 1.402 m at 120 FPS. Contact with the shell occurred on different updates. The ground contact flag also flickered during the push at 120 FPS. Collision handling is unchanged. Only the 120 FPS crab counterattack was replayed after the fixes. These checks cover on-foot combat with two enemy types. The tests used scripted inputs. They did not cover a physical controller, hits while riding Flut Flut or the tubes in the Lost Precursor City.
