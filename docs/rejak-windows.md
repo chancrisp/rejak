@@ -11,6 +11,8 @@ Click a scene or use Left/Right to choose. Enter starts the selected edition fro
 
 **Camera distance** adjusts the normal on-foot follow camera. Choose **Original**, **Far** (+15%) or **Farther** (+30%). Walls and authored camera regions can bring the camera closer. Save the setting before starting the game. Choose Original before opening the profile in an older build.
 
+**Stick deadzone** defaults to 30% in Faithful. At 0%, the game still treats both keyboard and controller center values as neutral. A worn stick may need a higher setting.
+
 **Smooth movement** is off by default. In Settings, turn it on for finer left-stick control when walking. The game scales the range outside the stick deadzone from zero to full speed. With a 30% deadzone, a 65% stick reading gives 50% movement input. The camera, triggers and button bindings stay the same. A 100% deadzone disables movement with this option on. Turn the option off and save before using a profile with an older build.
 
 Once the game opens, press **Enter** to reach its menu, use the arrow keys to choose **New Game**, press **Space**, then select an empty save slot. **Load Game** resumes an existing slot.
@@ -176,3 +178,19 @@ The OpenGL renderer now keeps a frame that arrives just after its 40 ms wait exp
 A local CPU test injected a normal frame and a movie frame immediately after the timeout, and forced a notification between checking the pending flag and sleeping. The previous code failed six of eleven checks. The final version passed all 21 checks, including shutdown cases and a stress run with 150 submissions. The test used the actual handoff code with a stubbed draw call. An isolated Windows game run also exited cleanly on an SDL quit event at the title screen.
 
 In Sandover Village, two muted runs rotated the camera for 24.5 seconds each at 2560×1440, 120 FPS, VSync off and no MSAA. The test used 360-frame blocks of normal and above-normal render thread priority in an ABBA sequence, reversing the order on the second run. At normal priority, the original handoff averaged 119.79 swaps/s with two intervals over 12.5 ms. The corrected handoff averaged 119.99 with none. Each comparison used 1,428 intervals from complete blocks, excluding the first three frames per block. These CPU-side swap timings cannot establish a sustained improvement or how often the race occurs during play. Raising thread priority and flushing graphics commands early showed no consistent benefit. Neither experiment is enabled in the game.
+
+### Camera clearance and slow movement
+
+Two isolated Sandover runs used scripted input at 60 and 120 FPS with Modern camera controls, a 30% deadzone and Smooth movement off. In each direction, 25% stick input stayed still and 35% and 65% produced walking input at both rates. After matching each raw input to the next pad read, all 1,533 paired samples matched the expected magnitude within the log's rounding precision.
+
+Near the village wall, hold the right stick in each direction, then walk away from the wall. The wall should limit rotation. The camera should pull in to keep Jak visible, then widen as he walks away. The three distance settings reached their usual horizontal follow distances at the following times from the start of the retreat.
+
+| Distance | 60 FPS | 120 FPS |
+| --- | ---: | ---: |
+| Original (10 m) | 0.450 s | 0.458 s |
+| Far (11.5 m) | 0.600 s | 0.608 s |
+| Farther (13 m) | 0.750 s | 0.758 s |
+
+The wall prevented complete turns during the 4.2-second sweeps. Starting angles differed between settings. Farther reached its usual 13 m follow distance but the wall still limited its maximum extension to about 15.5 m at the end of the route. The static mesh check found no line-of-sight obstruction over 10 cm between the camera and a point 2.15 m above Jak on this route. This check excludes moving objects and does not test other levels.
+
+For the zero-deadzone regression, hold each pair of center bytes (127 or 128 on each axis) at rest before walking. Previously three pairs entered the walk state at 120 FPS. After the fix all four stayed stationary, while adjacent inputs (126, 127) and (128, 129) still registered movement.
