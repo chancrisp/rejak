@@ -49,6 +49,9 @@ class Loader {
 
   std::string m_level_to_load;
 
+  // One detached level awaiting CPU cleanup. Both threads access this slot under m_loader_mutex.
+  std::unique_ptr<LevelData> m_retired_level;
+
   std::thread m_loader_thread;
   std::mutex m_loader_mutex;
   std::condition_variable m_loader_cv;
@@ -60,7 +63,7 @@ class Loader {
   std::string m_selected_level_for_reload;
   uint64_t m_id = 0;
 
-  // used only by game thread
+  // The render thread owns the data. set_want_levels also checks membership under m_loader_mutex.
   std::unordered_map<std::string, std::unique_ptr<LevelData>> m_loaded_tfrag3_levels;
 
   std::unordered_map<std::string, std::vector<MercRef>> m_all_merc_models;

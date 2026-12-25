@@ -11,6 +11,34 @@
 
 #include "third-party/imgui/imgui.h"
 
+namespace {
+// Deferred eviction and immediate reload must release the same set of level buffers.
+void for_each_level_buffer(const LevelData& lev, const auto& visit) {
+  for (const auto& geo : lev.tie_data) {
+    for (const auto& tree : geo) {
+      visit(tree.vertex_buffer);
+      if (tree.has_wind) {
+        visit(tree.wind_indices);
+      }
+      visit(tree.index_buffer);
+    }
+  }
+  for (const auto& geo : lev.tfrag_vertex_data) {
+    for (auto buffer : geo) {
+      visit(buffer);
+    }
+  }
+  for (auto buffer : lev.shrub_vertex_data) {
+    visit(buffer);
+  }
+  visit(lev.hfrag_indices);
+  visit(lev.hfrag_vertices);
+  visit(lev.collide_vertices);
+  visit(lev.merc_vertices);
+  visit(lev.merc_indices);
+}
+}  // namespace
+
 Loader::Loader(const fs::path& base_path, int max_levels)
     : m_base_path(base_path), m_max_levels(max_levels) {
   m_loader_thread = std::thread(&Loader::loader_thread, this);
@@ -213,22 +241,34 @@ void Loader::draw_debug_window() {
 
 /*!
  * Loader function that runs in a completely separate thread.
- * This is used for file I/O and unpacking.
+ * This is used for file I/O and unpacking, and for freeing the memory of unloaded levels.
+ * It has no GL context, so it must never touch GPU resources.
  */
 void Loader::loader_thread() {
   try {
-    while (!m_want_shutdown) {
+    while (true) {
       prof().root_event();
       std::unique_lock<std::mutex> lk(m_loader_mutex);
 
-      // this will keep us asleep until we've got a level to load.
-      m_loader_cv.wait(lk, [&] { return !m_level_to_load.empty() || m_want_shutdown; });
+      // this will keep us asleep until we've got a level to load or free.
+      m_loader_cv.wait(
+          lk, [&] { return !m_level_to_load.empty() || m_retired_level || m_want_shutdown; });
       if (m_want_shutdown) {
         return;
       }
       std::string lev = m_level_to_load;
-      // don't hold the lock while reading the file.
+      auto retired = std::move(m_retired_level);
+      // don't hold the lock while freeing a level or reading the file.
       lk.unlock();
+
+      if (retired) {
+        // free first, so the old level isn't kept in memory during the load.
+        auto p = scoped_prof("free-level");
+        retired.reset();
+      }
+      if (lev.empty()) {
+        continue;
+      }
 
       // simulate slower hard drive (so that the loader thread can lose to the game loads)
       // std::this_thread::sleep_for(std::chrono::milliseconds(1500));
@@ -294,6 +334,8 @@ void Loader::loader_thread() {
       m_initializing_tfrag3_levels[lev] = std::make_unique<LevelData>();  // reset load state
       m_initializing_tfrag3_levels[lev]->level = std::move(result);
       m_level_to_load = "";
+      // Let rendering start before the serializer and both file buffers free their storage.
+      lk.unlock();
       m_file_load_done_cv.notify_all();
     }
   } catch (std::exception& e) {
@@ -411,6 +453,9 @@ void Loader::update_blocking(TexturePool& tex_pool) {
   }
 }
 
+/*!
+ * Pick a level to unload, or nullptr if there are none. m_loader_mutex must be held.
+ */
 const std::string* Loader::get_most_unloadable_level() {
   for (auto& [name, lev] : m_loaded_tfrag3_levels) {
     if (lev->frames_since_last_used > 180 &&
@@ -531,66 +576,64 @@ void Loader::update(TexturePool& texture_pool) {
     auto evt = scoped_prof("gpu-unload");
     // try to remove levels.
     Timer unload_timer;
-    if ((int)m_loaded_tfrag3_levels.size() >= m_max_levels) {
-      auto to_unload = get_most_unloadable_level();
-      if (to_unload) {
-        auto& lev = m_loaded_tfrag3_levels.at(*to_unload);
-        std::unique_lock<std::mutex> lk(texture_pool.mutex());
-        fmt::print("------------------------- PC unloading {}\n", *to_unload);
-        for (size_t i = 0; i < lev->level->textures.size(); i++) {
-          auto& tex = lev->level->textures[i];
-          if (tex.load_to_pool) {
-            texture_pool.unload_texture(PcTextureId::from_combo_id(tex.combo_id),
-                                        lev->textures.at(i));
-          }
+    std::string unload_name;
+    std::unique_ptr<LevelData> lev;
+    {
+      // set_want_levels uses these from another thread, so lock while picking and removing a level.
+      std::lock_guard lk(m_loader_mutex);
+      // only one level can wait to be freed. If the loader thread is busy, try again next time.
+      if (!m_retired_level && (int)m_loaded_tfrag3_levels.size() >= m_max_levels) {
+        auto to_unload = get_most_unloadable_level();
+        if (to_unload) {
+          auto it = m_loaded_tfrag3_levels.find(*to_unload);
+          unload_name = it->first;
+          lev = std::move(it->second);
+          m_loaded_tfrag3_levels.erase(it);
         }
-        lk.unlock();
-        for (auto tex : lev->textures) {
-          if (EXTRA_TEX_DEBUG) {
-            for (auto& slot : texture_pool.all_textures()) {
-              if (slot.source) {
-                ASSERT(slot.gpu_texture != tex);
-              } else {
-                ASSERT(slot.gpu_texture != tex);
-              }
-            }
-          }
-          m_garbage_textures.push_back(tex);
-        }
-
-        for (auto& tie_geo : lev->tie_data) {
-          for (auto& tie_tree : tie_geo) {
-            m_garbage_buffers.push_back(tie_tree.vertex_buffer);
-            if (tie_tree.has_wind) {
-              m_garbage_buffers.push_back(tie_tree.wind_indices);
-            }
-            m_garbage_buffers.push_back(tie_tree.index_buffer);
-          }
-        }
-
-        for (auto& tfrag_geo : lev->tfrag_vertex_data) {
-          for (auto& tfrag_buff : tfrag_geo) {
-            m_garbage_buffers.push_back(tfrag_buff);
-          }
-        }
-
-        m_garbage_buffers.push_back(lev->hfrag_indices);
-        m_garbage_buffers.push_back(lev->hfrag_indices);
-
-        m_garbage_buffers.push_back(lev->collide_vertices);
-        m_garbage_buffers.push_back(lev->merc_vertices);
-        m_garbage_buffers.push_back(lev->merc_indices);
-
-        for (auto& model : lev->level->merc_data.models) {
-          auto& mercs = m_all_merc_models.at(model.name);
-          MercRef ref{&model, lev->load_id};
-          auto it = std::find(mercs.begin(), mercs.end(), ref);
-          ASSERT_MSG(it != mercs.end(), fmt::format("missing merc: {}\n", model.name));
-          mercs.erase(it);
-        }
-
-        m_loaded_tfrag3_levels.erase(*to_unload);
       }
+    }
+
+    if (lev) {
+      std::unique_lock<std::mutex> lk(texture_pool.mutex());
+      fmt::print("------------------------- PC unloading {}\n", unload_name);
+      for (size_t i = 0; i < lev->level->textures.size(); i++) {
+        auto& tex = lev->level->textures[i];
+        if (tex.load_to_pool) {
+          texture_pool.unload_texture(PcTextureId::from_combo_id(tex.combo_id),
+                                      lev->textures.at(i));
+        }
+      }
+      lk.unlock();
+      for (auto tex : lev->textures) {
+        if (EXTRA_TEX_DEBUG) {
+          for (auto& slot : texture_pool.all_textures()) {
+            if (slot.source) {
+              ASSERT(slot.gpu_texture != tex);
+            } else {
+              ASSERT(slot.gpu_texture != tex);
+            }
+          }
+        }
+        m_garbage_textures.push_back(tex);
+      }
+
+      for_each_level_buffer(*lev, [this](GLuint buffer) { m_garbage_buffers.push_back(buffer); });
+
+      for (auto& model : lev->level->merc_data.models) {
+        auto& mercs = m_all_merc_models.at(model.name);
+        MercRef ref{&model, lev->load_id};
+        auto it = std::find(mercs.begin(), mercs.end(), ref);
+        ASSERT_MSG(it != mercs.end(), fmt::format("missing merc: {}\n", model.name));
+        mercs.erase(it);
+      }
+
+      // nothing refers to this level now. Freeing it is slow, so the loader thread does it.
+      {
+        std::lock_guard loader_lock(m_loader_mutex);
+        ASSERT(!m_retired_level);
+        m_retired_level = std::move(lev);
+      }
+      m_loader_cv.notify_all();
     }
 
     if (unload_timer.getMs() > 5.f) {
@@ -651,28 +694,7 @@ void Loader::unload_level_data(const std::string& name, LevelData& lev, TextureP
   for (auto tex : lev.textures) {
     glDeleteTextures(1, &tex);
   }
-  for (auto& tie_geo : lev.tie_data) {
-    for (auto& tie_tree : tie_geo) {
-      glDeleteBuffers(1, &tie_tree.vertex_buffer);
-      if (tie_tree.has_wind) {
-        glDeleteBuffers(1, &tie_tree.wind_indices);
-      }
-      glDeleteBuffers(1, &tie_tree.index_buffer);
-    }
-  }
-  for (auto& tfrag_geo : lev.tfrag_vertex_data) {
-    for (auto& buf : tfrag_geo) {
-      glDeleteBuffers(1, &buf);
-    }
-  }
-  for (auto& buf : lev.shrub_vertex_data) {
-    glDeleteBuffers(1, &buf);
-  }
-  glDeleteBuffers(1, &lev.hfrag_indices);
-  glDeleteBuffers(1, &lev.hfrag_vertices);
-  glDeleteBuffers(1, &lev.collide_vertices);
-  glDeleteBuffers(1, &lev.merc_vertices);
-  glDeleteBuffers(1, &lev.merc_indices);
+  for_each_level_buffer(lev, [](GLuint buffer) { glDeleteBuffers(1, &buffer); });
   for (auto& model : lev.level->merc_data.models) {
     auto it = m_all_merc_models.find(model.name);
     if (it == m_all_merc_models.end())
@@ -716,6 +738,9 @@ void Loader::do_reload_common(TexturePool& tex_pool) {
   for (auto tex : m_common_level.textures) {
     glDeleteTextures(1, &tex);
   }
+  // load_common runs only the Merc stage, so these are its only geometry buffers.
+  glDeleteBuffers(1, &m_common_level.merc_vertices);
+  glDeleteBuffers(1, &m_common_level.merc_indices);
   for (auto& model : m_common_level.level->merc_data.models) {
     auto it = m_all_merc_models.find(model.name);
     if (it == m_all_merc_models.end())

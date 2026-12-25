@@ -47,6 +47,10 @@ target_link_libraries(goalc-test common runtime compiler gtest decomp Zydis caps
 add_executable(test_image_resize ${CMAKE_CURRENT_LIST_DIR}/common/test_image_resize.cpp)
 target_link_libraries(test_image_resize common)
 
+# Requires a real OpenGL context and locally extracted Jak 1 levels.
+add_executable(test_level_unload EXCLUDE_FROM_ALL ${CMAKE_CURRENT_LIST_DIR}/test_level_unload.cpp)
+target_link_libraries(test_level_unload PRIVATE runtime)
+
 if(WIN32)
   target_link_libraries(goalc-test mman)
 endif()

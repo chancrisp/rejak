@@ -197,6 +197,23 @@ The earlier severe hitch did not recur during beach uploads in either baseline r
 
 After the gameplay runs, a final guard kept textures without pixel data on the original allocation path. On the rebuilt version, an OpenGL readback compared all 670 beach textures and their 3,478 generated mip levels. All pixels matched on this driver. A CPU test with simulated OpenGL calls checked the upload path and mip count across 10,430 textures in 26 Jak 1 files. All had pixel data. Other GPUs and operating systems remain untested.
 
+### Level unloading and frame pacing
+
+The [loader](../game/graphics/opengl_renderer/loader/Loader.cpp) now releases shrub and terrain buffers once each. It disconnects textures and models on the render thread, then sends the old level to the file loader for CPU cleanup. One level can wait for cleanup while the worker is busy, so memory use can rise briefly. OpenGL deletes still run on the render thread, up to five buffers or twenty textures per update.
+
+To run the [regression test](../test/test_level_unload.cpp) from the project root after building Release and extracting Jak 1, use the same developer shell as the game build. The test uses a hidden OpenGL window and reads the extracted levels directly. It needs no save.
+
+```powershell
+cmake --build out/build/Release --target test_level_unload --parallel 4
+.\out\build\Release\bin\test_level_unload.exe
+```
+
+Expect `Passed 8 level unloads and 4 common reloads.` On Windows with an RTX 5070 Ti and driver 621.01, the original loader left 15 buffers holding 37.9 MiB of allocated storage and issued eight duplicate deletes. The updated loader released all 234 buffers and 4,143 textures without duplicate buffer deletes. These counts measure OpenGL objects and their requested storage. The driver decides when to reclaim physical memory. Four uses of **Force Reload Common** also kept just the two current model buffers, down from ten.
+
+On the seven gameplay levels, freeing CPU data alone previously took 2.90–7.28 ms on the render thread. The final build spent at most 0.056 ms in any unload update on this route. A separate comparison timed how long a waiting thread took to resume after the new level was ready. Releasing the lock before freeing temporary file data reduced that median from 2.98 ms to 0.011 ms over 28 loads per version. Neither measurement includes the time to draw a frame.
+
+Two muted 24-second Sandover sequences using the final loader repeated jumps and attacks while Sentinel Beach streamed in. Both used the same isolated save, 2560×1440, a 120 FPS cap, VSync off and no MSAA. Across 5,758 complete intervals, the game averaged 119.97 swaps per second. The two intervals above 12.5 ms lasted 12.63 and 14.57 ms. The limiter released on time in both, but presentation took 4.52 and 6.46 ms. Three separate late wakeups produced 9.81–10.55 ms frames. The limiter is unchanged. These short runs measure swap timing on this PC and cannot establish sustained performance.
+
 ### Camera clearance and slow movement
 
 Two isolated Sandover runs used scripted input at 60 and 120 FPS with Modern camera controls, a 30% deadzone and Smooth movement off. In each direction, 25% stick input stayed still and 35% and 65% produced walking input at both rates. After matching each raw input to the next pad read, all 1,533 paired samples matched the expected magnitude within the log's rounding precision.
