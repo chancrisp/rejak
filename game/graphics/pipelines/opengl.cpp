@@ -5,6 +5,7 @@
 
 #include "opengl.h"
 
+#include <atomic>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
@@ -53,16 +54,17 @@ constexpr PerGameVersion<int> fr3_level_count(jak1::LEVEL_TOTAL,
                                               jakx::LEVEL_TOTAL);
 
 struct GraphicsData {
-  // vsync
+  // Both waits depend on the same frame handoff. Publish the frame index,
+  // pending flag and engine timer under the lock used by their waiters.
   std::mutex sync_mutex;
   std::condition_variable sync_cv;
 
   // dma chain transfer
-  std::mutex dma_mutex;
   std::condition_variable dma_cv;
   u64 frame_idx = 0;
   u64 frame_idx_of_input_data = 0;
   bool has_data_to_render = false;
+  bool stopping = false;
   std::shared_ptr<const VideoFrame> movie_frame;
   u32 movie_caption_chain = 0;
   bool discard_next_chain = false;
@@ -80,7 +82,7 @@ struct GraphicsData {
 
   FrameLimiter frame_limiter;
   Timer engine_timer;
-  double last_engine_time = 1. / 60.;
+  std::atomic<double> last_engine_time{1. / 60.};
   float pmode_alp = 1.f;
 
   std::string imgui_log_filename, imgui_filename;
@@ -213,6 +215,14 @@ static int gl_init(GfxGlobalSettings& settings) {
   }
   lg::info("gl init took {:.3f}s\n", gl_init_timer.getSeconds());
   return 0;
+}
+
+static void gl_stop_rendering() {
+  if (g_gfx_data) {
+    std::lock_guard<std::mutex> lock(g_gfx_data->sync_mutex);
+    g_gfx_data->stopping = true;
+    g_gfx_data->sync_cv.notify_all();
+  }
 }
 
 static void gl_exit() {
@@ -558,26 +568,24 @@ void render_game_frame(int game_width,
                        bool take_screenshot) {
   // wait for a copied chain.
   bool got_chain = false;
+  std::shared_ptr<const VideoFrame> movie_frame;
+  u32 movie_caption_chain = 0;
   {
     auto p = scoped_prof("wait-for-dma");
-    std::unique_lock<std::mutex> lock(g_gfx_data->dma_mutex);
+    std::unique_lock<std::mutex> lock(g_gfx_data->sync_mutex);
     // there's a timeout here, so imgui can still be responsive even if we don't render anything
     got_chain = g_gfx_data->dma_cv.wait_for(lock, std::chrono::milliseconds(40),
                                             [=] { return g_gfx_data->has_data_to_render; });
+    if (got_chain) {
+      movie_frame = std::move(g_gfx_data->movie_frame);
+      movie_caption_chain = g_gfx_data->movie_caption_chain;
+      g_gfx_data->frame_idx_of_input_data = g_gfx_data->frame_idx;
+    }
   }
   g_frame_timing.got_chain = got_chain;
   g_frame_timing.mark(FrameTiming::DMA_WAIT);
   // render that chain.
   if (got_chain) {
-    std::shared_ptr<const VideoFrame> movie_frame;
-    u32 movie_caption_chain = 0;
-    {
-      std::unique_lock<std::mutex> lock(g_gfx_data->dma_mutex);
-      movie_frame = std::move(g_gfx_data->movie_frame);
-      movie_caption_chain = g_gfx_data->movie_caption_chain;
-      g_gfx_data->movie_frame = nullptr;
-    }
-    g_gfx_data->frame_idx_of_input_data = g_gfx_data->frame_idx;
     RenderOptions options;
     options.game_res_w = game_width;
     options.game_res_h = game_height;
@@ -639,11 +647,10 @@ void render_game_frame(int game_width,
     }
   }
 
-  // before vsync, mark the chain as rendered.
-  {
-    // should be fine to remove this mutex if the game actually waits for vsync to call
-    // send_chain again. but let's be safe for now.
-    std::unique_lock<std::mutex> lock(g_gfx_data->dma_mutex);
+  // A chain submitted after a timeout belongs to the next frame. Only
+  // acknowledge data that this call actually consumed.
+  if (got_chain) {
+    std::unique_lock<std::mutex> lock(g_gfx_data->sync_mutex);
     g_gfx_data->engine_timer.start();
     g_gfx_data->has_data_to_render = false;
     g_gfx_data->sync_cv.notify_all();
@@ -825,7 +832,8 @@ void GLDisplay::render() {
     auto p = scoped_prof("frame-limiter");
     g_gfx_data->frame_limiter.run(
         Gfx::g_global_settings.target_fps, Gfx::g_global_settings.experimental_accurate_lag,
-        Gfx::g_global_settings.sleep_in_frame_limiter, g_gfx_data->last_engine_time);
+        Gfx::g_global_settings.sleep_in_frame_limiter,
+        g_gfx_data->last_engine_time.load(std::memory_order_relaxed));
   }
   u64 target_ns = 0;
   if (g_frame_timing.active) {
@@ -910,7 +918,7 @@ u32 gl_vsync() {
   std::unique_lock<std::mutex> lock(g_gfx_data->sync_mutex);
   auto init_frame = g_gfx_data->frame_idx_of_input_data;
   g_gfx_data->sync_cv.wait(lock, [=] {
-    return (MasterExit != RuntimeExitStatus::RUNNING) || g_gfx_data->frame_idx > init_frame;
+    return g_gfx_data->stopping || g_gfx_data->frame_idx > init_frame;
   });
   return g_gfx_data->frame_idx & 1;
 }
@@ -920,11 +928,11 @@ u32 gl_sync_path() {
     return 0;
   }
   std::unique_lock<std::mutex> lock(g_gfx_data->sync_mutex);
-  g_gfx_data->last_engine_time = g_gfx_data->engine_timer.getSeconds();
-  if (!g_gfx_data->has_data_to_render) {
-    return 0;
-  }
-  g_gfx_data->sync_cv.wait(lock, [=] { return !g_gfx_data->has_data_to_render; });
+  g_gfx_data->last_engine_time.store(g_gfx_data->engine_timer.getSeconds(),
+                                     std::memory_order_relaxed);
+  g_gfx_data->sync_cv.wait(lock, [] {
+    return !g_gfx_data->has_data_to_render || g_gfx_data->stopping;
+  });
   return 0;
 }
 
@@ -934,7 +942,7 @@ u32 gl_sync_path() {
  */
 void gl_send_chain(const void* data, u32 offset) {
   if (g_gfx_data) {
-    std::unique_lock<std::mutex> lock(g_gfx_data->dma_mutex);
+    std::unique_lock<std::mutex> lock(g_gfx_data->sync_mutex);
     if (g_gfx_data->has_data_to_render) {
       lg::error(
           "Gfx::send_chain called when the graphics renderer has pending data. Was this called "
@@ -969,7 +977,7 @@ void gl_send_chain(const void* data, u32 offset) {
 void gl_send_movie_frame(std::shared_ptr<const VideoFrame> frame, u32 caption_chain) {
   if (g_gfx_data) {
     gl_sync_path();
-    std::unique_lock<std::mutex> lock(g_gfx_data->dma_mutex);
+    std::unique_lock<std::mutex> lock(g_gfx_data->sync_mutex);
     g_gfx_data->movie_frame = std::move(frame);
     g_gfx_data->movie_caption_chain = caption_chain;
     g_gfx_data->has_data_to_render = true;
@@ -979,7 +987,7 @@ void gl_send_movie_frame(std::shared_ptr<const VideoFrame> frame, u32 caption_ch
 
 void gl_discard_next_chain() {
   if (g_gfx_data) {
-    std::unique_lock<std::mutex> lock(g_gfx_data->dma_mutex);
+    std::unique_lock<std::mutex> lock(g_gfx_data->sync_mutex);
     g_gfx_data->discard_next_chain = true;
   }
 }
@@ -1036,6 +1044,7 @@ void gl_set_pmode_alp(float val) {
 const GfxRendererModule gRendererOpenGL = {
     gl_init,                 // init
     gl_make_display,         // make_display
+    gl_stop_rendering,       // stop_rendering
     gl_exit,                 // exit
     gl_vsync,                // vsync
     gl_sync_path,            // sync_path

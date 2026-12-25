@@ -38,6 +38,7 @@ struct GfxRendererModule {
                                             GameVersion version,
                                             bool is_main)>
       make_display;
+  std::function<void()> stop_rendering;
   std::function<void()> exit;
   std::function<u32()> vsync;
   std::function<u32()> sync_path;

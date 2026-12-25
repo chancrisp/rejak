@@ -102,6 +102,9 @@ void Loop(std::function<bool()> f) {
       Display::GetMainDisplay()->render();
     }
   }
+  // No more frames will be consumed. Release any game-thread waits before
+  // the runtime joins that thread and destroys the renderer.
+  GetCurrentRenderer()->stop_rendering();
 }
 
 u32 Exit() {
