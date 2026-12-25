@@ -9,7 +9,7 @@ namespace ReJak.Launcher;
 public enum Edition { Faithful, Reimagined }
 
 public sealed record EditionSettings(
-    int Fps, int Msaa, float Deadzone, bool Subtitles, bool InvertCameraX, bool VSync);
+    int Fps, int Msaa, float Deadzone, bool Subtitles, bool InvertCameraX, bool VSync, bool SmoothMovement = false);
 
 /// <summary>
 /// Reads and edits the per-edition game profiles and prepares the game process.
@@ -169,6 +169,7 @@ public sealed class EditionStore(string root)
         ("stick-deadzone", settings.Deadzone.ToString("F4", CultureInfo.InvariantCulture)),
         ("third-camera-h-inverted?", Symbol(settings.InvertCameraX)),
         ("subtitles?", Symbol(settings.Subtitles)),
+        ("smooth-movement?", Symbol(settings.SmoothMovement)),
     ];
 
     private static string Symbol(bool value) => value ? "#t" : "#f";
@@ -176,7 +177,8 @@ public sealed class EditionStore(string root)
     // fps comes first because loading it can turn vsync off. Resolution is left for the game to pick.
     private static byte[] NewSettingsFile(EditionSettings settings) => Encoding.Latin1.GetBytes(
         "(settings #x1000A00040000\n" +
-        string.Concat(Entries(settings).Select(entry => $"  ({entry.Key} {entry.Value})\n")) +
+        string.Concat(Entries(settings).Where(entry => entry.Key != "smooth-movement?" || settings.SmoothMovement)
+            .Select(entry => $"  ({entry.Key} {entry.Value})\n")) +
         "  (discord-rpc? #f)\n  )\n");
 
     private string FromRoot(string relative) => Path.GetFullPath(relative, _root);
@@ -349,7 +351,8 @@ public sealed class EditionStore(string root)
                 Value("stick-deadzone", defaults.Deadzone, Number),
                 Value("subtitles?", defaults.Subtitles, Boolean),
                 Value("third-camera-h-inverted?", defaults.InvertCameraX, Boolean),
-                Value("vsync", defaults.VSync, Boolean));
+                Value("vsync", defaults.VSync, Boolean),
+                Value("smooth-movement?", defaults.SmoothMovement, Boolean));
             return Problem(settings) is { } problem
                 ? throw new InvalidDataException($"{problem} Correct this file, then try again: {_path}")
                 : settings;
@@ -378,7 +381,20 @@ public sealed class EditionStore(string root)
                 if (reorder && (key is "fps" or "vsync"))
                     continue;
                 var matches = _entries.Where(entry => entry.Key == key).ToArray();
-                if (matches.Length == 0)
+                // Older game builds reject unknown keys. Remove the opt-in when disabled.
+                if (key == "smooth-movement?" && !settings.SmoothMovement)
+                {
+                    foreach (var entry in matches)
+                    {
+                        // Remove our own indentation too, so repeated toggles don't grow the file.
+                        var prefix = newline + "  ";
+                        var start = _text.AsSpan(entry.Close).StartsWith(newline, StringComparison.Ordinal) &&
+                                    _text.AsSpan(0, entry.Open).EndsWith(prefix, StringComparison.Ordinal)
+                            ? entry.Open - prefix.Length : entry.Open;
+                        edits.Add((start, entry.Close, ""));
+                    }
+                }
+                else if (matches.Length == 0)
                 {
                     // A new fps goes first, ahead of any vsync.
                     var at = key == "fps" ? _versionEnd : _lastEntryEnd;
@@ -392,7 +408,8 @@ public sealed class EditionStore(string root)
 
             var result = new StringBuilder();
             var position = 0;
-            foreach (var (start, end, text) in edits.OrderBy(edit => edit.Start))
+            // Insert missing keys before removing an optional entry at the same offset.
+            foreach (var (start, end, text) in edits.OrderBy(edit => edit.Start).ThenBy(edit => edit.End))
             {
                 result.Append(_text, position, start - position).Append(text);
                 position = end;

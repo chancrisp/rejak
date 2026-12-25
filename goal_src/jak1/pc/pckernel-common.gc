@@ -511,6 +511,7 @@
     (("controller-hp-led?") (set! (-> obj controller-led-hp?) (file-stream-read-symbol file)))
     (("controller-eco-led?") (set! (-> obj controller-led-eco?) (file-stream-read-symbol file)))
     (("controller-heat-led?") (set! (-> obj controller-led-heat?) (file-stream-read-symbol file)))
+    (("smooth-movement?") (set! (-> obj smooth-movement?) (file-stream-read-symbol file)))
     (("stick-deadzone") (set! (-> obj stick-deadzone) (file-stream-read-float file)))
     ;; TODO - remove this eventually, setting moved into json input-settings
     ;; has to stay here or the settings parsing code explodes
@@ -592,6 +593,8 @@
   (format file "  (controller-led-brightness ~f)~%" (-> obj controller-led-brightness))
   (format file "  (controller-led-min-brightness ~f)~%" (-> obj controller-led-min-brightness))
   (format file "  (controller-led-max-brightness ~f)~%" (-> obj controller-led-max-brightness))
+  (when (-> obj smooth-movement?)
+    (format file "  (smooth-movement? #t)~%"))
   (format file "  (stick-deadzone ~f)~%" (-> obj stick-deadzone))
   (format file "  (mouse-enabled? ~A)~%" (-> obj mouse-enabled?))
   (format file "  (mouse-camera? ~A)~%" (-> obj mouse-camera?))

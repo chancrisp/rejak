@@ -388,7 +388,15 @@
            ;; if the pad was changed or stick0 pushed, update the last changed time.
            (if (or (!= (-> pad button0-abs 0) (-> pad button0-abs 1))
                    (or (< STICK_DEADZONE (-> pad stick0-speed)) (zero? (-> pad change-time))))
-             (set! (-> pad change-time) (get-current-time))))
+             (set! (-> pad change-time) (get-current-time)))
+           ;; Keep activity detection in physical stick units. Only remap movement magnitude.
+           (#when PC_PORT
+             (when (-> *pc-settings* smooth-movement?)
+               (let ((deadzone (fmax 0.0 STICK_DEADZONE)))
+                 (set! (-> pad stick0-speed)
+                       (if (> (-> pad stick0-speed) deadzone)
+                           (/ (- (-> pad stick0-speed) deadzone) (- 1.0 deadzone))
+                           0.0))))))
           (else
            ;; invalid bits set, controller is not connected.
            (cpad-invalid! pad))))))

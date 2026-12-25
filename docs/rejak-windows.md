@@ -7,6 +7,8 @@ Double-click [ReJak](../ReJak.lnk) in the project folder. Choose **Faithful** or
 
 Click a scene or use Left/Right to choose. Enter starts the selected edition from its name or Play. F1 opens that edition's settings. Use Up/Down to pick a row, Left/Right to change it, and Enter to save or Escape to cancel. XInput controllers use the D-pad or left stick, A to confirm, X for settings and B to cancel. Frame-rate choices follow the game menu. MSAA depends on GPU support.
 
+**Smooth movement** is off by default. In Settings, turn it on for finer left-stick control when walking. The game scales the range outside the stick deadzone from zero to full speed. With a 30% deadzone, a 65% stick reading gives 50% movement input. The camera, triggers and button bindings stay the same. A 100% deadzone disables movement with this option on. Turn the option off and save before using a profile with an older build.
+
 Once the game opens, press **Enter** to reach its menu, use the arrow keys to choose **New Game**, press **Space**, then select an empty save slot. **Load Game** resumes an existing slot.
 
 | Action | Default keyboard control |
@@ -132,3 +134,11 @@ The test was muted. Physical controller feel, audio, a return trip and village m
 **Display changes.** The [display manager](../game/system/hid/display_manager.cpp) now publishes the active monitor index with the corresponding monitor list, replaces old resolutions after a successful query, retains the last usable list on an empty query, checks invalid indices and frees the SDL arrays. The [OpenGL loop](../game/graphics/pipelines/opengl.cpp) can log slow polling, rendering and swap calls separately. Set `REJAK_DISPLAY_TIMING=1` in the launching process to enable diagnostics. It is off by default.
 
 The Windows Release targets rebuilt successfully. Sixteen mocked display cases passed with diagnostics off and again with them on. The independent failure cases also kept the correct active monitor and retained resolutions on a zero-mode response. [Mock results](../out/faithful-village/qa0.txt) and [independent checks](../out/faithful-village/review0.txt) are local. We did not change any monitor settings. During the first continuous test, Windows reported a fourth display without intervention. This was before the final display fixes. The longest gap between swaps was 9.12 seconds. The handler measured 6.90 seconds from the previous frame checkpoint to event delivery, then 2.29 seconds inside the fullscreen mode query. That query is a measurable contributor. We have not reproduced the event on the final build or established a reduction. From seconds 40–980 of this run, including captures and stalls, the renderer averaged 117.68 FPS with an 8.56 ms 95th-percentile swap interval. See the [timing log](../out/faithful-village/island120/game.log).
+
+### Faithful display and movement checks
+
+The Windows Release build skips fullscreen mode enumeration for unrelated display changes when the active display and mode are unchanged. In a [mock test](../out/faithful-perf/display-1.log) with a 200 ms enumeration delay, six unrelated hotplugs went from six queries to zero. The test also covered active display replacement and failed lookups. No monitor settings were changed. The earlier delay before event delivery remains unexplained.
+
+Two [muted Sandover tests](../out/faithful-perf/play/runs/smoke1/report.md) used isolated copies of the same save, scripted pad input, 2560x1440, 120 FPS cap, VSync off and no MSAA. At a 30% deadzone, a 30.47% stick reading produced 30.47% movement input by default and 0.67% with Smooth movement. Both runs matched the expected magnitudes and directions across 11 inputs. These are computed input values, not character velocity or physical controller latency.
+
+The stationary samples lasted about eight seconds each. Default and Smooth movement averaged 118.17 and 118.57 swaps per second with longest intervals of 23.68 and 28.15 ms. These short samples cannot establish a sustained 120 FPS or a performance difference between the two input settings. Both save copies and the personal profiles were unchanged.

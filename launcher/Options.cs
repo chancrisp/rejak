@@ -15,7 +15,7 @@ public partial class MainWindow
     private void BuildOptions()
     {
         string[] labels = ["Frame rate", "Anti aliasing", "VSync", "Stick deadzone",
-                           "Invert camera X", "Subtitles"];
+                           "Smooth movement", "Invert camera X", "Subtitles"];
         foreach (string label in labels)
         {
             int index = rows.Count;
@@ -78,8 +78,9 @@ public partial class MainWindow
             1 => draft with { Msaa = Cycle(draft.Msaa, step, 1, 2, 4, 8) },
             2 => draft with { VSync = !draft.VSync },
             3 => draft with { Deadzone = Math.Clamp(MathF.Round(draft.Deadzone + step * .01f, 2), 0, 1) },
-            4 => draft with { InvertCameraX = !draft.InvertCameraX },
-            5 => draft with { Subtitles = !draft.Subtitles },
+            4 => draft with { SmoothMovement = !draft.SmoothMovement },
+            5 => draft with { InvertCameraX = !draft.InvertCameraX },
+            6 => draft with { Subtitles = !draft.Subtitles },
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
         DisplayValues();
@@ -89,8 +90,8 @@ public partial class MainWindow
     {
         static string Toggle(bool on) => on ? "On" : "Off";
         string[] values = [$"{draft.Fps} FPS", draft.Msaa == 1 ? "Off" : $"{draft.Msaa}X MSAA",
-                           Toggle(draft.VSync), FormattableString.Invariant($"{draft.Deadzone:0.##%}"), Toggle(draft.InvertCameraX),
-                           Toggle(draft.Subtitles)];
+                           Toggle(draft.VSync), FormattableString.Invariant($"{draft.Deadzone:0.##%}"),
+                           Toggle(draft.SmoothMovement), Toggle(draft.InvertCameraX), Toggle(draft.Subtitles)];
         for (int i = 0; i < rows.Count; i++)
         {
             rows[i].Value.Text = values[i];

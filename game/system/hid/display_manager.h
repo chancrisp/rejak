@@ -35,6 +35,8 @@ struct DisplayMode {
   /// refresh rate (in Hz), or 0 for unspecified
   float refresh_rate;
   Orientation orientation;
+
+  bool operator==(const DisplayMode&) const = default;
 };
 
 // Describes an available resolution
@@ -145,6 +147,10 @@ class DisplayManager {
   std::vector<DisplayMode> m_current_display_modes;
   std::vector<Resolution> m_available_resolutions;
   std::vector<Resolution> m_available_window_sizes;
+  // The display and mode the resolution lists were built from, or empty if they must be queried
+  // again. Listing modes can take seconds while Windows is reconfiguring monitors, so it is skipped
+  // when an event leaves the active display untouched. Only touched from the graphics thread.
+  std::optional<DisplayMode> m_resolutions_source;
 
   // Opt-in stall diagnostics, enabled with the environment variable REJAK_DISPLAY_TIMING=1.
   // Only touched from the graphics thread.
@@ -158,6 +164,8 @@ class DisplayManager {
   void initialize_window_position_from_settings();
   /// Returns false if the window's display could not be determined
   void refresh_displays();
+  /// Forces the next refresh to query the resolutions if this display is the one they describe
+  void invalidate_resolutions(SDL_DisplayID display_id);
   void update_resolutions();
 
   void set_window_size(int width, int height);

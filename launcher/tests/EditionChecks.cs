@@ -23,6 +23,7 @@ internal static class EditionChecks
     {
         "fps",
         "window-size",
+        "smooth-movement?",
         "game-size",
         "msaa",
         "aspect-state",
@@ -130,6 +131,7 @@ internal static class EditionChecks
             ("ProfilePaths_AbsoluteDistinctAndReadOnly", TestProfilePathsAbsoluteDistinctAndReadOnly),
             ("Reimagined_TerrainDetailIsChildOnly", TestTerrainDetailIsolation),
             ("Read_ReadOnlyDefaultsAndReasonableValues", TestReadReadOnlyDefaultsAndReasonableValues),
+            ("SmoothMovement_OptIn", TestSmoothMovement),
             ("SaveAndRead_RoundTripAndGoalSyntax", TestSaveAndReadRoundTripAndGoalSyntax),
             ("SaveAndRead_CultureInvariantFloatFormatting", TestCultureInvariantFloatFormatting),
             ("ProfileIsolation_SettingsSavesAndFaithfulPreservation", TestProfileIsolationAndFaithfulPreservation),
@@ -233,6 +235,30 @@ internal static class EditionChecks
         AssertTrue(reimagined.Fps >= faithful.Fps, "Reimagined default Fps should not be lower than Faithful.");
         AssertTrue(reimagined.Deadzone <= faithful.Deadzone + 0.001f,
             "Reimagined default Deadzone should not be looser than Faithful.");
+    }
+
+    private static void TestSmoothMovement(string root)
+    {
+        Directory.CreateDirectory(root);
+        var store = new EditionStore(root);
+        var original = store.Read(Edition.Faithful);
+        AssertTrue(!original.SmoothMovement, "Stock movement is the default");
+        store.Save(Edition.Faithful, original);
+        var file = SettingsFilePath(store, Edition.Faithful);
+        AssertTrue(!File.ReadAllText(file).Contains("smooth-movement?"), "Legacy profile remains compatible");
+        var before = File.ReadAllText(file);
+        var tuned = original with { SmoothMovement = true };
+        store.Save(Edition.Faithful, tuned);
+        ValidateGoalSettingsFile(file, allowUnknownKeys: false, expectedSettings: tuned, requireAllManagedKeysPresent: true);
+        AssertSettingsEqual(tuned, new EditionStore(root).Read(Edition.Faithful), "Reload tuning");
+        AssertTrue(!store.Read(Edition.Reimagined).SmoothMovement, "Independent editions");
+        store.Save(Edition.Faithful, original);
+        AssertSettingsEqual(original, store.Read(Edition.Faithful), "Restore original movement");
+        AssertEqual(before, File.ReadAllText(file), "Toggling on and off preserves original profile");
+
+        WriteUtf8NoBom(file, "(settings #x1000a00040000\n  (smooth-movement? #t)\n  )\n");
+        store.Save(Edition.Faithful, original);
+        AssertSettingsEqual(original, store.Read(Edition.Faithful), "Insert fps and remove first key together");
     }
 
     private static void TestSaveAndReadRoundTripAndGoalSyntax(string caseDir)
@@ -568,6 +594,8 @@ internal static class EditionChecks
         var malformedCases = new (string Label, string Content)[]
         {
             ("EmptyFile", ""),
+            ("InvalidSmoothMovement", "(settings #x1000a00040000 (smooth-movement? maybe))"),
+            ("ExtraSmoothMovementValue", "(settings #x1000a00040000 (smooth-movement? #t #f))"),
             ("TruncatedParens", "(settings #x1000a00040000\n  (fps 150\n"),
             ("GarbageText", "<<< completely invalid non-lisp garbage >>>\0\x01\x02"),
             ("WrongVersionHeader", "(settings #x2000100000000\n  (fps 150)\n)\n"),
@@ -1058,6 +1086,10 @@ internal static class EditionChecks
             AssertEqual(expectedSettings.InvertCameraX, camVal, "pc-settings.gc (third-camera-h-inverted? ...)");
         }
 
+        bool smooth = entryByKey.TryGetValue("smooth-movement?", out SExpr? smoothEntry)
+            && ParseGoalBool(RequireSingleAtomArg(smoothEntry, "smooth-movement?", filePath), "smooth-movement?", filePath);
+        AssertEqual(expectedSettings.SmoothMovement, smooth, "pc-settings.gc (smooth-movement? ...)");
+
         if (entryByKey.TryGetValue("vsync", out SExpr? vsyncEntry))
         {
             bool vsyncVal = ParseGoalBool(RequireSingleAtomArg(vsyncEntry, "vsync", filePath), "vsync", filePath);
@@ -1220,6 +1252,7 @@ internal static class EditionChecks
         AssertFloatNear(expected.Deadzone, actual.Deadzone, 0.001f, $"{context} Deadzone");
         AssertEqual(expected.Subtitles, actual.Subtitles, $"{context} Subtitles");
         AssertEqual(expected.InvertCameraX, actual.InvertCameraX, $"{context} InvertCameraX");
+        AssertEqual(expected.SmoothMovement, actual.SmoothMovement, $"{context} SmoothMovement");
         AssertEqual(expected.VSync, actual.VSync, $"{context} VSync");
     }
 

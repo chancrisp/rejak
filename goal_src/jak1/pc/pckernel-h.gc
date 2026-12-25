@@ -200,7 +200,8 @@
    (memcard-volume-sfx               float)
    (memcard-volume-music             float)
    (memcard-volume-dialog            float)
-   (memcard-vibration?               symbol))
+   (memcard-vibration?               symbol)
+   (smooth-movement?                 symbol))
   (:methods
    (new (symbol type) _type_)
    (initialize (_type_) _type_)
@@ -360,6 +361,7 @@
     (set! (-> obj controller-led-eco?) #t)
     (set! (-> obj controller-led-heat?) #t)
     (set! (-> obj stick-deadzone) 0.3)
+    (set! (-> obj smooth-movement?) #f)
     (set! (-> obj stick-sensitivity) 133.0)
     (set! (-> obj controller-led-brightness) 1.0)
     (set! (-> obj controller-led-min-brightness) 0.25)

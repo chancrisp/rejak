@@ -194,7 +194,13 @@ void DisplayManager::handle_sdl_event(const SDL_Event& event) {
       case SDL_EVENT_DISPLAY_ADDED:
       case SDL_EVENT_DISPLAY_REMOVED:
       case SDL_EVENT_DISPLAY_ORIENTATION:
+        invalidate_resolutions(event.display.displayID);
         refresh_displays();
+        break;
+      case SDL_EVENT_DISPLAY_DESKTOP_MODE_CHANGED:
+      case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
+        // Picked up by the next refresh
+        invalidate_resolutions(event.display.displayID);
         break;
     }
   }
@@ -481,6 +487,14 @@ void DisplayManager::set_display_id(int display_id) {
   m_display_settings.save_settings();
 }
 
+void DisplayManager::invalidate_resolutions(SDL_DisplayID display_id) {
+  // SDL always names the display, treat a missing id as possibly being the active one
+  if (display_id == 0 ||
+      (m_resolutions_source && m_resolutions_source->sdl_display_id == display_id)) {
+    m_resolutions_source.reset();
+  }
+}
+
 void DisplayManager::refresh_displays() {
   lg::info("[DISPLAY] Updating current display info");
   const auto current_sdl_display_id = SDL_GetDisplayForWindow(m_window);
@@ -579,7 +593,12 @@ void DisplayManager::refresh_displays() {
   }
   lg::info("[DISPLAY] current display index is {}", display_index);
   if (!active_display_updated) {
+    m_resolutions_source.reset();
     lg::error("Unable to query the active display, keeping the previous resolutions");
+    return;
+  }
+  if (m_resolutions_source == m_current_display_modes.at(display_index)) {
+    lg::info("[DISPLAY] Active display is unchanged, keeping its resolutions");
     return;
   }
   update_resolutions();
@@ -587,6 +606,8 @@ void DisplayManager::refresh_displays() {
 
 void DisplayManager::update_resolutions() {
   lg::info("[DISPLAY] Enumerating resolutions");
+  // Stays empty if anything below fails, so that the next refresh tries again
+  m_resolutions_source.reset();
   // Enumerate display's display modes to get the resolutions
   const auto active_display_index = get_active_display_index();
   if (active_display_index >= m_current_display_modes.size()) {
@@ -652,4 +673,5 @@ void DisplayManager::update_resolutions() {
   const std::lock_guard<std::mutex> lock(m_display_info_mtx);
   m_available_resolutions = std::move(new_resolutions);
   m_available_window_sizes = std::move(new_window_sizes);
+  m_resolutions_source = active_display_mode;
 }
