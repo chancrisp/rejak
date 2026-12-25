@@ -179,6 +179,24 @@ A local CPU test injected a normal frame and a movie frame immediately after the
 
 In Sandover Village, two muted runs rotated the camera for 24.5 seconds each at 2560×1440, 120 FPS, VSync off and no MSAA. The test used 360-frame blocks of normal and above-normal render thread priority in an ABBA sequence, reversing the order on the second run. At normal priority, the original handoff averaged 119.79 swaps/s with two intervals over 12.5 ms. The corrected handoff averaged 119.99 with none. Each comparison used 1,428 intervals from complete blocks, excluding the first three frames per block. These CPU-side swap timings cannot establish a sustained improvement or how often the race occurs during play. Raising thread priority and flushing graphics commands early showed no consistent benefit. Neither experiment is enabled in the game.
 
+### Streaming level textures at 120 FPS
+
+Both editions now reserve space for the full set of mipmaps when loading Jak 1 level textures on OpenGL 4.2 or newer. This reduces the time the render thread spends generating smaller texture sizes for distant scenery. Shared textures, other games and drivers without texture storage keep the original upload path. No settings change is needed.
+
+To check this in Sandover Village, load a save near the Green Sage's hut and start moving or jumping while Sentinel Beach loads in the background. With `REJAK_DISPLAY_TIMING=1`, check for `stage texture took` messages between `loaded beach-vis` and `PC unloading title`. The loader prints only stages over 5 ms. Use the slow-frame breakdown to check for delays elsewhere.
+
+Four instrumented Windows runs used the same isolated save, scripted inputs, 2560×1440, a 120 FPS cap, VSync off and no MSAA on an RTX 5070 Ti with driver 621.01. Each run uploaded all 670 beach textures. The totals below sum time spent inside the texture stage on the render thread across multiple frames. They include driver waits and exclude the other loading stages.
+
+| Beach texture uploads | Original, run 1 | Original, run 2 | Updated, run 1 | Updated, run 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Total time in texture stage | 97.0 ms | 268.6 ms | 13.7 ms | 10.9 ms |
+| Longest texture batch | 4.75 ms | 5.91 ms | 2.16 ms | 0.69 ms |
+| Time from level request to ready | 759 ms | 992 ms | 758 ms | 758 ms |
+
+The earlier severe hitch did not recur during beach uploads in either baseline run, so these results establish lower upload cost only. Two frames in the second updated run took 16–18 ms well after the level was ready, mainly in the limiter and buffer swap. A fifth run with the Release loader and no texture probe averaged 119.99 swaps per second during 12 seconds of scripted play.
+
+After the gameplay runs, a final guard kept textures without pixel data on the original allocation path. On the rebuilt version, an OpenGL readback compared all 670 beach textures and their 3,478 generated mip levels. All pixels matched on this driver. A CPU test with simulated OpenGL calls checked the upload path and mip count across 10,430 textures in 26 Jak 1 files. All had pixel data. Other GPUs and operating systems remain untested.
+
 ### Camera clearance and slow movement
 
 Two isolated Sandover runs used scripted input at 60 and 120 FPS with Modern camera controls, a 30% deadzone and Smooth movement off. In each direction, 25% stick input stayed still and 35% and 65% produced walking input at both rates. After matching each raw input to the next pad read, all 1,533 paired samples matched the expected magnitude within the log's rounding precision.

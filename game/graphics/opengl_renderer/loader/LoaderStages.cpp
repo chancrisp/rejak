@@ -1,8 +1,13 @@
 #include "LoaderStages.h"
 
+#include <algorithm>
+#include <bit>
+
 #include "Loader.h"
 
 #include "common/global_profiler/GlobalProfiler.h"
+
+#include "game/runtime.h"
 
 constexpr float LOAD_BUDGET = 4.5f;
 
@@ -14,8 +19,19 @@ u64 add_texture(TexturePool& pool, const tfrag3::Texture& tex, bool is_common) {
   glActiveTexture(GL_TEXTURE0);
   glGenTextures(1, &gl_tex);
   glBindTexture(GL_TEXTURE_2D, gl_tex);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tex.w, tex.h, 0, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8_REV,
-               tex.data.data());
+  // Reserve the full mip chain to avoid driver stalls during glGenerateMipmap.
+  // Jak 1 level textures keep their size. Other games can resize them after upload.
+  // Keep allocation-only requests on the original path because glTexSubImage2D needs pixels.
+  if (g_game_version == GameVersion::Jak1 && !is_common && GLAD_GL_VERSION_4_2 && glTexStorage2D &&
+      tex.w && tex.h && !tex.data.empty()) {
+    const GLsizei levels = std::bit_width<u32>(std::max(tex.w, tex.h));
+    glTexStorage2D(GL_TEXTURE_2D, levels, GL_RGBA8, tex.w, tex.h);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, tex.w, tex.h, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8_REV,
+                    tex.data.data());
+  } else {
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tex.w, tex.h, 0, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8_REV,
+                 tex.data.data());
+  }
   glGenerateMipmap(GL_TEXTURE_2D);
   float aniso = 0.0f;
   glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &aniso);
