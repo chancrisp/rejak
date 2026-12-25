@@ -97,3 +97,10 @@ _new-all-types.gc
 *.cso
 *.cue
 *.bin
+
+# Local native player settings and memory cards
+/.rejak-player/
+/.rejak-reimagined/
+/launcher/**/obj/
+/launcher/**/bin/
+/ReJak.lnk

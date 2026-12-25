@@ -94,6 +94,16 @@ endif ()
 add_executable(goalc main.cpp)
 add_executable(goalc-simple simple_main.cpp)
 
+# Opt-in front-end probe. It doesn't link the game or change the native instruction sets.
+add_executable(goal-wasm-ir EXCLUDE_FROM_ALL ../tools/goal_wasm/export_ir.cpp)
+target_link_libraries(goal-wasm-ir common Zydis capstone compiler)
+
+# Optional, local native comparison for the browser camera verifier.
+if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64)$")
+  add_executable(goal-camera-reference EXCLUDE_FROM_ALL ../tools/goal_wasm/native_camera.cpp)
+  target_link_libraries(goal-camera-reference runtime)
+endif()
+
 add_executable(build_level build_level/main.cpp)
 add_executable(build_actor build_actor/main.cpp)
 

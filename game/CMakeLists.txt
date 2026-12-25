@@ -422,4 +422,21 @@ if (TARGET ffmpeg)
 endif ()
 if (WIN32)
     set_target_properties(gk PROPERTIES VS_DPI_AWARE "PerMonitor")
+
+    # Keep gk as the console entry point for development and CLI tools.
+    enable_language(RC)
+    add_executable(ReJak WIN32 EXCLUDE_FROM_ALL main.cpp assets/jak1/rejak.rc)
+    target_link_libraries(ReJak PRIVATE runtime)
+    target_compile_definitions(ReJak PRIVATE REJAK_DESKTOP)
+    target_include_directories(ReJak PRIVATE assets/jak1)
+    set_property(SOURCE assets/jak1/rejak.rc APPEND PROPERTY
+                 OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/jak1/rejak.ico")
+    set_target_properties(ReJak PROPERTIES VS_DPI_AWARE "PerMonitor")
+    if (NOT MINGW)
+        target_link_options(ReJak PRIVATE "LINKER:/ENTRY:mainCRTStartup")
+    endif ()
+    if (TARGET ffmpeg)
+        add_custom_command(TARGET ReJak POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_RUNTIME_LIBS} $<TARGET_FILE_DIR:ReJak>)
+    endif ()
 endif ()

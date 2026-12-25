@@ -5,6 +5,14 @@
 
 #define STBI_WINDOWS_UTF8
 
+#ifdef REJAK_DESKTOP
+#include <cstdio>
+#include <io.h>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 #include <string>
 
 #include "runtime.h"
@@ -19,6 +27,7 @@
 #include "common/versions/versions.h"
 
 #include "game/common/game_common_types.h"
+#include "graphics/gfx.h"
 #include "graphics/gfx_test.h"
 
 #include "third-party/CLI11.hpp"
@@ -86,6 +95,14 @@ std::string game_arg_documentation() {
  * Entry point for the game.
  */
 int main(int argc, char** argv) {
+#ifdef REJAK_DESKTOP
+  // Explorer launches GUI programs without console streams. fmt::print throws
+  // on invalid descriptors, so provide sinks while preserving redirected logs.
+  if (_fileno(stdout) < 0)
+    std::freopen("NUL", "w", stdout);
+  if (_fileno(stderr) < 0)
+    std::freopen("NUL", "w", stderr);
+#endif
   ArgumentGuard u8_guard(argc, argv);
 
   // CLI flags
@@ -113,6 +130,8 @@ int main(int argc, char** argv) {
       "Specify port number for listener connection (default is 8112 for Jak 1 and 8113 for Jak 2)");
   app.add_flag("--no-avx2", disable_avx2, "Disable AVX2 for testing");
   app.add_flag("--no-display", disable_display, "Disable video display");
+  app.add_flag("--reimagined-terrain", Gfx::g_global_settings.reimagined_terrain,
+               "Enable the Reimagined terrain detail prototype for Jak 1");
   app.add_flag("--profile", enable_profiling, "Enables profiling immediately from startup");
   app.add_flag("--portable", enable_portable,
                "Save settings and saves relative to the game's executable, takes precedence over "
@@ -136,6 +155,44 @@ int main(int argc, char** argv) {
   define_common_cli_arguments(app);
   app.allow_extras();
   CLI11_PARSE(app, argc, argv);
+
+#ifdef REJAK_DESKTOP
+  // Explorer and taskbar pins can start the desktop executable without a shortcut.
+  if (argc == 1) {
+    if (!file_util::setup_project_path({})) {
+      MessageBoxW(nullptr, L"Keep ReJak.exe in the project's Release bin folder.", L"ReJak",
+                  MB_OK | MB_ICONERROR);
+      return 1;
+    }
+    const auto& root = file_util::get_jak_project_dir();
+    const auto launcher = root / "out" / "launcher" / "ReJak.Launcher.exe";
+    // The launcher supplies explicit game arguments. Standalone native builds
+    // still boot directly when the optional edition picker isn't installed.
+    std::error_code error;
+    const bool has_launcher = fs::is_regular_file(launcher, error);
+    if (error && error != std::errc::no_such_file_or_directory) {
+      MessageBoxW(nullptr, L"Cannot access the ReJak launcher. Check the out folder permissions.",
+                  L"ReJak", MB_OK | MB_ICONERROR);
+      return 1;
+    }
+    if (has_launcher) {
+      STARTUPINFOW startup{};
+      startup.cb = sizeof(startup);
+      PROCESS_INFORMATION child{};
+      if (!CreateProcessW(launcher.c_str(), nullptr, nullptr, nullptr, false, 0, nullptr,
+                          root.c_str(), &startup, &child)) {
+        MessageBoxW(nullptr, L"Could not open the ReJak launcher. Rebuild it or run Play ReJak.cmd.",
+                    L"ReJak", MB_OK | MB_ICONERROR);
+        return 1;
+      }
+      CloseHandle(child.hThread);
+      CloseHandle(child.hProcess);
+      return 0;
+    }
+    user_config_dir_override = root / ".rejak-player";
+    game_args = {"-boot", "-fakeiso"};
+  }
+#endif
 
   // Log the version the game is compiled against so we don't have to guess
   lg::info("Compiled Version: {}", build_revision());

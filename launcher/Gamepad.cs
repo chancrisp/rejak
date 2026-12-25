@@ -1,0 +1,73 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
+
+namespace ReJak.Launcher;
+
+internal sealed class Gamepad
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct State
+    {
+        public uint Packet;
+        public ushort Buttons;
+        public byte LeftTrigger, RightTrigger;
+        public short LeftX, LeftY, RightX, RightY;
+    }
+
+    [DllImport("xinput1_4.dll")]
+    private static extern uint XInputGetState(uint index, out State state);
+
+    private readonly DispatcherTimer timer = new();
+    private readonly int?[] previous = new int?[4];
+    private long repeatAt;
+
+    public Gamepad(Window window, Action<Key> press)
+    {
+        window.Activated += (_, _) => { Array.Clear(previous); timer.Start(); };
+        window.Deactivated += (_, _) => timer.Stop();
+        window.Closed += (_, _) => timer.Stop();
+        timer.Interval = TimeSpan.FromMilliseconds(50);
+        timer.Tick += (_, _) =>
+        {
+            if (!window.IsActive || !window.IsVisible) return;
+            bool connected = false;
+            int edge = 0;
+            int horizontal = 0;
+            for (uint i = 0; i < 4; i++)
+            {
+                if (XInputGetState(i, out var pad) != 0)
+                {
+                    previous[i] = null;
+                    continue;
+                }
+                connected = true;
+                int held = pad.Buttons;
+                if (pad.LeftX < -17500) held |= 4;
+                if (pad.LeftX > 17500) held |= 8;
+                if (pad.LeftY < -17500) held |= 2;
+                if (pad.LeftY > 17500) held |= 1;
+                edge |= held & ~(previous[i] ?? held);
+                previous[i] = held;
+                horizontal |= held & 12;
+            }
+            timer.Interval = TimeSpan.FromMilliseconds(connected ? 25 : 750);
+            long now = Environment.TickCount64;
+            if ((edge & 12) != 0) repeatAt = now + 500;
+            else if (horizontal == 0) repeatAt = 0;
+            else if (repeatAt != 0 && now >= repeatAt)
+            {
+                edge |= horizontal;
+                repeatAt = now + 140;
+            }
+            if ((edge & 0x2000) != 0) press(Key.Escape);
+            else if ((edge & 0x1010) != 0) press(Key.Enter);
+            else if ((edge & 0x4000) != 0) press(Key.F1);
+            else if ((edge & 4) != 0) press(Key.Left);
+            else if ((edge & 8) != 0) press(Key.Right);
+            else if ((edge & 1) != 0) press(Key.Up);
+            else if ((edge & 2) != 0) press(Key.Down);
+        };
+    }
+}

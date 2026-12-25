@@ -171,11 +171,25 @@ std::string get_current_executable_path() {
 std::optional<std::string> try_get_project_path_from_path(const std::string& path) {
   std::string::size_type pos =
       std::string(path).rfind("jak-project");  // Strip file path down to /jak-project/ directory
-  if (pos == std::string::npos) {
-    return {};
+  if (pos != std::string::npos) {
+    return std::string(path).substr(
+        0, pos + 11);  // + 12 to include "/jak-project" in the returned filepath
   }
-  return std::string(path).substr(
-      0, pos + 11);  // + 12 to include "/jak-project" in the returned filepath
+  // Fallback: walk ancestor directories to support renamed forks/worktrees (e.g. rejak)
+  std::error_code ec;
+  fs::path cur(path);
+  while (!cur.empty()) {
+    if (fs::is_directory(cur / "goal_src", ec) && fs::is_directory(cur / "decompiler", ec) &&
+        fs::is_regular_file(cur / "CMakeLists.txt", ec)) {
+      return cur.string();
+    }
+    fs::path parent = cur.parent_path();
+    if (parent == cur) {
+      break;
+    }
+    cur = parent;
+  }
+  return {};
 }
 
 /*!

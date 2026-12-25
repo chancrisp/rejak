@@ -1251,9 +1251,11 @@ void DirectRenderer::handle_xyzf2_common(u32 x,
 
   m_prim_building.building_idx++;
 
-  int tex_unit = get_texture_unit_for_current_reg(render_state, prof);
-  bool tcc = m_buffered_tex_state[tex_unit].tcc;
-  bool decal = m_buffered_tex_state[tex_unit].decal;
+  // Solid primitives (including the title sky gradient) need no TEX0 binding.
+  const bool textured = m_prim_gl_state.texture_enable;
+  const int tex_unit = textured ? get_texture_unit_for_current_reg(render_state, prof) : 0;
+  const bool tcc = textured && m_buffered_tex_state[tex_unit].tcc;
+  const bool decal = textured && m_buffered_tex_state[tex_unit].decal;
   bool fge = m_prim_gl_state.fogging_enable;
   bool use_uv = m_prim_gl_state.use_uv;
 

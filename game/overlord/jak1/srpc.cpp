@@ -467,7 +467,16 @@ s32 VBlank_Handler(void*) {
   gFrameNum++;
 
   if (gFakeVAGClockRunning && !gFakeVAGClockPaused) {
-    gFakeVAGClock += (s32)(1024 / Gfx::g_global_settings.target_fps);
+    // A missing stream still needs a 1024 Hz clock. Carry fractional ticks
+    // between vblanks and discard them when the next stream starts at zero.
+    static double remainder = 0;
+    if (gFakeVAGClock == 0) {
+      remainder = 0;
+    }
+    remainder += 1024.0 / Gfx::g_global_settings.target_fps;
+    const auto ticks = static_cast<s32>(remainder);
+    gFakeVAGClock += ticks;
+    remainder -= ticks;
   }
 
   // We don't need this, our DMA's are instant

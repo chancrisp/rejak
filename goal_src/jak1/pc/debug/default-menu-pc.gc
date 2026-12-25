@@ -647,6 +647,7 @@
                                                                (menu "Framerate"
                                                                      (flag "60" 60 dm-frame-rate-pick-func)
                                                                      (flag "100" 100 dm-frame-rate-pick-func)
+                                                                     (flag "120" 120 dm-frame-rate-pick-func)
                                                                      (flag "150" 150 dm-frame-rate-pick-func))
                                                                (menu "MSAA"
                                                                      (flag "Off" 1 dm-msaa-pick-func)

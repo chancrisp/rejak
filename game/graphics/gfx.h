@@ -100,6 +100,7 @@ struct GfxGlobalSettings {
 
   // fancy effect things
   bool hack_no_tex = false;
+  bool reimagined_terrain = false;
 
   // collision renderer settings
   bool collision_enable = false;

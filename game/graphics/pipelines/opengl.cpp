@@ -268,9 +268,13 @@ static std::shared_ptr<GfxDisplay> gl_make_display(int width,
     }
 
     // Setup Window Icon
-    const auto image_path = file_util::get_jak_project_dir() / "game" / "assets" /
-                            version_to_game_name(game_version) /
-                            (dpi == 1.0f ? "app64.png" : "app256.png");
+    const auto icon_dir =
+        file_util::get_jak_project_dir() / "game" / "assets" / version_to_game_name(game_version);
+    auto image_path = icon_dir / (dpi == 1.0f ? "app64.png" : "app256.png");
+    if (game_version == GameVersion::Jak1) {
+      const auto rejak_icon_path = icon_dir / "rejak.png";
+      image_path = fs::exists(rejak_icon_path) ? rejak_icon_path : icon_dir / "app256.png";
+    }
     if (fs::exists(image_path)) {
       int icon_width;
       int icon_height;
@@ -283,7 +287,9 @@ static std::shared_ptr<GfxDisplay> gl_make_display(int width,
         if (!icon_surf) {
           sdl_util::log_error("unable to generate surface from app icon data");
         } else {
-          SDL_SetWindowIcon(window, icon_surf);
+          if (!SDL_SetWindowIcon(window, icon_surf)) {
+            sdl_util::log_error("unable to set window icon");
+          }
           SDL_DestroySurface(icon_surf);
         }
         stbi_image_free(icon_data);
@@ -572,9 +578,28 @@ void render_game_frame(int game_width,
   }
 }
 
+// SDL may block before it delivers a display event. Time polling separately from
+// the handler, rendering and presentation to locate long monitor-change stalls.
+static void log_slow_display_step(const char* step, u64 start) {
+  if (start) {
+    const u64 end = SDL_GetTicksNS();
+    if (end - start >= 20'000'000) {
+      lg::info("[DISPLAY TIMING] {} at {:.3f}ms took {:.3f}ms", step, start / 1.0e6,
+               (end - start) / 1.0e6);
+    }
+  }
+}
+
 void GLDisplay::process_sdl_events() {
   SDL_Event evt;
-  while (SDL_PollEvent(&evt) != 0) {
+  const bool timing = m_display_manager->timing_enabled();
+  while (true) {
+    const u64 start = timing ? SDL_GetTicksNS() : 0;
+    const bool pending = SDL_PollEvent(&evt);
+    log_slow_display_step("SDL_PollEvent", start);
+    if (!pending) {
+      break;
+    }
     if (evt.type == SDL_EVENT_QUIT) {
       m_should_quit = true;
     }
@@ -669,12 +694,14 @@ void GLDisplay::render() {
       draw_splash(fbuf_w, fbuf_h);
     }
 
+    const u64 render_start = m_display_manager->timing_enabled() ? SDL_GetTicksNS() : 0;
     render_game_frame(
         game_res_w, game_res_h, fbuf_w, fbuf_h, Gfx::g_global_settings.lbox_w,
         Gfx::g_global_settings.lbox_h, Gfx::g_global_settings.msaa_samples,
         Gfx::g_global_settings.brightness_contrast_color,
         Gfx::g_global_settings.brightness_contrast_alpha,
         m_take_screenshot_next_frame && g_gfx_data->debug_gui.screenshot_hotkey_enabled);
+    log_slow_display_step("render_game_frame", render_start);
     // If we took a screenshot, stop taking them now!
     if (m_take_screenshot_next_frame) {
       m_take_screenshot_next_frame = false;
@@ -703,7 +730,9 @@ void GLDisplay::render() {
 
   {
     auto p = scoped_prof("swap-buffers");
+    const u64 swap_start = m_display_manager->timing_enabled() ? SDL_GetTicksNS() : 0;
     SDL_GL_SwapWindow(m_window);
+    log_slow_display_step("SDL_GL_SwapWindow", swap_start);
   }
 
   // actually wait for vsync

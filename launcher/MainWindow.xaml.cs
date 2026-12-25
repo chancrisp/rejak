@@ -1,0 +1,247 @@
+using System.Diagnostics;
+using System.ComponentModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using Path = System.IO.Path;
+
+namespace ReJak.Launcher;
+
+public partial class MainWindow : Window
+{
+    private readonly EditionStore store;
+    private readonly string root;
+    private bool playing;
+    private Edition Selected => Reimagined.IsChecked == true ? Edition.Reimagined : Edition.Faithful;
+
+    public MainWindow(string root)
+    {
+        MenuText.Load(root);
+        InitializeComponent();
+        this.root = root;
+        store = new(root);
+        var area = SystemParameters.WorkArea;
+        Width = Math.Min(1120, Math.Min(area.Width * .95, area.Height * .95 * 16 / 9));
+        Height = Width * 9 / 16;
+        LoadScene(Day, "Day");
+        LoadScene(Sunset, "Sunset");
+        LoadScene(Corners, "Corners", ".png");
+        LoadScene(Village, "Village");
+        BuildOptions();
+        Faithful.IsChecked = true;
+        if (SystemParameters.ClientAreaAnimation)
+            AddFireflies();
+        Loaded += (_, _) => Play.Focus();
+        _ = new Gamepad(this, key =>
+        {
+            if (key != Key.Escape || Options.IsVisible) Navigate(key);
+        });
+    }
+
+    private void LoadScene(Image image, string name, string extension = ".jpg")
+    {
+        // Scenery is private to this installation. The picker works without these captures.
+        var file = Path.Combine(root, "out", "launcher", "scenes", name + extension);
+        if (!File.Exists(file)) return;
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(file);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            image.Source = bitmap;
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or FileFormatException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
+
+    private void AddFireflies()
+    {
+        var random = new Random(47);
+        for (int i = 0; i < 20; i++)
+        {
+            int size = random.Next(3, 8);
+            var speck = new Ellipse
+            {
+                Width = size, Height = size, Opacity = 0,
+                Fill = new RadialGradientBrush(Colors.LightYellow, Color.FromArgb(0, 255, 180, 26))
+            };
+            Canvas.SetLeft(speck, random.Next(25, 1175));
+            Canvas.SetTop(speck, random.Next(262, 579));
+            Embers.Children.Add(speck);
+            var duration = TimeSpan.FromSeconds(random.Next(4, 9));
+            var delay = TimeSpan.FromMilliseconds(random.Next(0, 4100));
+            var drift = new TranslateTransform();
+            speck.RenderTransform = drift;
+            drift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -110, duration)
+                { BeginTime = delay, RepeatBehavior = RepeatBehavior.Forever });
+            speck.BeginAnimation(OpacityProperty, new DoubleAnimation(0, .9, duration / 2)
+                { BeginTime = delay, AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+        }
+    }
+
+    private void FocusChoice(object sender, KeyboardFocusChangedEventArgs e) =>
+        ((RadioButton)sender).IsChecked = true;
+
+    private void ChooseEdition(object sender, RoutedEventArgs e)
+    {
+        bool faithful = Selected == Edition.Faithful;
+        Shade(DayShade, !faithful);
+        Shade(SunsetShade, faithful);
+        AutomationProperties.SetName(Play, $"Play {Selected}");
+        AutomationProperties.SetName(Settings, $"{Selected} settings");
+    }
+
+    private static void Shade(Rectangle shade, bool dim)
+    {
+        double target = dim ? .34 : 0;
+        double start = shade.Opacity;
+        shade.Opacity = target;
+        if (shade.IsLoaded && SystemParameters.ClientAreaAnimation)
+            shade.BeginAnimation(OpacityProperty, new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(180))
+                { FillBehavior = FillBehavior.Stop });
+    }
+
+    private void CheckIdle()
+    {
+        foreach (var name in new[] { "ReJak", "gk" })
+        foreach (var process in Process.GetProcessesByName(name))
+        {
+            using (process)
+            {
+                string? filename;
+                try { filename = process.MainModule?.FileName; }
+                catch (InvalidOperationException) { continue; } // exited between enumeration and inspection
+                catch (Win32Exception)
+                {
+                    throw new IOException("Windows couldn't check for a running game. Close any ReJak game windows and try again.");
+                }
+                if (string.Equals(filename,
+                        Path.Combine(root, "out", "build", "Release", "bin", name + ".exe"),
+                        StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Close the running game before playing or changing settings.");
+            }
+        }
+    }
+
+    private void Report(Exception error) =>
+        MessageBox.Show(this, error.Message, "ReJak", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+    private async Task ProtectSaves(Edition edition, bool beforePlay)
+    {
+        if (edition != Edition.Faithful) return;
+        try
+        {
+            CheckIdle();
+            await Task.Run(() => FaithfulBackups.Capture(store.ProfilePath(edition)));
+        }
+        catch (IOException error)
+        {
+            var message = beforePlay ? "Launch stopped. Resolve the backup error and try again."
+                                     : "The game closed, but the latest saves could not be backed up.";
+            throw new IOException($"{message}\n\n{error.Message}", error);
+        }
+    }
+
+    private async void PlayGame(object sender, RoutedEventArgs e)
+    {
+        if (playing || Options.IsVisible) return;
+        playing = true;
+        IsEnabled = false;
+        try
+        {
+            var edition = Selected;
+            await ProtectSaves(edition, beforePlay: true);
+            if (!IsLoaded || Dispatcher.HasShutdownStarted) return;
+            CheckIdle();
+            using var game = Process.Start(store.Prepare(edition))
+                ?? throw new IOException("Windows could not start ReJak. Check the Release build and try again.");
+            Hide();
+            await game.WaitForExitAsync();
+            var exitError = game.ExitCode == 0 ? null :
+                $"ReJak exited with code {game.ExitCode}. Check the newest Jak 1 log in the log folder.";
+            try { await ProtectSaves(edition, beforePlay: false); }
+            catch (IOException error) when (exitError != null)
+            {
+                throw new IOException($"{exitError}\n\n{error.Message}", error);
+            }
+            if (!IsLoaded || Dispatcher.HasShutdownStarted) return;
+            if (exitError != null) throw new IOException(exitError);
+            IsEnabled = true;
+            Show();
+            Activate();
+            Play.Focus();
+        }
+        catch (Exception error)
+        {
+            if (!IsLoaded || Dispatcher.HasShutdownStarted) return;
+            IsEnabled = true;
+            if (!IsVisible) Show();
+            Report(error);
+        }
+        finally { playing = false; IsEnabled = true; }
+    }
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.F1 or Key.Escape or Key.Enter or Key.Space)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat || e.Key is Key.Left or Key.Right) Navigate(e.Key);
+        }
+    }
+
+    private void Navigate(Key key)
+    {
+        if (playing) return;
+        if (key is Key.Enter or Key.Space && Keyboard.FocusedElement is Button button)
+        {
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            return;
+        }
+        if (Options.IsVisible)
+        {
+            NavigateOptions(key);
+            return;
+        }
+        switch (key)
+        {
+            case Key.Left:
+            case Key.Right:
+                var choice = key == Key.Left ? Faithful : Reimagined;
+                choice.IsChecked = true;
+                choice.Focus();
+                break;
+            case Key.Up:
+                if (Settings.IsFocused) Play.Focus();
+                else (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
+                break;
+            case Key.Down:
+                if (Play.IsFocused) Settings.Focus();
+                else if (Settings.IsFocused) (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
+                else Play.Focus();
+                break;
+            case Key.F1: OpenSettings(this, new()); break;
+            case Key.Escape: Close(); break;
+            case Key.Space:
+            case Key.Enter: PlayGame(this, new()); break;
+        }
+    }
+
+    private void MoveWindow(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton == MouseButtonState.Pressed) DragMove();
+    }
+    private void Minimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Quit(object sender, RoutedEventArgs e) => Close();
+}

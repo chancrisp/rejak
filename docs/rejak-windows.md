@@ -1,0 +1,134 @@
+# Play Jak 1 on Windows
+
+Double-click [ReJak](../ReJak.lnk) in the project folder. Choose **Faithful** or **Reimagined**, then **Play**. Closing the game returns to the launcher.
+
+* **Faithful** keeps the original campaign and your current saves. New profiles start at 120 FPS with VSync off. Existing profiles keep their own settings.
+* **Reimagined** previews a new filter for nearby terrain and scenery. Look at the grass and wooden boards on Geyser Rock. It uses the same campaign, movement and source textures, with independent save slots. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and non-inverted horizontal third-person camera. The [new gameplay ideas](rejak-reimagined-ideas.md) are still on paper.
+
+Click a scene or use Left/Right to choose. Enter starts the selected edition from its name or Play. F1 opens that edition's settings. Use Up/Down to pick a row, Left/Right to change it, and Enter to save or Escape to cancel. XInput controllers use the D-pad or left stick, A to confirm, X for settings and B to cancel. Frame-rate choices follow the game menu. MSAA depends on GPU support.
+
+Once the game opens, press **Enter** to reach its menu, use the arrow keys to choose **New Game**, press **Space**, then select an empty save slot. **Load Game** resumes an existing slot.
+
+| Action | Default keyboard control |
+| --- | --- |
+| Start or pause | Enter |
+| Move | W A S D |
+| Camera | I J K L |
+| Confirm or jump | Space |
+| Spin | E |
+| Punch | F |
+| Look around or skip a supported cutscene | R |
+| Toggle fullscreen | Alt + Enter |
+
+The shortcut opens [ReJak.exe](../out/build/Release/bin/ReJak.exe) directly, without a console. You can pin this app to the taskbar. It uses the previously extracted game data in `out/jak1`. Keep the executable with its DLLs. If you move this checkout, recreate the shortcut pointing to the executable with no arguments. [Play ReJak.cmd](../Play%20ReJak.cmd) remains available for console diagnostics and missing-file checks.
+
+To rebuild from a Windows x64 developer shell, run `cmake --build out/build/Release --target ReJak gk --parallel 4`. The [vector artwork](../game/assets/jak1/rejak.svg) has a [256px PNG](../game/assets/jak1/rejak.png) for SDL and a [multisize ICO](../game/assets/jak1/rejak.ico) embedded in the Windows executable.
+
+## Player data
+
+Profiles live under `.rejak-player/OpenGOAL/jak1/` for Faithful and `.rejak-reimagined/OpenGOAL/jak1/` for Reimagined. The launcher never copies saves between editions. This PC uses keyboard input, Discord Rich Presence off and a 120 FPS target at 2560×1440 for Faithful. For a 60 Hz display or a slower PC, try **Faithful → Settings → 60 FPS**.
+
+### Faithful backups
+
+The Windows launcher checks the whole Faithful `saves` folder before play and after the game exits. Changed files produce a verified snapshot under `.rejak-player/backups/jak1-saves-*`. Identical snapshots are skipped. A failed backup before launch stops play so you can check available space, file locks and folder permissions. A post-game error leaves the saves in place. Ignore any `incomplete-*` folders.
+
+Backups stay on this disk and never expire automatically. Keep a separate copy for drive failure. A copy can preserve an already damaged save. Use regular local files and keep unrelated data out of the saves folder. The launcher refuses links, cloud placeholders, more than 512 entries or over 32 MiB. A full set of eight banks takes about 528 KiB. Direct game launches bypass these checks.
+
+To restore a snapshot, close the game and launcher. Rename the current `.rejak-player/OpenGOAL/jak1/saves` folder to a unique spare name. Copy the chosen complete `jak1-saves-*` folder into `.rejak-player/OpenGOAL/jak1/` and rename the copy to `saves`. Keep both original folders until you confirm **Load Game** opens the intended slot. Mixing individual bank files can cause a newer bank to take precedence.
+
+## Building the Windows launcher
+
+With the .NET 10 Windows Desktop SDK, run these commands from the project root.
+
+```powershell
+dotnet build launcher/ReJak.Launcher.csproj -c Release -p:NuGetAudit=false
+dotnet run --project launcher/tests/EditionChecks.csproj -c Release -p:NuGetAudit=false
+dotnet run --project launcher/tests/BackupChecks.csproj -c Release -p:NuGetAudit=false
+& .\out\build\Release\bin\goalc.exe --game jak1 --disable-ansi -c '(mi)'
+```
+
+The native executable opens `out/launcher/ReJak.Launcher.exe` when started without arguments. The picker starts the native game with an explicit profile and game arguments. If the picker is absent, the native executable boots Faithful directly. The console script also bypasses the picker. Keep the launcher output and its .NET runtime files together.
+
+The picker passes `--reimagined-terrain` before `--` only for Reimagined. On Jak 1 this compiles the optional path in [tfrag3.frag](../game/graphics/opengl_renderer/shaders/tfrag3.frag). It reconstructs close texture samples, adds a small amount of texture-aligned grain and contrast, then fades back to the usual filtering with distance. It skips tiny textures and backs off near transparency. Launch Faithful to return to the original filtering. To compare the two editions, match the FPS and MSAA settings first.
+
+The private local scenes and menu textures are under `out/launcher/scenes`. To regenerate with Python 3.14 and Pillow, run `python launcher/prepare_menu.py` after extracting Jak 1, then `python launcher/prepare_scenes.py DAY.png SUNSET.png` with two clean 16:9 Sandover views. This checkout used `out/rejak-launcher-art/sun-88.png` and `out/rejak-launcher-art/sun-880.png`. The original ReJak wordmark can be rebuilt with `python launcher/draw_wordmark.py`. Keep game-derived files private.
+
+The launcher draws the original 24-pixel font from the extracted game. The menu preparation script reconstructs each glyph at four times its original size and keeps the spacing in game units. The 820×302 ReJak wordmark contains its own painted highlights and hard shadow. The Windows app icon is independent. After changing the wordmark, regenerate the PNG and rebuild the launcher. After changing the font generator, regenerate the private menu images and restart the launcher.
+
+## Local verification
+
+### Faithful · December 24, 2026
+
+The Release builds of ReJak, gk, the GOAL game data and the launcher succeeded. The launcher passed 15 settings and launch checks plus 14 backup checks. The real shortcut opened Faithful with 120 FPS selected. An isolated copy of the launcher ran the Release executable through the title at 2560×1440, returned on exit and kept one verified snapshot for an unchanged save. A stripped-down test folder initially failed during startup. The test succeeded with the full project directories available. Standalone packaging remains unverified.
+
+A separate instrumented build used scripted pad input and isolated profiles to start a new game, skip part of the intro, move, jump, spin, pause and resume at Geyser Rock. A backup of the newly created save was copied to an empty profile and loaded back into Geyser Rock. The bank matched byte for byte. The in-game frame-rate menu displayed 120 between 100 and 150. The player shortcut never runs this test client.
+
+The game uses 300 ticks per second. At 120 FPS the game now alternates two and three ticks instead of losing half a tick each frame. Particle movement uses the fractional step directly. The real-time clock advances independently during pause.
+
+Matched movement samples after loading the same test save on a Ryzen 7 7700X and RTX 5070 Ti at 2560×1440, 239.97 Hz, VSync off, MSAA off, approximately 12 seconds each. Loading and screenshot capture were excluded. Swap intervals describe the renderer and do not measure monitor latency.
+
+| Target | Rendered FPS | 95th percentile swap interval | Longest interval | Game ticks per second |
+| --- | ---: | ---: | ---: | ---: |
+| 60 | 59.96 | 16.79 ms | 22.56 ms | 300.20 |
+| 120 | 119.79 | 8.43 ms | 13.32 ms | 301.14 |
+
+The game clock stopped during pause in both runs. The engine still compensates for long frames, which explains the small difference from 300 ticks per second. A separate new-game sample at 120 measured 119.55 FPS and 301.95 ticks per second. Raw logs, timing files and test captures are local under `out/faithful-120/`. The scratch launcher check contains directory junctions to project data. Keep it private and avoid following those junctions when handling test output.
+
+This first pass did not reproduce the missing sky texture warning or particle queue overflow. It did find a missing `sage-intro-sequence-b` stream and early animation binding errors. The measurements above predate the timing and intro changes below.
+
+### Overnight follow-up · December 24–25, 2026
+
+**Intro.** The first uninterrupted 120 FPS run logged 157 requests for the nonexistent `SAISB.STR`. [Sequence A](../goal_src/jak1/levels/village1/sequence-a-village1.gc) now skips that speculative request on PC. [Sequence B](../goal_src/jak1/levels/misty/sidekick-human.gc) still loads its own animation. Uninterrupted new games at both 60 and 120 FPS reached Geyser Rock with zero failed requests for that stream.
+
+Six messages remain in each new-game run. Three animations in the first streamed chunks fail to link and later unlink. The relevant art groups belong to Misty Island and the intro level. Both are requested at the start of their respective sequences, with the characters coming on later. This load order may explain the messages. They remain visible in the logs, and reaching training alone cannot establish that every animation played correctly.
+
+**120 FPS timing.** [The display loop](../goal_src/jak1/engine/draw/drawable.gc) now carries the fraction of a frame between swaps. A late frame followed by a short one can use two steps instead of three. It splits the wrapping timer into blocks of 78,125 counts, exactly 16 display intervals each, to keep arithmetic within the compiler's 32-bit division range. Changing away from 120 clears the remainder. Other frame rates retain the original lag calculation.
+
+Across the same 330-second section of the intro, the real-time counter went from 301.184 to 299.971 ticks/s. It gained 1.30 seconds before the change and lost 0.03 seconds afterward. The final unskipped run reached training about six minutes after confirming the slot. A separate test called the compiled GOAL function directly and compared it with a 64-bit reference for 100,133 inputs, including timer wraparound and long stalls. All matched. That checks the arithmetic. It does not exercise Windows sleep and resume.
+
+The following checks used the same PC at 2560×1440 with VSync off. A separate Release test client scripted input at the pad interface and silenced the output buffer after the game processed sound. It logged frame counters, renderer swap times and screenshots under `out/rejak-overnight/`. Each run had its own profile. In the pause samples, the real clock continued while game time stayed still.
+
+| Geyser Rock test | Sample | Average FPS | 95th percentile swap interval | Game ticks/s |
+| --- | ---: | ---: | ---: | ---: |
+| Jump and spin before timing change | 150.53 s | 119.66 | 8.49 ms | 300.055 |
+| Jump and spin after timing change | 150.44 s | 119.72 | 8.44 ms | 299.977 |
+| Switch from 120 to 60 in the menu | 6.82 s | 59.95 | 16.84 ms | 299.727 |
+| Return to 120 in the menu | 11.99 s | 119.74 | 8.42 ms | 300.012 |
+| Original filtering, 4× MSAA at 120 | 11.99 s | 119.67 | 8.43 ms | 299.974 |
+| Reimagined, 4× MSAA at 120 | 11.99 s | 119.55 | 8.45 ms | 300.128 |
+| Reimagined, 4× MSAA at 150 | 11.99 s | 149.34 | 6.79 ms | 299.173 |
+
+**Reimagined.** The [local comparison](../out/rejak-overnight/terrain-comparison.png) shows unscaled crops at 120 FPS and 4× MSAA. Grass and wood grain change most up close. Weather and lighting differed slightly between runs. The FPS cap limits what these samples can tell us about GPU cost. The preview activated only in the requested runs. A separate CPU reference test passed 170 sampling checks.
+
+**Faithful progression.** The launcher's backup routine captured the bank from the new 120 FPS game. A fresh profile restored that copy. Scripted pad inputs with visual checks broke a chest, collected green eco, climbed a ledge and crossed the spikes to complete **Find the Cell on the Path**. The game autosaved to the alternate bank. A second snapshot matched both 67,584-byte files byte for byte. Repeating the capture without changes produced no duplicate. Two independent restores showed the completed task, one Power Cell and three orbs at [60 FPS](../out/rejak-overnight/clock-restore-progress60/9.png) and [120 FPS](../out/rejak-overnight/clock-restore-progress120/9.png).
+
+A [second playthrough of that task](../out/rejak-overnight/clock-restore-route60/51.png) started from the earlier snapshot at 60 FPS and autosaved with one Power Cell and five orbs. Shorter pauses between inputs put a jump during the tutorial camera sequence. The route needed steering corrections, so these runs verify that the task is achievable at both rates. They cannot establish identical jump timing.
+
+**Open hitch.** On the 60 FPS replay, the detected display count went from three to four and back to three. The longest gaps between swaps were 6.41 and 4.07 seconds around those changes. Gameplay recovered and the autosave succeeded. The table above covers separate steady samples. For a follow-up, time the [display event handler](../game/system/hid/display_manager.cpp) separately from driver and swap waits when reproducing a monitor connection change.
+
+**Build and checks.** The Windows Release targets and launcher built, and the GOAL rebuild completed all 546 targets. The launcher passed 16 edition checks and 14 backup check groups. All 17 muted sessions shut down cleanly, using about 57 minutes of GPU test time in total. All eight files in the two real profiles matched their original SHA-256 hashes. To inspect the local test evidence from the project root, run these read-only commands.
+
+```powershell
+python out/rejak-overnight/measure.py before-soak120 after-soak120 final-switch120
+python out/rejak-overnight/measure.py final-pair-standard-msaa4 final-pair-preview-msaa4 final-preview-msaa4-150
+python out/rejak-overnight/measure.py new-fixed60 new-final120 clock-restore-route60 clock-restore-route120 clock-restore-progress60 clock-restore-progress120
+python out/rejak-overnight/audit.py new-fixed120 new-final120 after-soak120 final-switch120
+```
+
+The scripts, instrumented clients, test profiles and captures are private local output. The normal launcher runs the regular game. The sky texture warning and particle queue overflow did not recur in these tests. Still open are physical controller feel, listening for dialogue and music sync, later areas, long sessions and full campaign progression. A useful next check is to finish Geyser Rock, travel to Sandover Village and return after a save and reload.
+
+### Faithful progression and monitor handling · December 25, 2026
+
+**Resume point.** The isolated [Geyser Rock checkpoint](../out/faithful-village/island120/46.png) has two Power Cells, all seven Scout Flies and three orbs. It is under `out/faithful-village/island120/.rejak-player/backups/`. The launcher backup code captured both banks and skipped a duplicate. A separate profile restored both banks byte for byte. Its [pause screen](../out/faithful-village/cliffs120/38.png) confirmed both cells and seven flies after collecting additional orbs. The ten orbs in that image are session progress. The backup still has three. Both real player profiles matched all eight original files.
+
+Both runs used 120 FPS, scripted pad inputs and muted output. The first ran continuously. The second stopped rendering between input sequences for screenshot review. The clients were open for 33 minutes combined, including 13 minutes of recorded idle time. Do not use the second run for frame pacing, audio sync or time-sensitive comparisons.
+
+**Sandover Village checkpoint.** At the 120 FPS cap, scripted controller input opened the Blue Eco door, collected the third cell and climbed the tower for the [fourth cell](../out/faithful-sandover/play/s5/shots/15.png). The [warp](../out/faithful-sandover/play/s5/shots/18.png) led to the Green Sage's hut. The fourth-cell autosave still resumes on Geyser Rock. After the arrival scene, a manual save in slot 1 changed banks and advanced the save count from 5 to 6 while the autosave count stayed at 4.
+
+A fresh process loaded a byte-identical copy of both banks in a separate profile. Jak [resumed in Sandover](../out/faithful-sandover/play/s6/shots/1.png) and responded to movement. The latest save has all four Geyser Rock tasks complete, four Power Cells, seven Scout Flies, 28 orbs and the continue point `village1-hut`. Both personal profiles were unchanged. See the [run notes](../out/faithful-sandover/play/README.md) and [isolated save](../out/faithful-sandover/play/saves-sandover-manual/). To check the reload profile locally, run `python -B out/faithful-sandover/neon/check_jak1_save.py out/faithful-sandover/play/s6/.rejak-player --require-village-save` from the project root.
+
+The test was muted. Physical controller feel, audio, a return trip and village missions remain untested. Scripted pauses and loading screens make this run unsuitable for judging steady frame pacing.
+
+**Display changes.** The [display manager](../game/system/hid/display_manager.cpp) now publishes the active monitor index with the corresponding monitor list, replaces old resolutions after a successful query, retains the last usable list on an empty query, checks invalid indices and frees the SDL arrays. The [OpenGL loop](../game/graphics/pipelines/opengl.cpp) can log slow polling, rendering and swap calls separately. Set `REJAK_DISPLAY_TIMING=1` in the launching process to enable diagnostics. It is off by default.
+
+The Windows Release targets rebuilt successfully. Sixteen mocked display cases passed with diagnostics off and again with them on. The independent failure cases also kept the correct active monitor and retained resolutions on a zero-mode response. [Mock results](../out/faithful-village/qa0.txt) and [independent checks](../out/faithful-village/review0.txt) are local. We did not change any monitor settings. During the first continuous test, Windows reported a fourth display without intervention. This was before the final display fixes. The longest gap between swaps was 9.12 seconds. The handler measured 6.90 seconds from the previous frame checkpoint to event delivery, then 2.29 seconds inside the fullscreen mode query. That query is a measurable contributor. We have not reproduced the event on the final build or established a reduction. From seconds 40�980 of this run, including captures and stalls, the renderer averaged 117.68 FPS with an 8.56 ms 95th-percentile swap interval. See the [timing log](../out/faithful-village/island120/game.log).

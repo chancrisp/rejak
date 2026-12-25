@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'">
+<title>Jak 1 · WebAssembly startup</title>
+<style>
+  :root { color-scheme:dark; background:#161815; color:#ecebe2; font:16px/1.5 "Segoe UI",sans-serif }
+  body { max-width:940px; margin:clamp(24px,6vw,80px) auto; padding:0 5vw }
+  h1 { margin:0; font:700 clamp(24px,4.3vw,44px)/1.2 Georgia,serif; letter-spacing:-.03em }
+  header { display:flex; gap:1rem; flex-wrap:wrap; justify-content:space-between; align-items:center }
+  button { cursor:pointer; padding:.6em 1.2em; border:none; border-radius:.2em; color:#171712;
+    background:#f6bf62; font:600 1rem "Segoe UI",sans-serif }
+  button:hover { background:#ffda94 } button:disabled { opacity:.6 }
+  :focus-visible { outline:3px solid #fff; outline-offset:4px }
+  #result { color:#b4e4a5; margin:1.25em 0; white-space:pre-wrap }
+  #result.error, #level-result.error { color:#ffad9c }
+  #training { margin-bottom:1.25em }
+  #training label { display:flex; align-items:center; flex-wrap:wrap; gap:.4em 1em }
+  input { font:inherit; max-width:100% }
+  input::file-selector-button { background:#30352c; color:#ecebe2; border:1px solid #858c79;
+    border-radius:.2em; cursor:pointer; font:inherit; margin-right:.65em; padding:.25em .7em }
+  #level-result { display:block; color:#b4e4a5; margin-top:.4em; overflow-wrap:anywhere }
+  #startup, #engine { margin-bottom:1.25em; color:#efcd8f }
+  section { border-block:1px solid #5a5e53; overflow:auto }
+  table { border-collapse:collapse; width:100%; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums }
+  td, th { padding:.65em .55em; vertical-align:top }
+  th { font-weight:500; color:#c0c7b6 }
+  tr + tr, tbody tr:first-child { border-top:1px solid #373c34 }
+  th:nth-child(-n+2),td:nth-child(-n+2) { text-align:left }
+  th:first-child, td:first-child { padding-left:0 }
+  td:nth-child(2) { color:#efcd8f }
+  summary { cursor:pointer; width:fit-content }
+  pre { font:14px/1.6 Consolas,monospace; color:#dfead8; white-space:pre-wrap;
+    overflow-wrap:anywhere; width:min(42vw,420px); max-height:18rem; overflow:auto; margin-bottom:0 }
+  body > details pre { width:100% }
+  #engine pre { max-height:none }
+  footer { font-size:.9rem; color:#b8bdaa; margin-top:1em }
+  @media(max-width:650px) { table { font-size:14px } td,th { padding:.6em .32em } }
+</style>
+<header><h1>Jak 1 · WebAssembly startup</h1><button id="again">Run again</button></header>
+<p role="status" id="result"></p>
+<details id="engine" hidden><summary></summary><pre></pre></details>
+<details id="startup" hidden><summary></summary><pre></pre></details>
+<div id="training" hidden>
+  <label>Check local TRA.DGO <input id="level-file" type="file" accept=".dgo"></label>
+  <output id="level-result" for="level-file"></output>
+</div>
+<section aria-label="Kernel results" tabindex="0">
+<table>
+<thead><tr><th>GOAL profile</th><th>Test and output</th><th>Passed</th><th>Updates</th><th>Suspends</th><th>Mean µs/update</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</section>
+<footer id="memory"></footer>
+<script type="module">
+/* RUNNER */
+const {profiles, loader} = /* PROFILES */;
+const engine = document.querySelector("#engine");
+const startup = document.querySelector("#startup");
+const button = document.querySelector("#again");
+const status = document.querySelector("#result");
+const body = document.querySelector("#rows");
+const memory = document.querySelector("#memory");
+const training = document.querySelector("#training");
+const levelFile = document.querySelector("#level-file");
+const levelResult = document.querySelector("#level-result");
+let runtime;
+async function checkSelectedLevel() {
+  const file = levelFile.files[0];
+  levelResult.textContent = "";
+  levelResult.className = "";
+  if (!runtime || !file) return;
+  button.disabled = levelFile.disabled = true;
+  levelResult.textContent = "Checking archive…";
+  try {
+    const before = runtime.memory.buffer;
+    const r = await verifyTraining(runtime, file, loader.engine.training, readDgoIndex);
+    requireStartup(runtime.dispatch() === 0 && runtime.memory.buffer === before,
+      "dispatch or memory changed after file I/O");
+    levelResult.textContent = r.bytes.toLocaleString("en-US") + " bytes verified · " + r.code +
+      " code objects · " + r.textures + " texture pages · " + r.art + " art groups · " + r.bsp +
+      " level map · " + r.leaves.toLocaleString("en-US") + " visibility offsets";
+  } catch (error) {
+    levelFile.value = "";
+    levelResult.className = "error";
+    levelResult.textContent = error.message + ". Choose TRA.DGO from this build.";
+  } finally {
+    button.disabled = levelFile.disabled = false;
+  }
+}
+levelFile.addEventListener("change", checkSelectedLevel);
+async function run() {
+  button.disabled = true;
+  runtime = null;
+  startup.hidden = engine.hidden = training.hidden = true;
+  body.replaceChildren();
+  memory.textContent = "";
+  status.className = "";
+  status.textContent = "Checking startup and dispatch…";
+  try {
+    const objects = loader && await verifyStartup(loader);
+    if (objects) {
+      startup.querySelector("summary").textContent =
+        objects.units + " of 8 kernel objects · " + objects.iterations + " startup, dispatch and reload checks passed";
+      startup.querySelector("pre").textContent = objects.trace;
+      startup.hidden = false;
+    }
+    const game = loader?.engine && await verifyEngine(loader, readGamePrefix, {
+      onReady(e) { if (loader.engine.training) runtime = e; }
+    });
+    if (game) {
+      engine.querySelector("summary").textContent =
+        game.units + " of " + game.count + " GAME.CGO entries initialized · Next up is " + game.next;
+      engine.querySelector("pre").textContent = game.iterations + " fresh starts and reloads · " +
+        game.patches.toLocaleString("en-US") + " relocations · " +
+        game.capacity.toLocaleString("en-US") + " bytes of staging memory\n\n" + game.trace;
+      engine.hidden = false;
+    }
+    const results = await verify(profiles);
+    for (const r of results) {
+      const row = body.insertRow();
+      row.insertCell().textContent = r.name;
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      const text = document.createElement("pre");
+      summary.textContent = r.label;
+      text.textContent = r.trace;
+      details.append(summary, text);
+      row.insertCell().append(details);
+      for (const value of [r.iterations, r.ticks, r.yields, r.meanUs.toFixed(2)]) {
+        row.insertCell().textContent = value;
+      }
+    }
+    const total = results.reduce((n, r) => n + r.iterations, (objects?.iterations ?? 0) + (game?.iterations ?? 0));
+    status.textContent = total + " fresh WebAssembly instances passed";
+    memory.textContent = "Peak linear memory per instance " + Math.max(objects?.bytes ?? 0, ...results.map(r => r.bytes)) / 1024 +
+      " KiB · No memory growth · No host imports";
+    if (runtime) {
+      training.hidden = false;
+      await checkSelectedLevel();
+    }
+  } catch (e) {
+    status.className = "error";
+    status.textContent = "Test failed — " + e.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+button.addEventListener("click", run);
+run();
+</script>
+</html>

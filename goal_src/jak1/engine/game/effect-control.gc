@@ -186,7 +186,11 @@
         ((= (-> (the-as basic s3-0) type) death-info)
          (let ((v1-67 (-> this process draw)))
            (let ((a1-42 (-> (the-as death-info s3-0) vertex-skip))
-                 (a0-55 (max 2 (the-as int (/ (-> (the-as death-info s3-0) timer) (the-as uint (the int (-> *display* time-factor))))))))
+                 ;; Keep the fractional tick when converting a duration back to frames at 120 Hz.
+                 (a0-55 (let ((duration (-> (the-as death-info s3-0) timer)))
+                          (max 2 (if (= (-> *display* time-factor) 2.5)
+                                     (the-as int (/ (* duration 2) 5))
+                                     (the-as int (/ duration (the-as uint (the int (-> *display* time-factor))))))))))
              (when (= (-> *setting-control* current video-mode) 'pal)
                (if (< (the-as uint 1) a1-42) (set! a1-42 (/ (the-as uint (* (the-as uint 50) a1-42)) (the-as uint 60)))))
              (let ((a2-29 (-> *display* frames (-> *display* last-screen) frame run-time)))

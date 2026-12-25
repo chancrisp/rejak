@@ -275,11 +275,11 @@
   :trans
     (behavior ()
       ;; og:preserve-this
-      ;; yeah they messed up a little bit here
-      (spool-push *art-control* "sage-intro-sequence-b" 0 self -1.0)
-      ;; they should have put this:
-      ;; (spool-push *art-control* "sidekick-human-intro-sequence-b" 0 self -1.0)
-      ;; but it somehow causes a crash (maybe linux only?)
+      ;; The retail prefetch requests SAISB.STR, which doesn't exist. Retrying
+      ;; it every frame competes for the two stream buffers. Prefetching the
+      ;; real sequence here has caused crashes, so leave it to sequence B.
+      (#when (not PC_PORT)
+        (spool-push *art-control* "sage-intro-sequence-b" 0 self -1.0))
       ((-> (method-of-type process-taskable play-anim) trans))))
 
 (defmethod should-display? ((this sequenceA-village1))

@@ -258,6 +258,7 @@
 
 ;; the cpad-history for each controller
 (define *cpad-history-list* (new 'global 'cpad-history-list))
+(define *cpad-history-fps* 0)
 
 (desfun generate-frame-checks (pad-idx frames)
   (if (= frames 0)
@@ -271,6 +272,15 @@
 
 (defun service-cpads ()
   "Read from cpads and update vibration"
+  ;; recently-pressed? checks all 15 slots. On a live rate change, clear
+  ;; extended samples that the shorter input window may no longer shift.
+  (when (!= *cpad-history-fps* (-> *pc-settings* target-fps))
+    (set! *cpad-history-fps* (-> *pc-settings* target-fps))
+    (dotimes (i (-> *cpad-history-list* num-cpads))
+      (let ((history (-> *cpad-history-list* cpads i)))
+        (dotimes (j 12)
+          (set! (-> history button0-abs (+ 3 j)) (pad-buttons))
+          (set! (-> history button0-rel (+ 3 j)) (pad-buttons))))))
   ;; iterate over pads
   (let ((pad-list *cpad-list*))
     (dotimes (pad-idx (-> pad-list num-cpads))

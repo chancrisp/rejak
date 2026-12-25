@@ -80,8 +80,12 @@ u32 Init(GameVersion version) {
           g_game_version == GameVersion::JakX) {
         title += " - Work in Progress";
       }
-      title += fmt::format(" - {} - {}", version_to_game_name_external(g_game_version),
-                           build_revision());
+      if (g_game_version == GameVersion::Jak1) {
+        title = "ReJak";
+      } else {
+        title += fmt::format(" - {} - {}", version_to_game_name_external(g_game_version),
+                             build_revision());
+      }
       Display::InitMainDisplay(640, 480, title.c_str(), g_global_settings, version);
     }
   }

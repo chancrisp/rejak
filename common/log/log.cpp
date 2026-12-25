@@ -235,27 +235,18 @@ void initialize() {
   // QUICK_EDIT_MODE enables various mouse-related stdin functions, such as right-click for
   // copy-paste, scroll wheel to - shocker - scroll, etc.
 
-  // Get handle to stdout
+  // GUI launches and redirected streams may have no console mode.
   HANDLE hStdOut = GetStdHandle(STD_OUTPUT_HANDLE);
-  // get current stdout mode
   DWORD modeStdOut;
-  GetConsoleMode(hStdOut, &modeStdOut);
-  // printf("stdout mode is: %08x", modeStdOut);
+  if (GetConsoleMode(hStdOut, &modeStdOut)) {
+    SetConsoleMode(hStdOut, modeStdOut | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+  }
 
-  // Get handle to stdin
   HANDLE hStdIn = GetStdHandle(STD_INPUT_HANDLE);
-  // get current stdin mode
   DWORD modeStdIn;
-  GetConsoleMode(hStdIn, &modeStdIn);
-  // printf("stdin mode is: %08x", modeStdIn);
-
-  // enable VIRTUAL_TERMINAL_PROCESSING on stdout
-  modeStdOut |= ENABLE_VIRTUAL_TERMINAL_PROCESSING;
-  SetConsoleMode(hStdOut, modeStdOut);
-
-  // enable ENABLE_QUICK_EDIT_MODE on stdin
-  modeStdIn |= ENABLE_QUICK_EDIT_MODE;
-  SetConsoleMode(hStdIn, modeStdIn);
+  if (GetConsoleMode(hStdIn, &modeStdIn)) {
+    SetConsoleMode(hStdIn, modeStdIn | ENABLE_QUICK_EDIT_MODE);
+  }
 #endif
 
   gLogger.initialized = true;

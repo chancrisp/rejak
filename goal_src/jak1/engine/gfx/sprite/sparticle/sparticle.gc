@@ -424,13 +424,13 @@
   (forall-particles-runner sparticle-60-to-50 *sp-particle-system-3d*)
   (none))
 
-(defun set-particle-frame-time ((scaled-seconds int))
-  "Adjusts particle frame time based on the frame-rate (scaled-seconds). Note: This used to be a case statement and has been rewritten as a more generic formula"
+(defun set-particle-frame-time ((scaled-seconds int) (motion-ticks float))
+  "Pack whole timer ticks into x, preserving fractional steps for particle motion."
   (set-vector! *sp-frame-time*
                (the-as float (logior #x800000 scaled-seconds))
-               (the float scaled-seconds)
-               (* 0.2 scaled-seconds)
-               (* 0.2 scaled-seconds))
+               motion-ticks
+               (* 0.2 motion-ticks)
+               (* 0.2 motion-ticks))
   (none))
 
 (defun process-particles ()

@@ -1,15 +1,58 @@
 #include "display_manager.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
 #include "sdl_util.h"
 
 #include "common/global_profiler/GlobalProfiler.h"
+#include "common/util/unicode_util.h"
 
 #include "fmt/format.h"
 
-DisplayManager::DisplayManager(SDL_Window* window) : m_window(window) {
+namespace {
+// Frames slower than this are reported when display timing is enabled
+constexpr u64 TIMING_STALL_NS = 100'000'000;
+
+double ns_to_ms(u64 ns) {
+  return ns / 1'000'000.0;
+}
+
+u64 elapsed_ns(u64 from, u64 to) {
+  return from != 0 && to > from ? to - from : 0;
+}
+
+// Connected display ids, or empty if they could not be retrieved
+std::vector<SDL_DisplayID> get_sdl_display_ids() {
+  int num_displays = 0;
+  SDL_DisplayID* ids = SDL_GetDisplays(&num_displays);
+  std::vector<SDL_DisplayID> result;
+  if (ids && num_displays > 0) {
+    result.assign(ids, ids + num_displays);
+  }
+  SDL_free(ids);
+  return result;
+}
+
+// Sort by area and remove duplicate resolutions
+void sort_and_dedupe(std::vector<Resolution>& resolutions) {
+  std::sort(resolutions.begin(), resolutions.end(),
+            [](const Resolution& a, const Resolution& b) -> bool {
+              const auto area_a = s64(a.width) * a.height;
+              const auto area_b = s64(b.width) * b.height;
+              return area_a == area_b ? a.width > b.width : area_a > area_b;
+            });
+  resolutions.erase(std::unique(resolutions.begin(), resolutions.end(),
+                                [](const Resolution& a, const Resolution& b) -> bool {
+                                  return (a.width == b.width && a.height == b.height);
+                                }),
+                    resolutions.end());
+}
+}  // namespace
+
+DisplayManager::DisplayManager(SDL_Window* window)
+    : m_window(window), m_timing_enabled(get_env("REJAK_DISPLAY_TIMING") == "1") {
   prof().instant_event("ROOT");
   {
     auto p = scoped_prof("display_manager::init");
@@ -20,8 +63,7 @@ DisplayManager::DisplayManager(SDL_Window* window) : m_window(window) {
     // scales
     SetProcessDPIAware();
 #endif
-    update_curr_display_info();
-    update_video_modes();
+    refresh_displays();
     // TODO - might be a good idea to end if no monitor is connected but...?
     // Load from file now (after initializing current window settings)
     m_display_settings.load_settings();
@@ -44,6 +86,11 @@ DisplayManager::~DisplayManager() {
 }
 
 void DisplayManager::initialize_window_position_from_settings() {
+  if (m_current_display_modes.empty()) {
+    lg::warn("[DISPLAY] No displays found, unable to validate the saved window position");
+    return;
+  }
+
   // Check that the display id is still valid
   // Not to be confused with the new SDL_DisplayId, this is more like the display_index
   if (m_display_settings.display_id >= m_current_display_modes.size()) {
@@ -81,6 +128,30 @@ void DisplayManager::initialize_window_position_from_settings() {
 }
 
 void DisplayManager::process_sdl_event(const SDL_Event& event) {
+  const bool is_display_event =
+      (event.type >= SDL_EVENT_DISPLAY_FIRST && event.type <= SDL_EVENT_DISPLAY_LAST) ||
+      event.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED;
+  if (!m_timing_enabled || !is_display_event) {
+    handle_sdl_event(event);
+    return;
+  }
+
+  m_timing_mode_query_ns = 0;
+  const u64 start = SDL_GetTicksNS();
+  handle_sdl_event(event);
+  const u64 end = SDL_GetTicksNS();
+  // before: previous frame's render and swap, plus SDL's own event pump, up to this handler
+  // queued: how long the event sat in SDL's queue
+  lg::info(
+      "[DISPLAY TIMING] event 0x{:x} at {:.3f}ms: before {:.3f}ms, queued {:.3f}ms, handler "
+      "{:.3f}ms (mode query {:.3f}ms)",
+      event.type, ns_to_ms(start), ns_to_ms(elapsed_ns(m_timing_last_frame_ns, start)),
+      ns_to_ms(elapsed_ns(event.common.timestamp, start)), ns_to_ms(end - start),
+      ns_to_ms(m_timing_mode_query_ns));
+  m_timing_handler_end_ns = end;
+}
+
+void DisplayManager::handle_sdl_event(const SDL_Event& event) {
   const auto event_type = event.type;
   if (event_type >= SDL_EVENT_WINDOW_FIRST && event_type <= SDL_EVENT_WINDOW_LAST) {
     // https://wiki.libsdl.org/SDL3/SDL_WindowEvent
@@ -106,7 +177,7 @@ void DisplayManager::process_sdl_event(const SDL_Event& event) {
       case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
         // NOTE - if the user changes the window to a display that doesn't support the same
         // framerate we don't handle that
-        update_curr_display_info();
+        refresh_displays();
         break;
       case SDL_EVENT_WINDOW_MOUSE_ENTER:
         if (m_input_manager && m_input_manager.value()->auto_hiding_cursor()) {
@@ -122,17 +193,36 @@ void DisplayManager::process_sdl_event(const SDL_Event& event) {
     switch (event.display.type) {
       case SDL_EVENT_DISPLAY_ADDED:
       case SDL_EVENT_DISPLAY_REMOVED:
-        update_curr_display_info();
-        update_video_modes();
-        break;
       case SDL_EVENT_DISPLAY_ORIENTATION:
-        update_video_modes();
+        refresh_displays();
         break;
     }
   }
 }
 
 void DisplayManager::process_ee_events() {
+  if (!m_timing_enabled) {
+    handle_ee_events();
+    return;
+  }
+
+  const u64 start = SDL_GetTicksNS();
+  handle_ee_events();
+  const u64 end = SDL_GetTicksNS();
+  const u64 frame = elapsed_ns(m_timing_last_frame_ns, end);
+  if (m_timing_handler_end_ns != 0 || frame >= TIMING_STALL_NS) {
+    // after: remaining event processing between the last display event and this point
+    lg::info(
+        "[DISPLAY TIMING] frame at {:.3f}ms: total {:.3f}ms, after display events {:.3f}ms, ee "
+        "events {:.3f}ms",
+        ns_to_ms(end), ns_to_ms(frame), ns_to_ms(elapsed_ns(m_timing_handler_end_ns, start)),
+        ns_to_ms(end - start));
+  }
+  m_timing_handler_end_ns = 0;
+  m_timing_last_frame_ns = end;
+}
+
+void DisplayManager::handle_ee_events() {
   const std::lock_guard<std::mutex> lock(event_queue_mtx);
   // Fully process any events from the EE
   while (!ee_event_queue.empty()) {
@@ -154,6 +244,7 @@ void DisplayManager::process_ee_events() {
 }
 
 std::string DisplayManager::get_connected_display_name(int id) {
+  const std::lock_guard<std::mutex> lock(m_display_info_mtx);
   if (m_current_display_modes.size() > id) {
     return m_current_display_modes.at(id).display_name;
   }
@@ -161,7 +252,8 @@ std::string DisplayManager::get_connected_display_name(int id) {
 }
 
 int DisplayManager::get_active_display_refresh_rate() {
-  const auto display_index = get_active_display_index();
+  const std::lock_guard<std::mutex> lock(m_display_info_mtx);
+  const auto display_index = m_display_settings.display_id;
   if (m_current_display_modes.size() > display_index) {
     return round(m_current_display_modes.at(display_index).refresh_rate);
   }
@@ -169,7 +261,8 @@ int DisplayManager::get_active_display_refresh_rate() {
 }
 
 int DisplayManager::get_screen_width() {
-  const auto display_index = get_active_display_index();
+  const std::lock_guard<std::mutex> lock(m_display_info_mtx);
+  const auto display_index = m_display_settings.display_id;
   if (m_current_display_modes.size() > display_index) {
     return m_current_display_modes.at(display_index).screen_width;
   }
@@ -177,7 +270,8 @@ int DisplayManager::get_screen_width() {
 }
 
 int DisplayManager::get_screen_height() {
-  const auto display_index = get_active_display_index();
+  const std::lock_guard<std::mutex> lock(m_display_info_mtx);
+  const auto display_index = m_display_settings.display_id;
   if (m_current_display_modes.size() > display_index) {
     return m_current_display_modes.at(display_index).screen_height;
   }
@@ -185,6 +279,7 @@ int DisplayManager::get_screen_height() {
 }
 
 int DisplayManager::get_num_resolutions(bool for_window_size) {
+  const std::lock_guard<std::mutex> lock(m_display_info_mtx);
   if (for_window_size) {
     return m_available_window_sizes.size();
   }
@@ -192,6 +287,10 @@ int DisplayManager::get_num_resolutions(bool for_window_size) {
 }
 
 Resolution DisplayManager::get_resolution(int id, bool for_window_size) {
+  const std::lock_guard<std::mutex> lock(m_display_info_mtx);
+  if (id < 0) {
+    return {0, 0, 0.0};
+  }
   if (for_window_size && id < (int)m_available_window_sizes.size()) {
     return m_available_window_sizes.at(id);
   } else if (id < (int)m_available_resolutions.size()) {
@@ -201,9 +300,12 @@ Resolution DisplayManager::get_resolution(int id, bool for_window_size) {
 }
 
 bool DisplayManager::is_supported_resolution(int width, int height) {
-  for (const auto& resolution : m_available_resolutions) {
-    if (resolution.width == width && resolution.height == height) {
-      return true;
+  {
+    const std::lock_guard<std::mutex> lock(m_display_info_mtx);
+    for (const auto& resolution : m_available_resolutions) {
+      if (resolution.width == width && resolution.height == height) {
+        return true;
+      }
     }
   }
   lg::warn("[DISPLAY] {}x{} is not a supported resolution", width, height);
@@ -276,6 +378,10 @@ void DisplayManager::set_display_mode(game_settings::DisplaySettings::DisplayMod
       break;
     }
     case game_settings::DisplaySettings::DisplayMode::Borderless: {
+      if (m_current_display_modes.size() <= get_active_display_index()) {
+        lg::error("Display index out of range, cannot switch to borderless");
+        break;
+      }
       // Move the window to the correct display first
       SDL_Rect rect;
       const auto sdl_display_id =
@@ -361,10 +467,13 @@ void DisplayManager::enqueue_set_display_id(int display_id) {
 
 void DisplayManager::set_display_id(int display_id) {
   lg::info("[DISPLAY] Setting display id to: {}", display_id);
-  if (display_id >= (int)m_current_display_modes.size()) {
+  if (display_id < 0 || display_id >= (int)m_current_display_modes.size()) {
     display_id = 0;
   }
-  m_display_settings.display_id = display_id;
+  {
+    const std::lock_guard<std::mutex> lock(m_display_info_mtx);
+    m_display_settings.display_id = display_id;
+  }
   if (get_display_mode() != game_settings::DisplaySettings::DisplayMode::Windowed) {
     set_display_mode((game_settings::DisplaySettings::DisplayMode)m_display_settings.display_mode,
                      0, 0);
@@ -372,21 +481,20 @@ void DisplayManager::set_display_id(int display_id) {
   m_display_settings.save_settings();
 }
 
-void DisplayManager::update_curr_display_info() {
+void DisplayManager::refresh_displays() {
   lg::info("[DISPLAY] Updating current display info");
   const auto current_sdl_display_id = SDL_GetDisplayForWindow(m_window);
   if (current_sdl_display_id == 0) {
     sdl_util::log_error("could not retrieve current window's sdl display id");
     return;
   }
-  int num_displays = 0;
-  const auto display_ids = SDL_GetDisplays(&num_displays);
-  if (num_displays < 0 || !display_ids) {
+  const auto display_ids = get_sdl_display_ids();
+  if (display_ids.empty()) {
     sdl_util::log_error("could not retrieve sdl display ids");
     return;
   }
   int display_index = -1;
-  for (int i = 0; i < num_displays; i++) {
+  for (int i = 0; i < (int)display_ids.size(); i++) {
     if (current_sdl_display_id == display_ids[i]) {
       display_index = i;
       break;
@@ -396,8 +504,6 @@ void DisplayManager::update_curr_display_info() {
     sdl_util::log_error("could not retrieve current window's display index");
     return;
   }
-  m_display_settings.display_id = display_index;
-  lg::info("[DISPLAY] current display index is {}", m_display_settings.display_id);
   SDL_GetWindowSizeInPixels(m_window, &m_window_width, &m_window_height);
   SDL_GetWindowPosition(m_window, &m_window_xpos, &m_window_ypos);
   // Update the scale of the display as well
@@ -405,24 +511,28 @@ void DisplayManager::update_curr_display_info() {
   // https://github.com/libsdl-org/SDL/commit/ab81a559f43abc0858c96788f8e00bbb352287e8
   m_window_scale_x = 1.0;
   m_window_scale_y = 1.0;
-}
 
-void DisplayManager::update_video_modes() {
-  lg::info("[DISPLAY] Enumerating video modes");
-  int num_displays = 0;
-  const auto display_ids = SDL_GetDisplays(&num_displays);
-  if (num_displays < 0 || !display_ids) {
-    sdl_util::log_error("could not retrieve display ids");
-    return;
-  }
-
-  m_current_display_modes.clear();
-  for (int i = 0; i < num_displays; i++) {
+  // The window index and the mode list must refer to one SDL enumeration.
+  // Publish them together after all driver queries have finished.
+  bool active_display_updated = false;
+  std::vector<DisplayMode> new_modes;
+  for (int i = 0; i < (int)display_ids.size(); i++) {
     SDL_DisplayID display_id = display_ids[i];
     const auto curr_mode = SDL_GetCurrentDisplayMode(display_id);
     if (!curr_mode) {
       sdl_util::log_error(
           fmt::format("couldn't retrieve current display mode for display id {}", display_id));
+      // Every display needs an entry, the active display index is an index into SDL's list. Use the
+      // last known info, or the same fallback size as get_screen_width/height.
+      const auto last_known =
+          std::find_if(m_current_display_modes.begin(), m_current_display_modes.end(),
+                       [&](const DisplayMode& m) { return m.sdl_display_id == display_id; });
+      if (last_known != m_current_display_modes.end()) {
+        new_modes.push_back(*last_known);
+      } else {
+        new_modes.push_back(
+            {display_id, "", SDL_PIXELFORMAT_UNKNOWN, 640, 480, 0.0f, Orientation::Unknown});
+      }
       continue;
     }
     auto display_orient = SDL_GetCurrentDisplayOrientation(display_id);
@@ -455,11 +565,22 @@ void DisplayManager::update_video_modes() {
     DisplayMode new_mode = {display_id,   display_name_str, curr_mode->format,
                             curr_mode->w, curr_mode->h,     curr_mode->refresh_rate,
                             orient};
-    m_current_display_modes.push_back(new_mode);
+    new_modes.push_back(new_mode);
+    active_display_updated |= i == display_index;
     lg::info(
         "[DISPLAY]: Found monitor {}, currently set to {}x{}@{}hz. Format: {}, Orientation: {}",
         new_mode.display_name, new_mode.screen_width, new_mode.screen_height, new_mode.refresh_rate,
         new_mode.sdl_pixel_format, static_cast<int>(new_mode.orientation));
+  }
+  {
+    const std::lock_guard<std::mutex> lock(m_display_info_mtx);
+    m_display_settings.display_id = display_index;
+    m_current_display_modes = std::move(new_modes);
+  }
+  lg::info("[DISPLAY] current display index is {}", display_index);
+  if (!active_display_updated) {
+    lg::error("Unable to query the active display, keeping the previous resolutions");
+    return;
   }
   update_resolutions();
 }
@@ -470,18 +591,26 @@ void DisplayManager::update_resolutions() {
   const auto active_display_index = get_active_display_index();
   if (active_display_index >= m_current_display_modes.size()) {
     lg::error("Unable to enumerate resolutions, cant retrieve display mode");
+    return;
   }
   const auto active_display_mode = m_current_display_modes.at(active_display_index);
   const auto active_refresh_rate = active_display_mode.refresh_rate;
   int num_display_modes = 0;
+  const u64 query_start = m_timing_enabled ? SDL_GetTicksNS() : 0;
   SDL_DisplayMode** modes =
       SDL_GetFullscreenDisplayModes(active_display_mode.sdl_display_id, &num_display_modes);
+  if (m_timing_enabled) {
+    m_timing_mode_query_ns += SDL_GetTicksNS() - query_start;
+  }
   if (!modes) {
     sdl_util::log_error(
         fmt::format("Unable to retrieve display modes for display id: {}", active_display_index));
     return;
   }
 
+  // Build the lists from scratch so that modes the display no longer has are dropped
+  std::vector<Resolution> new_resolutions;
+  std::vector<Resolution> new_window_sizes;
   for (int i = 0; i < num_display_modes; i++) {
     auto display_mode = modes[i];
     if (!display_mode) {
@@ -503,35 +632,24 @@ void DisplayManager::update_resolutions() {
           display_mode->w, display_mode->h, display_mode->refresh_rate, active_refresh_rate,
           comparison);
       // Allow it for windowed mode though
-      m_available_window_sizes.push_back(new_res);
+      new_window_sizes.push_back(new_res);
       continue;
     }
     lg::info("[DISPLAY]: {}x{} is supported", new_res.width, new_res.height);
-    m_available_resolutions.push_back(new_res);
-    m_available_window_sizes.push_back(new_res);
+    new_resolutions.push_back(new_res);
+    new_window_sizes.push_back(new_res);
   }
 
-  // Sort by area
-  std::sort(m_available_resolutions.begin(), m_available_resolutions.end(),
-            [](const Resolution& a, const Resolution& b) -> bool {
-              return a.width * a.height > b.width * b.height;
-            });
-  std::sort(m_available_window_sizes.begin(), m_available_window_sizes.end(),
-            [](const Resolution& a, const Resolution& b) -> bool {
-              return a.width * a.height > b.width * b.height;
-            });
+  SDL_free(modes);
+  if (new_window_sizes.empty()) {
+    lg::warn("[DISPLAY] Empty mode list, keeping the previous resolutions");
+    return;
+  }
 
-  // Remove duplicate resolutions
-  m_available_resolutions.erase(
-      std::unique(m_available_resolutions.begin(), m_available_resolutions.end(),
-                  [](const Resolution& a, const Resolution& b) -> bool {
-                    return (a.width == b.width && a.height == b.height);
-                  }),
-      m_available_resolutions.end());
-  m_available_window_sizes.erase(
-      std::unique(m_available_window_sizes.begin(), m_available_window_sizes.end(),
-                  [](const Resolution& a, const Resolution& b) -> bool {
-                    return (a.width == b.width && a.height == b.height);
-                  }),
-      m_available_window_sizes.end());
+  sort_and_dedupe(new_resolutions);
+  sort_and_dedupe(new_window_sizes);
+
+  const std::lock_guard<std::mutex> lock(m_display_info_mtx);
+  m_available_resolutions = std::move(new_resolutions);
+  m_available_window_sizes = std::move(new_window_sizes);
 }

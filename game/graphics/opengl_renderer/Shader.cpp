@@ -4,7 +4,14 @@
 #include "common/util/Assert.h"
 #include "common/util/FileUtil.h"
 
+#include "game/graphics/gfx.h"
 #include "game/graphics/pipelines/opengl.h"
+
+namespace {
+bool reimagined_graphics_enabled(GameVersion version) {
+  return version == GameVersion::Jak1 && Gfx::g_global_settings.reimagined_terrain;
+}
+}  // namespace
 
 Shader::Shader(const std::string& shader_name, GameVersion version) : m_name(shader_name) {
   const std::string height_scale = version == GameVersion::Jak1 ? "1.0" : "0.5";
@@ -21,6 +28,13 @@ Shader::Shader(const std::string& shader_name, GameVersion version) : m_name(sha
   vert_src = std::regex_replace(vert_src, std::regex("SCISSOR_HEIGHT"), scissor_height);
   frag_src = std::regex_replace(frag_src, std::regex("SCISSOR_HEIGHT"), scissor_height);
   vert_src = std::regex_replace(vert_src, std::regex("SCISSOR_ADJUST"), "(" + scissor_adjust + ")");
+
+  if (shader_name == "tfrag3" && reimagined_graphics_enabled(version)) {
+    // #version has to stay first, so the define goes on the line after it.
+    const auto version_end = frag_src.find('\n');
+    ASSERT(frag_src.starts_with("#version") && version_end != std::string::npos);
+    frag_src.insert(version_end + 1, "#define REJAK_REIMAGINED 1\n#line 2\n");
+  }
 
   m_vert_shader = glCreateShader(GL_VERTEX_SHADER);
   const char* src = vert_src.c_str();
@@ -142,5 +156,9 @@ ShaderLibrary::ShaderLibrary(GameVersion version) {
 
   for (auto& shader : m_shaders) {
     ASSERT_MSG(shader.okay(), "error compiling shader");
+  }
+
+  if (reimagined_graphics_enabled(version)) {
+    lg::info("ReJak Reimagined graphics: terrain surface detail enabled");
   }
 }
