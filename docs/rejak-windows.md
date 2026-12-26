@@ -492,6 +492,24 @@ On that drop, brushing the wall before grabbing the ledge changed how far Jak tr
 
 The checks used scripted inputs and isolated saves. Of 19 muted sessions, 14 passed the input and timing checks. One checkpoint timed out and four runs had timing gaps. The final build repeated the early climb at 120 FPS after a change to account for slow frames. The other corrected runs used the same movement calculations at steady rates. Slow frames were modeled separately. Moving ledges and physical controller feel remain untested.
 
+### Swimming, diving and water exits
+
+At 120 FPS, diving with the stick centered carried Jak about half a meter farther forward. He also rose too fast in deep pools. [Dive entry](../goal_src/jak1/engine/target/logic-target.gc) now applies the original amount of drag when the animation sets horizontal velocity. [Resurfacing](../goal_src/jak1/engine/target/target2.gc) accounts for gravity between movement updates. Both editions share these changes. The checks used Faithful.
+
+| Spider Cave measurement | 60 FPS | 120 FPS before | 120 FPS corrected |
+| --- | ---: | ---: | ---: |
+| Forward travel during dive entry, stick centered | 0.979 m | 1.482 m | 0.979 m |
+| Steady rise after turning underwater | 3.0 m/s | 3.5 m/s | 3.0 m/s |
+| Peak rise speed with Cross | 5.0 m/s | 5.5 m/s | 5.0 m/s |
+
+To repeat, start in the main cave pool near (935.76, 36.35, −3034.5) m facing −Z. Start counting 100 ticks after entering the swimming stance, at 300 ticks per second. Center the stick, hold Square from tick 90 to 1240, then press Cross from 1980 to 2030. Measure horizontal travel until the dive animation switches to the downward stroke. Measure steady rise from 1800 to 1980, after the turn. Sentinel Beach caps dives at 8 m below sea level, so Jak can surface there before reaching the steady stroke.
+
+The table uses uninterrupted intervals from scripted Windows runs at 2560 × 1440 with isolated profiles. All 538 samples in the 60 FPS replay matched the original movement states and velocities. Positions differed by less than 0.1 mm. The corrected 120 FPS replay missed two updates during the turn, outside the measured intervals. The final revision also avoids applying drag twice when a frame includes two physics steps. In a separate run with stalls, the dive traveled 0.953 m. Unboosted rise averaged 3.0 m/s on frames with one to three steps and 2.75 m/s on frames with four.
+
+On Sentinel Beach, start near (−145, 1, −388) m with the same clock setup. Swim toward −Z from tick 90 to 1100. Hold Square from 390 to 885 and Cross from 1005 to 1100. Center the stick until 1440, swim toward +X until 1800, then head toward +Z. Hold Cross from 1995 to 2070 to jump toward shore.
+
+Before the changes, both rates cleared the water, landed back in it, swam into the shallows, waded and walked onto dry sand. Jump height above takeoff was 5.05 m at 60 FPS and 5.06 m at 120 FPS. The jump and shore transitions had no timing gaps. The full beach route was not repeated after the fixes.
+
 ### Zoomer steering and tipping platforms
 
 At 120 FPS the Zoomer lost turning speed twice as often as at 60 FPS. The [steering calculation](../goal_src/jak1/levels/racer_common/target-racer.gc) now scales both the damping and the target turn rate above 60 FPS. This keeps normal steering and hard slides on the same scale. Both editions use the shared gameplay code. These checks used Faithful.

@@ -376,7 +376,7 @@
                            "target"
                            (new 'static 'rgba :r #xff :g #xff :a #x80))))
 
-(defbehavior add-thrust target ()
+(defbehavior add-thrust target ((thrust-step float))
   (let ((s5-0 (-> self control target-transv))
         (gp-0 (-> self control transv-ctrl)))
     (let ((s4-0 (new 'stack-no-clear 'vector)))
@@ -464,7 +464,7 @@
                           (< (-> gp-0 z) 0.0)))
               (set! (-> gp-0 z) 0.0))
             (let ((s4-2 (vector-! (new-stack-vector0) s5-0 gp-0)))
-              (let ((f30-5 (* f30-4 (seconds-per-frame))))
+              (let ((f30-5 (* f30-4 thrust-step)))
                 (set! (-> s4-2 y) 0.0)
                 (if (< f30-5 (vector-xz-length s4-2)) (vector-xz-normalize! s4-2 f30-5)))
               (vector+! gp-0 gp-0 s4-2))))))
@@ -937,7 +937,7 @@
             (set! f30-0 (vector-length s4-0))
             (vector-normalize! s4-0 1.0))
           (turn-to-vector s4-0 f30-0)))
-      (add-thrust)
+      (add-thrust (seconds-per-frame))
       (add-gravity)
       (do-rotations2)
       (reverse-conversions (-> self control transv))
@@ -973,7 +973,11 @@
   (none))
 
 (defbehavior target-swim-post target ()
-  (let ((gp-0 (the int (-> *display* time-ratio))))
+  (let ((gp-0 (the int (-> *display* time-ratio)))
+        (dive-entry? (and (< DISPLAY_FPS_RATIO 1.0)
+                          (ja-group? eichar-swim-walk-to-down-ja)
+                          (not (logtest? (-> self align flags) (align-flags disabled)))))
+        (thrust-time 0.0))
     (set-time-ratios *display* 1.0)
     (countdown (s5-0 gp-0)
       (set! (-> self control remaining-ctrl-iterations) s5-0)
@@ -981,7 +985,14 @@
       (build-conversions (-> self control transv))
       (do-rotations1)
       (let ((s4-0 (new-stack-vector0))) (read-pad s4-0) (turn-to-vector s4-0 (-> self control pad-magnitude)))
-      (add-thrust)
+      ;; og:preserve-this Dive entry sets horizontal velocity once per animation sample.
+      ;; Apply a full 60 Hz thrust and friction step up front. On catch-up steps only
+      ;; apply the elapsed time beyond that first step, so drag does not compound twice.
+      (if dive-entry?
+        (let ((elapsed (fmax 0.016666668 (* (the float (- gp-0 s5-0)) (seconds-per-frame)))))
+          (add-thrust (- elapsed thrust-time))
+          (set! thrust-time elapsed))
+        (add-thrust (seconds-per-frame)))
       (add-gravity)
       (do-rotations2)
       (reverse-conversions (-> self control transv))
@@ -1019,7 +1030,7 @@
       (build-conversions (-> self control transv))
       (do-rotations1)
       (let ((s4-0 (new-stack-vector0))) (read-pad s4-0) (turn-to-vector s4-0 0.0))
-      (add-thrust)
+      (add-thrust (seconds-per-frame))
       (add-gravity)
       (do-rotations2)
       (reverse-conversions (-> self control transv))
@@ -1097,7 +1108,7 @@
           (turn-to-vector s3-1 (the-as float (/ (the int (-> self control pad-magnitude)) 2))))
         (set! (-> self control to-target-pt-xz quad) (-> (vector-negate! s4-1 s4-1) quad)))
       (set! (-> self control turn-to-magnitude) 1.0)
-      (add-thrust)
+      (add-thrust (seconds-per-frame))
       (add-gravity)
       (do-rotations2)
       (reverse-conversions (-> self control transv))

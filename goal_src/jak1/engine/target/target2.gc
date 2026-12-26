@@ -1526,7 +1526,12 @@
           (compute-alignment! (-> self align))
           (when (logtest? (-> self water flag) (water-flag under-water))
             (align! (-> self align) (align-opts adjust-y-vel) (the-as float 1.0) (the-as float 1.0) (the-as float 1.0))
-            (set! (-> self control transv y) (+ 8192.0 (* 8192.0 f30-0))))
+            ;; og:preserve-this Each swim post step subtracts gravity before moving.
+            ;; Account for its mean effect across all substeps when setting the rise speed.
+            (let* ((mean-step (* 0.5 (+ (seconds-per-frame) (* 0.016666668 DISPLAY_FPS_RATIO))))
+                   (missing-step (fmax 0.0 (- 0.016666668 mean-step))))
+              (set! (-> self control transv y)
+                    (- (+ 8192.0 (* 8192.0 f30-0)) (* missing-step (-> self control dynam gravity y))))))
           (suspend)
           (ja :num! (loop! f30-0))
           (set! f30-0 (seek f30-0 (the-as float 1.0) (seconds-per-frame)))))
