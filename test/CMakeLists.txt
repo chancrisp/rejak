@@ -10,6 +10,10 @@ add_executable(rejak-gamepad-test EXCLUDE_FROM_ALL
         ${CMAKE_CURRENT_LIST_DIR}/rejak/test_gamepad_input.cpp)
 target_link_libraries(rejak-gamepad-test PRIVATE runtime)
 
+add_executable(rejak-music-fade-test EXCLUDE_FROM_ALL
+        ${CMAKE_CURRENT_LIST_DIR}/rejak/test_music_fade.cpp)
+target_link_libraries(rejak-music-fade-test PRIVATE runtime)
+
 add_executable(goalc-test
         ${CMAKE_CURRENT_LIST_DIR}/emitter_util.cpp
         ${CMAKE_CURRENT_LIST_DIR}/test_main.cpp

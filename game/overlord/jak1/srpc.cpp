@@ -1,5 +1,6 @@
 #include "srpc.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -443,18 +444,41 @@ void* RPC_Loader(unsigned int /*fno*/, void* data, int size) {
 
 static s32 dmaid = 0;
 
+/*!
+ * Scale a per-vblank music fade step so fades last as long above 60 FPS as they do at 60.
+ * Rates of 60 and below keep the original step.
+ */
+static s32 ScaleMusicFadeStep(s32 step) {
+  static double remainder = 0;
+  static s32 last_dir = 0;
+  static float last_fps = 0;
+  const float fps = std::max(60.f, Gfx::g_global_settings.target_fps);
+  // A restart at either endpoint can skip the idle vblank between fades.
+  const bool restarting = gMusicFadeDir > 0 ? gMusicFade == 0 : gMusicFade == 0x10000;
+  if (gMusicFadeDir != last_dir || fps != last_fps || restarting) {
+    remainder = 0;
+    last_dir = gMusicFadeDir;
+    last_fps = fps;
+  }
+  // The remainder is in 1/fps units, so whole-number rates have no rounding error.
+  remainder += step * 60.0;
+  const auto scaled = static_cast<s32>(remainder / fps);
+  remainder -= static_cast<double>(scaled) * fps;
+  return scaled;
+}
+
 s32 VBlank_Handler(void*) {
   if (!gSoundEnable)
     return 1;
 
   if (gMusicFadeDir > 0) {
-    gMusicFade += (0x10000 / 64);
+    gMusicFade += ScaleMusicFadeStep(0x10000 / 64);
     if (gMusicFade > 0x10000 || (gMusicFadeHack & 1)) {
       gMusicFade = 0x10000;
       gMusicFadeDir = 0;
     }
   } else if (gMusicFadeDir < 0) {
-    gMusicFade -= (0x10000 / 128);
+    gMusicFade -= ScaleMusicFadeStep(0x10000 / 128);
     if (gMusicFade < 0 || (gMusicFadeHack & 2)) {
       gMusicFade = 0;
       gMusicFadeDir = 0;

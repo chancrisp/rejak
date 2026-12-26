@@ -243,6 +243,34 @@ In muted Windows gameplay, a virtual press and release in the same SDL event bat
 
 The matched runs used a test checkpoint that requested three known effects on button presses. Both frame rates produced 12 pulses, 6 pulses and one continuous burst, then sent a stop to both motors. Runs with frame gaps or an overlapping hit effect were excluded from the timing comparison. Only the pad object changed in the normal game and engine archives.
 
+### Cutscenes, dialogue and music fades
+
+Jak 1 used to advance a music fade by a fixed amount per frame. At 120 FPS that cut its duration in half. The [sound handler](../game/overlord/jak1/srpc.cpp) now scales each step above 60 FPS and carries the fractional part into the next frame. Both editions share this code. Rates at or below 60 FPS keep their original steps. Disabling either fade still makes that direction finish immediately.
+
+Run the [music fade test](../test/rejak/test_music_fade.cpp) from the project root in an x64 developer shell. It calls the game's sound handler without starting the game or playing audio.
+
+```powershell
+cmake --build out/build/Release --target rejak-music-fade-test --parallel 4
+& .\out\build\Release\bin\rejak-music-fade-test.exe
+```
+
+The original handler failed 38 of 81 checks. The corrected handler passed all 81, including fade-outs, reversals, restarts and rate changes. At a steady 60 FPS or higher, fade-in takes about 1.07 seconds and fade-out takes about 2.13 seconds. Missed frames can still extend them.
+
+| Faithful opening scene | Before | After |
+| --- | ---: | ---: |
+| 60 FPS fade-in | 64 steps in 1,084 ms | 64 steps in 1,078 ms |
+| 120 FPS fade-in | 64 steps in 551 ms | 128 steps in 1,089 ms |
+
+These times measure the fade control from zero to full. The opening scene also turns down the music separately.
+
+The Windows tests started at `intro-start` with isolated profiles, English dialogue and subtitles, 2560 × 1440, VSync off and MSAA off. The game mixed the real 48 kHz stream before silencing output. At both 60 and 120 FPS, all 22 parts of the first scene played through into the second. Across roughly 86 seconds the stream and mixer elapsed times differed by 1.1 ms at 60 FPS and 0.6 ms at 120 FPS.
+
+All 20 lines and nine clears landed on the same [authored subtitle frames](../game/assets/jak1/subtitle/subtitle_meta_en-US.json). The corresponding dialogue positions differed by at most 11.72 ms. The test read each cue two updates after its source timestamp. That later reading came 20–40 ms sooner at 120 FPS. No dialogue, animation or subtitle offsets changed.
+
+Separate runs toggled subtitles off and on with Square, then skipped with Triangle. Both returned to play and cleared the text. The full 60 FPS run preceded a correction for restarting a fade-out after a forced stop. A short run on the final build rechecked the 60 FPS opening fade and first cue.
+
+Both rates logged missing animation slots while levels loaded, before the affected actors were due to appear. These checks covered the timing of the first scene and the transition into the second. Visible lip sync, speaker latency and the rest of the campaign remain unverified.
+
 ### Windows frame pacing
 
 The renderer queries the MSAA limit once per OpenGL context. The Windows frame limiter releases its 1 ms timer request only when the request succeeded. The wait algorithm is unchanged. In a local interleaved trial, a higher-resolution wait reduced busy waiting but missed the deadline by more than 0.5 ms on 10 of 1,400 waits versus 7 of 1,397 with the existing method.
