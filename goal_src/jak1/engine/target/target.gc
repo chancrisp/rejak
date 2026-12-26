@@ -705,7 +705,10 @@
       (when (and (> progress 1.0)
                  (< (- (-> *display* old-base-frame-counter) (-> self state-time)) (seconds 0.1))
                  (> (-> *display* time-ratio) 1.0)
-                 (or (= (-> self state name) 'target-jump) (= (-> self state name) 'target-double-jump))
+                 (or (= (-> self state name) 'target-jump)
+                     (= (-> self state name) 'target-double-jump)
+                     (= (-> self state name) 'target-flut-jump)
+                     (= (-> self state name) 'target-flut-double-jump))
                  arg2
                  (not (cpad-pressed? (-> self control cpad number) x))
                  (not (logtest? (-> self control status) (cshape-moving-flags t-ceil-sticky)))

@@ -452,7 +452,7 @@ The ledge test used the real Sentinel Beach terrain with a test-only checkpoint 
 
 With the stick centered, hold L1 and Cross for 300 ms starting at tick 370. At that point Jak had lost surface contact and the game had recorded partial footing at the lip. Before the edge check, he started an ordinary jump at 60 FPS and a high jump at 120 FPS. Afterward he started an ordinary jump at both rates. Measured from the input sample, his rise was 3.483 m at 60 FPS and changed from 5.489 m to 3.484 m at 120 FPS. All 135 samples of position, state and health matched the original 60 FPS run. Pressing earlier at tick 345 still started a high jump on the plateau at 120 FPS.
 
-These automated on-foot checks covered one ledge and two frame rates. A seam can also register partial footing, and a fast push might skip the edge entirely. Physical controllers, riding Flut Flut and the tubes in the Lost Precursor City remain untested.
+These automated on-foot checks covered one ledge and two frame rates. A seam can also register partial footing, and a fast push might skip the edge entirely. Partial footing with a physical controller, while riding Flut Flut or in the tubes in the Lost Precursor City remains untested.
 
 ### Crossing gaps on Sentinel Beach
 
@@ -491,6 +491,28 @@ To repeat the test, use the double-jump checkpoint above. Run toward 190° from 
 On that drop, brushing the wall before grabbing the ledge changed how far Jak traveled after letting go. With the first jump at tick 150, only the 60 FPS run touched the wall. Starting at tick 145 at 60 FPS avoided it, while tick 155 at 120 FPS produced contact. Travel from push-off to landing was 4.74–4.77 m with contact and 1.41–1.48 m without it. The friction rules are unchanged.
 
 The checks used scripted inputs and isolated saves. Of 19 muted sessions, 14 passed the input and timing checks. One checkpoint timed out and four runs had timing gaps. The final build repeated the early climb at 120 FPS after a change to account for slow frames. The other corrected runs used the same movement calculations at steady rates. Slow frames were modeled separately. Moving ledges and physical controller feel remain untested.
+
+### Flut Flut jumps on Snowy Mountain
+
+If a slow frame skipped the 100 ms mark, Flut Flut could lose 63 cm of height even with Cross held. [Single and double jumps](../goal_src/jak1/levels/flut_common/target-flut.gc) now use the [same safeguard as Jak on foot](#held-jumps-during-a-stall). Both editions share the code. These checks used Faithful.
+
+Mount Flut Flut and move off the pad onto level snow near (600.4, 249.4, −3413.4) m. Center the stick and hold Cross for 90 ticks of the 300 Hz game clock. For a double jump, press again at tick 120 and hold for 75 ticks. In the test build, pause the graphics thread immediately after presenting the indicated frame so the next input sample skips tick 30 of that press. Measure peak height above takeoff.
+
+| Jump and skipped interval | 60 FPS before | 60 FPS after | 120 FPS before | 120 FPS after |
+| --- | ---: | ---: | ---: | ---: |
+| Single, ticks 20 to 35 | 5.665 m | 6.300 m | 5.667 m | 6.300 m |
+| Single, ticks 25 to 40 | 5.983 m | 6.300 m | 5.983 m | 6.300 m |
+| Double, ticks 20 to 35 of second press | 7.156 m | 7.456 m | 7.159 m | 7.461 m |
+
+Each corrected jump peaked within 1 mm of its uninterrupted control in the same run. A 50 ms tap followed by a stall matched its own control. At 120 FPS the last held sample can fall on tick 12 or 13, so tap height varied between runs. Releasing Cross during the delay kept the jump below full height at both rates.
+
+For a separate run across the first two timed platforms, start counting 100 ticks after entering the mounted stance on the pad. Use full stick at 317° from tick 0 to 320 to press the switch, 210° from 540 to 1125 and 212° from 1340 to 1850. Center the stick between those intervals. Start the double jumps at ticks 720 and 1405 with the button timing above. Headings run from +Z toward +X.
+
+Both rates reached the initial 10 m/s descent limit and landed at ticks 1105 and 1830. Horizontal travel was 25.27 and 27.12 m at 60 FPS, and 25.28 and 27.09 m at 120 FPS.
+
+Both rates also cleared both gaps with delays at ticks 740 and 1545. At 120 FPS the first crossing shortened to 24.78 m. The [game clock](../goal_src/jak1/engine/draw/drawable.gc) advanced six intervals during the delay, while [physics](../goal_src/jak1/engine/gfx/hw/display.gc) advanced at most four. The second press came after 400 ms on the clock but only 383 ms of movement. The physics limit is unchanged.
+
+Eight of 13 scripted Windows sessions supplied these measurements at 2560×1440 with isolated profiles and muted audio. All eight passed the timing checks outside the planned pauses. One setup run landed back on the mounting pad and four sessions had extra timing gaps. In one of those, a 764 ms gap at 120 FPS interrupted the approach and Flut Flut missed the switch. Boggy Swamp and physical controller feel remain untested.
 
 ### Swimming, diving and water exits
 
