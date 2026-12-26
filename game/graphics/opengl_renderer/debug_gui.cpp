@@ -9,6 +9,7 @@
 #include "game/graphics/gfx.h"
 #include "game/graphics/screenshot.h"
 #include "game/overlord/jak3/dma.h"
+#include "game/runtime.h"
 #include "game/system/hid/sdl_util.h"
 
 #include "fmt/format.h"
@@ -276,6 +277,12 @@ void OpenGlDebugGui::draw_overlord_debug_menu() {
 }
 
 namespace ImGui {
+static ImFont* notification_font = nullptr;
+
+ImFont* notificationFont() {
+  return notification_font;
+}
+
 void applyFontStyle() {
   ImGuiIO& io = ImGui::GetIO();
   io.Fonts->ClearFonts();
@@ -283,7 +290,8 @@ void applyFontStyle() {
   ImFont* default_font = io.Fonts->AddFontDefault();
   ImFont* custom_font = nullptr;
 
-  if (!Gfx::g_debug_settings.monospaced_font) {
+  // Keep the in-game trophy text independent of the developer console's font.
+  if (!Gfx::g_debug_settings.monospaced_font || g_game_version == GameVersion::Jak1) {
     std::string font_path =
         (file_util::get_jak_project_dir() / "game" / "assets" / "fonts" / "NotoSansJP-Medium.ttf")
             .string();
@@ -306,9 +314,8 @@ void applyFontStyle() {
       custom_font = io.Fonts->AddFontFromFileTTF(font_path.c_str(), 16, nullptr, ranges);
     }
   }
-  io.FontDefault = Gfx::g_debug_settings.monospaced_font
-                       ? default_font
-                       : (custom_font ? custom_font : default_font);
+  notification_font = custom_font ? custom_font : default_font;
+  io.FontDefault = Gfx::g_debug_settings.monospaced_font ? default_font : notification_font;
 
   io.FontGlobalScale = Gfx::g_debug_settings.imgui_font_scale;
 }

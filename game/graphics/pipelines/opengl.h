@@ -14,6 +14,10 @@
 #include "third-party/SDL/include/SDL3/SDL.h"
 #include "third-party/glad/include/glad/glad.h"
 
+namespace rejak {
+class TrophyPopup;
+}
+
 class GLDisplay : public GfxDisplay {
  public:
   GLDisplay(SDL_Window* window, SDL_GLContext gl_context, bool is_main);
@@ -32,6 +36,7 @@ class GLDisplay : public GfxDisplay {
 
   std::shared_ptr<DisplayManager> m_display_manager;
   std::shared_ptr<InputManager> m_input_manager;
+  std::unique_ptr<rejak::TrophyPopup> m_trophy_popup;
 
   bool m_should_quit = false;
   bool m_take_screenshot_next_frame = false;

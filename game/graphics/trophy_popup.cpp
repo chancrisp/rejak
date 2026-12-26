@@ -1,0 +1,187 @@
+#include "trophy_popup.h"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+
+#include "common/log/log.h"
+#include "common/util/FileUtil.h"
+
+#include "game/graphics/opengl_renderer/debug_gui.h"
+#include "game/sound/common/ui_sound.h"
+
+#include "third-party/SDL/include/SDL3/SDL.h"
+#include "third-party/glad/include/glad/glad.h"
+#include "third-party/imgui/imgui.h"
+#include "third-party/stb_image/stb_image.h"
+
+namespace rejak {
+namespace {
+
+// Index zero is the tier artwork. The three prototype trophies are all bronze.
+constexpr const char* ICONS[] = {"bronze.png", "open-sez-me.png", "the-orbist.png", "buzzin.png"};
+constexpr const char* TITLES[] = {"", "Open Sez Me", "The Orbist", "Buzzin'"};
+static_assert(std::size(ICONS) == static_cast<int>(trophies::Id::Count));
+static_assert(std::size(TITLES) == std::size(ICONS));
+constexpr double SHOW_SECONDS = 4.0;
+
+std::vector<u8> read_asset(const fs::path& path) {
+  std::error_code ec;
+  if (!fs::is_regular_file(path, ec)) {
+    return {};
+  }
+  auto size = fs::file_size(path, ec);
+  if (ec || !size || size > 2 * 1024 * 1024) {
+    return {};
+  }
+  std::ifstream file(path, std::ios::binary);
+  std::vector<u8> data(size);
+  if (!file.read(reinterpret_cast<char*>(data.data()), size)) {
+    return {};
+  }
+  return data;
+}
+
+unsigned load_icon(const fs::path& path) {
+  const auto bytes = read_asset(path);
+  int w, h, channels;
+  if (bytes.empty() || !stbi_info_from_memory(bytes.data(), bytes.size(), &w, &h, &channels) ||
+      w != h || w < 16 || w > 1024) {
+    return 0;
+  }
+  auto* pixels = stbi_load_from_memory(bytes.data(), bytes.size(), &w, &h, nullptr, STBI_rgb_alpha);
+  if (!pixels) {
+    return 0;
+  }
+  GLuint texture;
+  glGenTextures(1, &texture);
+  glBindTexture(GL_TEXTURE_2D, texture);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+  stbi_image_free(pixels);
+  glGenerateMipmap(GL_TEXTURE_2D);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  return texture;
+}
+
+std::vector<s16> load_sound(const fs::path& path) {
+  const auto bytes = read_asset(path);
+  SDL_AudioSpec spec{};
+  Uint8* raw = nullptr;
+  Uint32 length = 0;
+  if (bytes.empty() ||
+      !SDL_LoadWAV_IO(SDL_IOFromConstMem(bytes.data(), bytes.size()), true, &spec, &raw, &length)) {
+    return {};
+  }
+  const SDL_AudioSpec mono{SDL_AUDIO_S16, 1, snd::SAMPLE_RATE};
+  Uint8* converted = nullptr;
+  int size = 0;
+  std::vector<s16> samples;
+  if (spec.freq >= 8000 && spec.freq <= 192000 && (spec.channels == 1 || spec.channels == 2) &&
+      length <= 3 * spec.freq * SDL_AUDIO_FRAMESIZE(spec) &&
+      SDL_ConvertAudioSamples(&spec, raw, length, &mono, &converted, &size) && size > 0) {
+    const auto* pcm = reinterpret_cast<const s16*>(converted);
+    samples.assign(pcm, pcm + size / sizeof(s16));
+  }
+  SDL_free(raw);
+  SDL_free(converted);
+  return samples;
+}
+
+}  // namespace
+
+TrophyPopup::TrophyPopup() {
+  const auto local = file_util::get_user_settings_dir(GameVersion::Jak1).parent_path() / "trophies";
+  const auto bundled = file_util::get_jak_project_dir() / "game/assets/jak1/trophies";
+  GLint previous;
+  glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
+  for (size_t i = 0; i < m_icons.size(); ++i) {
+    m_icons[i] = load_icon(local / ICONS[i]);
+    if (!m_icons[i]) {
+      m_icons[i] = load_icon(bundled / ICONS[i]);
+    }
+  }
+  glBindTexture(GL_TEXTURE_2D, previous);
+  m_sound = load_sound(local / "unlock.wav");
+  if (m_sound.empty()) {
+    m_sound = load_sound(bundled / "unlock.wav");
+  }
+}
+
+TrophyPopup::~TrophyPopup() {
+  glDeleteTextures(m_icons.size(), m_icons.data());
+}
+
+void TrophyPopup::draw() {
+  const auto viewport = ImGui::GetIO().DisplaySize;
+  if (viewport.x <= 0 || viewport.y <= 0) {
+    return;
+  }
+  const double now = ImGui::GetTime();
+  if (!m_current || now - m_started >= SHOW_SECONDS) {
+    m_current = trophies::next_notification();
+    if (!m_current) {
+      return;
+    }
+    m_started = now;
+    snd::play_ui_sound(m_sound);
+    lg::info("ReJak trophy earned: {}", TITLES[static_cast<int>(*m_current)]);
+  }
+
+  // A foreground draw list adds no input targets and works with the debug menu closed.
+  auto* list = ImGui::GetForegroundDrawList();
+  const auto id = static_cast<int>(*m_current);
+  const double elapsed = now - m_started;
+  const float opacity =
+      std::clamp(std::min((elapsed + 0.02) / 0.14, (SHOW_SECONDS - elapsed) / 0.3), 0.0, 1.0);
+  const float scale = std::min(viewport.x / 960.f, viewport.y / 720.f);
+  const float height = 72;
+
+  // Custom artwork takes the main slot and moves the tier cup beside the title. Otherwise the cup
+  // fills the main slot.
+  const unsigned art = m_icons[id] ? m_icons[id] : m_icons[0];
+  const unsigned tier = m_icons[id] ? m_icons[0] : 0;
+  const float art_size = m_icons[id] ? 56 : 48;
+  const float art_left = (height - art_size) / 2;
+  const float tier_size = 22;
+  const float left = art ? art_left + art_size + 12 : 18;
+  const float title_left = tier ? left + tier_size + 6 : left;
+
+  constexpr const char* MESSAGE = "You have earned a trophy.";
+  auto* font = ImGui::notificationFont();
+  const float font_size = std::max(1.f, std::round(19 * scale));
+  auto text_width = [&](const char* text) {
+    return font->CalcTextSizeA(font_size, FLT_MAX, 0.f, text).x / scale;
+  };
+  const float width =
+      std::max(left + text_width(MESSAGE), title_left + text_width(TITLES[id])) + 18;
+  const float x = viewport.x - (width + 34) * scale;
+  const float y = 32 * scale;
+  auto pos = [&](float dx, float dy) {
+    return ImVec2(std::round(x + dx * scale), std::round(y + dy * scale));
+  };
+  auto color = [&](int grey, int alpha) {
+    return IM_COL32(grey, grey, grey, static_cast<int>(alpha * opacity));
+  };
+
+  list->AddRectFilled(pos(0, 0), pos(width, height), color(29, 230), 8 * scale);
+  list->AddRect(pos(0, 0), pos(width, height), color(255, 40), 8 * scale);
+  auto image = [&](unsigned texture, float dx, float dy, float size) {
+    if (texture) {
+      list->AddImage(texture, pos(dx, dy), pos(dx + size, dy + size), {0, 0}, {1, 1},
+                     color(255, 255));
+    }
+  };
+  auto line = [&](float dx, float dy, const char* text) {
+    list->AddText(font, font_size, pos(dx + 1, dy + 1), color(0, 215), text);
+    list->AddText(font, font_size, pos(dx, dy), color(255, 255), text);
+  };
+  image(art, art_left, art_left, art_size);
+  image(tier, left, 37, tier_size);
+  line(left, 14, MESSAGE);
+  line(title_left, 38, TITLES[id]);
+}
+
+}  // namespace rejak

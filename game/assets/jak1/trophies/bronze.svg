@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Bronze</title>
+  <!-- Strong negative space in both handles at the 22 px tier size. -->
+  <path fill="#28171a" fill-rule="evenodd" d="M22 9L105 7L104 20L124 20Q126 61 91 67L74 82L75 96L95 99L99 120L26 122L30 101L51 97L53 82L35 68Q3 66 3 22L23 23ZM20 36Q21 45 28 48L26 36ZM100 35L98 48Q106 44 108 34Z"/>
+  <path fill="#e58d49" d="M27 26L8 27Q9 58 37 63L34 56Q18 53 15 33L28 34ZM97 25L119 24Q117 56 89 62L92 55Q108 50 112 30L99 32Z"/>
+  <path fill="#ac4b26" d="M29 15L99 12L94 45Q92 64 69 76L55 77Q33 65 31 36Z"/>
+  <path fill="#e7843d" d="M32 19L83 17L78 48L74 49L75 54L61 72Q42 63 37 43Z"/>
+  <path fill="#ffc477" d="M35 22L59 23L53 31L57 62L45 54Z"/>
+  <path fill="#ffebaa" d="M37 26L45 26L47 48Z"/>
+  <path fill="#6d3020" d="M28 25L97 19L96 25L29 31ZM86 48L90 42L89 55L75 66Z"/>
+  <path fill="#ffbd71" d="M26 14L101 12L99 19L27 22ZM58 78L68 77L71 98L84 101L44 103L55 97Z"/>
+  <path fill="#bc5729" d="M65 79L69 79L71 98L86 102L61 103L66 99Z"/>
+  <path fill="#d86f34" d="M34 105L91 103L94 115L32 117Z"/>
+  <path fill="#ffd28a" d="M34 105L88 103L82 106L48 109L46 114L32 116Z"/>
+</svg>

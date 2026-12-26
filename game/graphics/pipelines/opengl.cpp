@@ -26,6 +26,7 @@
 #include "game/graphics/opengl_renderer/debug_gui.h"
 #include "game/graphics/screenshot.h"
 #include "game/graphics/texture/TexturePool.h"
+#include "game/graphics/trophy_popup.h"
 #include "game/runtime.h"
 #include "game/sce/libscf.h"
 #include "game/system/hid/input_manager.h"
@@ -405,6 +406,9 @@ GLDisplay::GLDisplay(SDL_Window* window, SDL_GLContext gl_context, bool is_main)
   glGetIntegerv(GL_MAX_SAMPLES, &m_max_samples);
   if (is_main) {
     g_frame_timing = {};
+    if (g_gfx_data->version == GameVersion::Jak1) {
+      m_trophy_popup = std::make_unique<rejak::TrophyPopup>();
+    }
   }
   m_display_manager->set_input_manager(m_input_manager);
   // Register commands
@@ -525,6 +529,7 @@ void GLDisplay::draw_splash(int fb_w, int fb_h) {
 }
 
 GLDisplay::~GLDisplay() {
+  m_trophy_popup.reset();  // Release textures while the display's GL context is current.
   if (m_splash_texture)
     glDeleteTextures(1, &m_splash_texture);
   if (m_splash_program)
@@ -821,6 +826,9 @@ void GLDisplay::render() {
   }
   {
     auto p = scoped_prof("imgui-render");
+    if (m_trophy_popup) {
+      m_trophy_popup->draw();
+    }
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
   }

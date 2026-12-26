@@ -67,11 +67,13 @@ void Player::InitCubeb() {
     lg::error("Cubeb init failed");
     return;
   }
+  mStreamStarted = true;
 }
 
 void Player::DestroyCubeb() {
   cubeb_stream_stop(mStream);
   cubeb_stream_destroy(mStream);
+  mStreamStarted = false;
   cubeb_destroy(mCtx);
 #ifdef _WIN32
   if (m_coinitialized) {
@@ -94,8 +96,18 @@ void Player::state_callback([[maybe_unused]] cubeb_stream* stream,
                             [[maybe_unused]] void* user,
                             [[maybe_unused]] cubeb_state state) {}
 
+void Player::PlayUiSound(std::vector<s16> samples) {
+  std::scoped_lock lock(mTickLock);
+  if (mStreamStarted) {
+    mUiSamples.swap(samples);
+    mUiCursor = 0;
+  }
+}
+
 void Player::Tick(s16Output* stream, int samples) {
   std::scoped_lock lock(mTickLock);
+  // Group 0 is the Jak 1 effects volume. Mix before the master volume stage.
+  const int gain = mUiCursor < mUiSamples.size() ? mVmanager.AdjustVolToGroup(0x7ffe, 0) : 0;
   static int htick = 200;
   static int stick = 48000;
   for (int i = 0; i < samples; i++) {
@@ -125,7 +137,11 @@ void Player::Tick(s16Output* stream, int samples) {
 
     stick++;
     htick++;
-    *stream++ = mSynth.Tick();
+    s16 ui = 0;
+    if (mUiCursor < mUiSamples.size()) {
+      ui = static_cast<s16>(mUiSamples[mUiCursor++] * gain / 0x7ffe);
+    }
+    *stream++ = mSynth.Tick(ui);
   }
 }
 

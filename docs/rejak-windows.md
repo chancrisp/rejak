@@ -36,6 +36,22 @@ To rebuild from a Windows x64 developer shell, run `cmake --build out/build/Rele
 
 Profiles live under `.rejak-player/OpenGOAL/jak1/` for Faithful and `.rejak-reimagined/OpenGOAL/jak1/` for Reimagined. The launcher never copies saves between editions. This PC uses keyboard input, Discord Rich Presence off and a 120 FPS target at 2560×1440 for Faithful. For a 60 Hz display or a slower PC, try **Faithful → Settings → 60 FPS**.
 
+### Local trophies
+
+The prototype supports three bronze trophies from the [Jak 1 PS3 list](https://www.truetrophies.com/game/jak-and-daxter-the-precursor-legacy-v3/trophies). Each unlock shows a four-second notification in the upper right. The original ReJak sound effect follows the game's effects volume.
+
+| Trophy | When it unlocks | Optional icon |
+| --- | --- | --- |
+| Open Sez Me | Finish opening the Geyser Rock Precursor door with Blue Eco. You can stop before the Power Cell. | `open-sez-me.png` |
+| The Orbist | Collect 100 Precursor Orbs on one playthrough. Spent Orbs count. | `the-orbist.png` |
+| Buzzin' | Rescue the 28th distinct Scout Fly on one playthrough. | `buzzin.png` |
+
+Unlocks persist across slots in each edition's `trophies` folder, separate from the save banks and Faithful save backups. Loading an old save grants nothing retroactively. If you already passed a milestone, you can earn it on another slot. Earned trophies stay local to this PC. There is no PSN connection or trophy browser.
+
+Each notification shows an original ReJak illustration and a small bronze cup beside the title. To use your own artwork, put any of the PNGs listed above in the edition's `trophies` folder and restart the game. You can also replace the cup with `bronze.png` and the effect with `unlock.wav`. Leave the numbered `.trophy` files in place.
+
+Use square PNGs from 16 to 1024 pixels and a mono or stereo WAV up to three seconds at 8–192 kHz. Each file can be up to 2 MiB. Missing or unreadable files fall back to the [ReJak artwork and sound](../game/assets/jak1/trophies). If neither copy of an illustration loads, the cup takes its place.
+
 ### Faithful backups
 
 The Windows launcher checks the whole Faithful `saves` folder before play and after the game exits. Changed files produce a verified snapshot under `.rejak-player/backups/jak1-saves-*`. Identical snapshots are skipped. A failed backup before launch stops play so you can check available space, file locks and folder permissions. A post-game error leaves the saves in place. Ignore any `incomplete-*` folders.
@@ -346,3 +362,24 @@ To repeat the test, use the double-jump checkpoint above. Run toward 190° from 
 On that drop, brushing the wall before grabbing the ledge changed how far Jak traveled after letting go. With the first jump at tick 150, only the 60 FPS run touched the wall. Starting at tick 145 at 60 FPS avoided it, while tick 155 at 120 FPS produced contact. Travel from push-off to landing was 4.74–4.77 m with contact and 1.41–1.48 m without it. The friction rules are unchanged.
 
 The checks used scripted inputs and isolated saves. Of 19 muted sessions, 14 passed the input and timing checks. One checkpoint timed out and four runs had timing gaps. The final build repeated the early climb at 120 FPS after a change to account for slow frames. The other corrected runs used the same movement calculations at steady rates. Slow frames were modeled separately. Moving ledges and physical controller feel remain untested.
+
+### Trophy checks
+
+After changing trophy events, rebuild both the native game and the Jak 1 GOAL archives using the commands above. To run the standalone [persistence checks](../test/rejak/test_rejak_trophies.cpp) from the repository root in a developer shell, use a fresh directory each time.
+
+```powershell
+cmake --build out/build/Release --target rejak-trophy-test --parallel 4
+& .\out\build\Release\bin\rejak-trophy-test.exe "out/trophy-check-$([guid]::NewGuid())"
+```
+
+The 29 checks cover separate editions, restarts, duplicate events, invalid IDs, concurrent unlocks and write failures. The warning during the blocked-write test is expected. A failed write still shows the notification once in that session. The game retries storage when the player earns the same trophy again.
+
+The Windows gameplay checks used scripted input, isolated profiles and a muted test build. A test archive changed the starting point and set the initial totals to 99 Orbs and 27 Scout Flies. Its only changed objects were `level` and `level-info`. The actual pickups, door, and trophy code matched the normal build.
+
+* At 60 FPS, charging at the Geyser Rock vent and running to the door earned **The Orbist** and **Open Sez Me** four seconds apart. Jak stopped before the Power Cell. Invalid local artwork and audio fell back to the bundled files.
+* At 120 FPS, repeating the route after restarting Faithful produced no new notifications. Reimagined earned both independently and loaded a substitute icon and silent 44.1 kHz stereo WAV.
+* Jumping and pressing Punch over a Scout Fly crate earned **Buzzin'** at 28. Loading a four-cell Geyser Rock save through the title menu with the normal game archive earned nothing.
+
+The game reads the PNGs in [the trophy artwork folder](../game/assets/jak1/trophies). When editing the matching SVG sources, export each as a transparent 224 × 224 PNG. At 720p, the illustration displays at 56 × 56 and the small cup at 22 × 22. At 2560 × 1440, all three in-game captures matched their illustrations and cup, with a consistent 68-pixel right margin and no inset seam.
+
+The test captured the rendered notifications and measured the mixed effect before silencing output. The effect lasts 0.83 seconds. Speaker playback and exact timing against a PS3 recording remain unverified. The door trigger uses the end of the Blue Eco opening animation.

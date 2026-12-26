@@ -179,7 +179,11 @@ eco-door-event-handler
         (until (ja-done? 0)
           (ja :num! (seek! max (-> self speed)))
           (if (and gp-0 (rand-vu-percent? 0.5)) (spawn-projectile-blue *target*))
-          (suspend)))
+          (suspend))
+        ;; og:preserve-this First Blue Eco opening on Geyser Rock. Restored doors skip this state.
+        (when (and gp-0 (-> self entity) (= (-> self entity extra perm task) (game-task training-door))
+                   (= (-> *game-info* mode) 'play))
+          (pc-earn-trophy (pc-trophy-id open-sez-me))))
       (go-virtual door-open))
   :post transform-post)
 

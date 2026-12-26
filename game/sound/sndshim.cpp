@@ -1,6 +1,7 @@
 #include "sndshim.h"
 
 #include <cstdio>
+#include <mutex>
 
 #include "sdshim.h"
 
@@ -8,10 +9,23 @@
 #include "common/util/FileUtil.h"
 
 #include "989snd/player.h"
+#include "common/ui_sound.h"
 
+// Unlike the IOP sound commands, UI notifications arrive from the display thread.
+// Keep the player alive through the handoff, including across in-process restarts.
+static std::mutex player_lifetime;
 std::unique_ptr<snd::Player> player;
 
+void snd::play_ui_sound(std::span<const s16> samples) {
+  std::lock_guard lock(player_lifetime);
+  if (player && !samples.empty()) {
+    player->PlayUiSound({samples.begin(), samples.end()});
+  }
+}
+
 void snd_StartSoundSystem() {
+  std::lock_guard lock(player_lifetime);
+  player.reset();
   player = std::make_unique<snd::Player>();
 
   for (auto& voice : voices) {
@@ -22,6 +36,7 @@ void snd_StartSoundSystem() {
 }
 
 void snd_StopSoundSystem() {
+  std::lock_guard lock(player_lifetime);
   if (player) {
     player.reset();
   }

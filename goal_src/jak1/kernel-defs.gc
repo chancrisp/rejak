@@ -440,6 +440,15 @@
 
 (define-extern __pc-set-levels (function string string none))
 
+;; og:preserve-this Local unlocks. Keep these IDs in sync with rejak_trophies.h.
+(defenum pc-trophy-id
+  :type int32
+  (open-sez-me 1)
+  (the-orbist 2)
+  (buzzin 3))
+
+(define-extern pc-earn-trophy (function pc-trophy-id none))
+
 (define-extern __pc-force-reload-all-levels (function none))
 
 (define-extern __pc-force-reload-level (function string none))

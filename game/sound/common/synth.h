@@ -25,7 +25,7 @@ class Synth {
     mVolume.right.Set(0x3FFF);
   }
 
-  s16Output Tick();
+  s16Output Tick(s16 ui_sample = 0);
   void AddVoice(std::shared_ptr<Voice> voice);
   void SetMasterVol(u32 volume);
 

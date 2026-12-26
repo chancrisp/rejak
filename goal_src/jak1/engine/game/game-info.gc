@@ -278,8 +278,12 @@
              (let ((level-idx (-> *level-task-data-remap* (+ (-> proc entity extra level info index) -1))))
                ;; increment the level money count
                (+! (-> this money-per-level level-idx) (the int amount))
-               ;; increment our total money in the game (out of the 2000 max orbs)
-               (+! (-> this money-total) amount)
+               ;; og:preserve-this Count pickups across the threshold, even a batch from a chest.
+               (let ((previous-total (-> this money-total)))
+                 (+! (-> this money-total) amount)
+                 (when (and (< previous-total 100.0) (>= (-> this money-total) 100.0)
+                            (= this *game-info*) (= (-> this mode) 'play))
+                   (pc-earn-trophy (pc-trophy-id the-orbist))))
                ;; if we have all the money in our level, display the all orbs graphic
                (if (= (-> this money-per-level level-idx) (-> (get-game-count level-idx) money-count)) (activate-orb-all level-idx)))))))
      ;; increment our current money count
@@ -317,7 +321,11 @@
            (when (and (>= buzz-index 0) (< buzz-index (the int (-> *FACT-bank* buzzer-max-default))))
              ;; valid fly index
              ;; increment total if we haven't collected it before
-             (if (not (logtest? buzz-bits (ash 1 buzz-index))) (+! (-> this buzzer-total) 1.0))
+             (when (not (logtest? buzz-bits (ash 1 buzz-index)))
+               (+! (-> this buzzer-total) 1.0)
+               ;; og:preserve-this Only count a newly rescued Scout Fly.
+               (when (and (= (-> this buzzer-total) 28.0) (= this *game-info*) (= (-> this mode) 'play))
+                 (pc-earn-trophy (pc-trophy-id buzzin))))
              ;; set the updated bits
              (let ((t9-10 (method-of-object ctrl save-reminder)))
                (set! buzz-bits (logior buzz-bits (ash 1 buzz-index)))

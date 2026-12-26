@@ -48,6 +48,7 @@ class Player {
   void SetGlobalExcite(u8 value) { GlobalExcite = value; };
   bool SoundStillActive(u32 sound_id);
   void SetMasterVolume(u32 group, s32 volume);
+  void PlayUiSound(std::vector<s16> samples);
   void UnloadBank(BankHandle bank_handle);
   void StopSound(u32 sound_handle);
   u32 GetSoundID(u32 sound_handle);
@@ -88,6 +89,9 @@ class Player {
 
   cubeb* mCtx{nullptr};
   cubeb_stream* mStream{nullptr};
+  bool mStreamStarted = false;
+  std::vector<s16> mUiSamples;
+  size_t mUiCursor = 0;
 
   static long sound_callback(cubeb_stream* stream,
                              void* user,

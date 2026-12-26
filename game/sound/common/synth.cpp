@@ -10,7 +10,7 @@ static s16 ApplyVolume(s16 sample, s32 volume) {
   return (sample * volume) >> 15;
 }
 
-s16Output Synth::Tick() {
+s16Output Synth::Tick(s16 ui_sample) {
   s16Output out{};
 
   mVoices.remove_if([](std::shared_ptr<Voice>& v) { return v->Dead(); });
@@ -18,6 +18,9 @@ s16Output Synth::Tick() {
     out += v->Run();
   }
 
+  if (ui_sample) {
+    out += {ui_sample, ui_sample};
+  }
   out.left = ApplyVolume(out.left, mVolume.left.Get());
   out.right = ApplyVolume(out.right, mVolume.right.Get());
 

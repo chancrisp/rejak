@@ -87,6 +87,8 @@ class OpenGlDebugGui {
   float target_fps_input = 60.f;
 };
 
+struct ImFont;
 namespace ImGui {
 void applyFontStyle();
+ImFont* notificationFont();
 }

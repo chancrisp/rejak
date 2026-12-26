@@ -34,6 +34,7 @@ set(RUNTIME_SOURCE
         external/discord_jak3.cpp
         external/discord_jakx.cpp
         external/discord.cpp
+        external/rejak_trophies.cpp
         graphics/display.cpp
         graphics/gfx_test.cpp
         graphics/gfx.cpp
@@ -41,6 +42,7 @@ set(RUNTIME_SOURCE
         graphics/jak3_texture_remap.cpp
         graphics/jakx_texture_remap.cpp
         graphics/screenshot.cpp
+        graphics/trophy_popup.cpp
         graphics/opengl_renderer/background/background_common.cpp
         graphics/opengl_renderer/background/Hfrag.cpp
         graphics/opengl_renderer/background/Shrub.cpp

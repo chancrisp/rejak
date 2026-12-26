@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Buzzin'</title>
+  <!-- Hinged wings on the far side, with a couple of dry motion strokes. -->
+  <path fill="#ffd372" d="M13 23Q24 7 39 9L25 15L29 14ZM96 16Q116 17 122 34L113 25L114 28Z"/>
+  <path fill="#231723" d="M59 64L23 40Q6 18 34 14Q54 18 64 47L71 60Z"/>
+  <path fill="#89bcc0" d="M57 54L27 36Q15 22 32 19Q50 22 57 43L51 38Z"/>
+  <path fill="#ffedbb" d="M22 29Q23 12 43 24L53 39L33 25L38 31Z"/>
+  <path fill="#231723" d="M65 64L70 39L81 25Q105 11 114 32L109 43L86 57L115 49Q132 61 107 70L79 68Z"/>
+  <path fill="#8ad1d1" d="M70 58L77 36L91 25L104 25L109 34L104 42ZM88 61L114 54L117 59L108 64Z"/>
+  <path fill="#fff0c1" d="M75 50L79 34L93 24L105 27L108 33L99 31L100 37L91 36ZM95 60L114 54L117 57Z"/>
+  <path fill="#4c7377" d="M77 54L98 36L94 44Z"/>
+  <!-- The winding arm, feeler, and trailing feet. -->
+  <path fill="#24191c" d="M35 59Q22 28 5 46L7 57L18 55L18 48L27 63ZM71 72L78 92L102 95L101 101L72 100L65 84L59 93L59 109L39 119L35 112L49 103L46 84Z"/>
+  <path fill="#ffa73c" d="M12 43L17 44L23 47L19 49L14 54L8 52L8 47ZM49 92L56 90L55 107L38 116L38 111L51 104ZM69 84L78 93L101 96L98 99L75 98Z"/>
+  <path fill="#ffdd86" d="M11 81L4 89L17 86ZM93 105L113 111L100 111ZM100 94L124 95L119 99Z"/>
+  <!-- Riveted red engine and its yellow tail. -->
+  <path fill="#251722" d="M47 56Q63 33 90 55L94 61L97 58Q113 61 118 76L123 91L100 94L92 90L89 93L74 87L52 82Z"/>
+  <path fill="#ec822a" d="M91 67L98 64L110 72L117 87L102 89L93 85Z"/>
+  <path fill="#ffdb4b" d="M92 68L102 66L113 78L111 85L100 87L91 81Z"/>
+  <path fill="#fff5b1" d="M97 71L101 68L109 75L106 81L94 80Z"/>
+  <path fill="#b72c23" d="M48 58Q69 38 89 61L82 71L82 84L63 83Z"/>
+  <path fill="#ff6640" d="M55 57Q72 43 87 59L79 66L69 65Z"/>
+  <path fill="#ffe59d" d="M62 54L72 51L80 55L73 55L66 60Z"/>
+  <path fill="#24151c" d="M76 83Q75 66 93 58L100 69L93 86L87 92Z"/>
+  <path fill="#ee9840" d="M80 82Q78 72 92 63L94 67L88 73L86 86Z"/>
+  <path fill="#fff0a3" d="M83 73L91 64L94 67L89 68Z"/>
+  <!-- One big glass lens, mounted low in its brass housing. -->
+  <path fill="#21151c" d="M17 64Q17 45 43 40Q64 35 74 57L79 75Q72 100 50 101L33 100L22 93L13 82Z"/>
+  <path fill="#bd3226" d="M21 63Q25 44 50 44L62 48L70 60L73 75L64 87L56 93L39 95Z"/>
+  <path fill="#f85734" d="M19 64Q29 35 60 46L67 55L53 55L39 67Z"/>
+  <path fill="#ffe9a9" d="M23 58L32 48L51 44L37 52L39 53Z"/>
+  <path fill="#261721" d="M10 73Q16 55 43 53Q66 54 65 78Q59 103 29 101Q7 99 10 73Z"/>
+  <path fill="#ce6c27" d="M16 73Q27 52 49 60Q69 73 51 90L33 97L19 93Z"/>
+  <path fill="#ffc755" d="M14 78Q21 56 43 58L52 62L32 89L22 93Z"/>
+  <path fill="#fff0ae" d="M15 78Q19 65 34 60L23 72L20 81Z"/>
+  <path fill="#211926" d="M19 78Q27 55 50 64Q66 80 41 92Q19 98 19 78Z"/>
+  <path fill="#19768a" d="M25 79Q32 60 50 70Q59 84 37 88Q24 90 25 79Z"/>
+  <path fill="#5be4da" d="M25 79Q34 61 48 70L44 78L32 85L28 83Z"/>
+  <path fill="#fff3c3" d="M29 76L37 69L44 69L34 79ZM65 74L70 71L69 78ZM9 47L13 44L15 47L10 49Z"/>
+</svg>
