@@ -236,7 +236,7 @@ Two 20-second stationary Sandover samples at 2560x1440, 120 FPS cap, VSync off a
 
 ### Windows resolution scans
 
-The Windows driver can return several display modes that ask DXGI for the same refresh rate. ReJak reuses the last successful match for the same width, height and nominal frequency during one scan of one output. Every mode still goes through the normal format and compatibility checks. Failed matches are retried. The next scan starts fresh.
+Windows can list several modes that ask DXGI for the same refresh rate, even when other modes appear between them. During a fullscreen scan, ReJak keeps up to 32 successful matches for one output, keyed by width, height and nominal frequency. It replaces the oldest entry first and discards the cache when the scan ends. Failed matches and results with a zero denominator are never cached. Each mode still goes through the normal format and compatibility checks. Separate queries for the current desktop mode always use a fresh lookup.
 
 To compare builds, save the original SDL3 DLL as `out/display-trace/original.dll` before rebuilding, or substitute the path to an existing copy. From the repository root, run the [Windows check](../test/rejak/check_display_modes.py) with the two local DLLs. Use trusted builds of the same architecture as Python. The check runs each scan in a new process, reads the active displays and compares the ordered mode lists, including pixel formats and exact refresh fractions. Keep the display configuration stable during the test.
 
@@ -244,9 +244,20 @@ To compare builds, save the original SDL3 DLL as `out/display-trace/original.dll
 python -B test/rejak/check_display_modes.py out/display-trace/original.dll out/build/Release/bin/SDL3.dll
 ```
 
-In a separate hidden-window test on an RTX 5070 Ti, the median of 12 scans per build fell from 5.3 to 3.6 ms for the 30-mode display and from 93.6 to 44.8 ms for the 126-mode display. Both returned identical lists. Simulated removal and reconnection delivered the same SDL events. Six muted Faithful runs using an isolated Lost Precursor City checkpoint reached the center Power Cell at tick 1915, including the rebuilt library at 60 and 120 FPS.
+An earlier two-display test measured the benefit of keeping just the last match. Median scans fell from 5.3 to 3.6 ms for 30 modes and from 93.6 to 44.8 ms for 126 modes.
 
-This addresses a 51 ms resolution query seen after the active monitor disconnected. A different 584 ms frame spent 542 ms inside SDL polling before delivery and did no fullscreen mode query. That stall remains unresolved. The test did not change physical connections or monitor settings.
+The four-display test below compares that single-entry version with the 32-entry cache on Windows with an RTX 5070 Ti. Times are medians per build, with 10 fresh processes and 12 repeat scans in hidden windows per display. A separate instrumented build counted DXGI calls. All 513 modes matched in order, including their exact refresh fractions. Simulated removal and reconnection of the three secondary displays delivered identical SDL events. No physical connections or monitor settings changed.
+
+| Display | Modes | DXGI calls, before → after | Fresh process (ms) | Repeat scan (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| XG27AQDMG | 288 | 520 → 288 | 394.68 → 217.82 | 323.27 → 195.86 |
+| Gateway EV700B | 30 | 31 → 30 | 4.17 → 4.28 | 3.86 → 3.53 |
+| NS43DF710NA21 | 63 | 75 → 66 | 8.79 → 8.16 | 8.54 → 7.65 |
+| LG ULTRAGEAR | 132 | 148 → 136 | 44.36 → 47.02 | 42.83 → 42.60 |
+
+Most of the saving came from the primary display. The Gateway and LG results varied by test. In three muted Faithful launches per build at 120 FPS, the median fullscreen scan fell from 305 to 211 ms. All four updated runs (three at 120 FPS and one at 60 FPS) reached the center Power Cell at tick 1915 using scripted input and an isolated Lost Precursor City checkpoint.
+
+The remaining intermittent stall occurs outside fullscreen enumeration. One of three baseline runs missed the pickup during a 1,715 ms `SDL_PollEvent`. The Windows display refresh started 844 ms into the poll and took 871 ms, including 843 ms in four current refresh-rate lookups. No fullscreen scan ran during the stall. The earlier 584 ms frame also had no fullscreen scan, but its cause is unconfirmed. Substituting `QueryDisplayConfig` would change the TV's reported refresh fraction from 60000/1001 to 59940/1000, so the current-mode path still uses DXGI.
 
 ### Frame handoff at 120 FPS
 
