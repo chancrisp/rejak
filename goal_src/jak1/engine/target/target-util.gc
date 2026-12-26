@@ -619,6 +619,8 @@
        ;; Ignore contacts on top of an actor, even if another surface set twall.
        (< (fabs (vector-dot (-> self control actor-contact-normal) (-> self control dynam gravity-normal))) 0.5)
        (<= (vector-dot (-> self control transv) (-> self control dynam gravity-normal)) 0.0)
+       ;; Require solid footing since the last low-coverage contact at an edge.
+       (> (-> self control last-time-on-ground) (-> self control time-of-last-lc))
        (<= (- (current-time) (-> self control last-time-on-surface)) 5)))
 
 (defbehavior can-duck? target ()
