@@ -406,6 +406,28 @@ On that drop, brushing the wall before grabbing the ledge changed how far Jak tr
 
 The checks used scripted inputs and isolated saves. Of 19 muted sessions, 14 passed the input and timing checks. One checkpoint timed out and four runs had timing gaps. The final build repeated the early climb at 120 FPS after a change to account for slow frames. The other corrected runs used the same movement calculations at steady rates. Slow frames were modeled separately. Moving ledges and physical controller feel remain untested.
 
+### Zoomer steering and tipping platforms
+
+At 120 FPS the Zoomer lost turning speed twice as often as at 60 FPS. The [steering calculation](../goal_src/jak1/levels/racer_common/target-racer.gc) now scales both the damping and the target turn rate above 60 FPS. This keeps normal steering and hard slides on the same scale. Both editions use the shared gameplay code. These checks used Faithful.
+
+| Misty Island, first second on the water after landing | 60 FPS | 120 FPS before | 120 FPS corrected |
+| --- | ---: | ---: | ---: |
+| Right slide, degrees turned | 196.95° | 103.97° | 196.42° |
+| Left slide, degrees turned | 197.13° | 104.11° | 196.75° |
+| Speed after the right slide | 14.26 m/s | 26.83 m/s | 14.36 m/s |
+
+To repeat, mount the Zoomer near (62.67, 5.16, 1026.81) m. Count from the first riding update at 300 ticks per second. Hold Cross from tick 120 to 1600. Steer fully left from 310 to 540 to clear the dock, then center the stick. At 1000, hold fully right and R1 or fully left and L1 until 1600. Sum the signed heading changes across the angle wrap, starting at first ground contact after the hop. None of these slides touched a wall. All 340 recorded vehicle samples in the 60 FPS right slide matched the original run.
+
+In the Lost Precursor City, [the two platform rings](../goal_src/jak1/levels/sunken/wedge-plats.gc) used to discard part of each turn. In the first five seconds measured, each ring turned 13,500 angle units at 60 FPS and only 13,200 at 120 FPS. Carrying the fractional step restores 13,500 at 120 FPS while retaining the original signed rounding at 60 FPS.
+
+* Start on inner platform 6387 near (777.796, −137.700, −1660.767) m. Allow 100 ticks after spawning before counting. Hold the stick fully right from 1650 to 1925. Press Jump from 1650 to 1735 and again from 1770 to 1860.
+* At 60 FPS the platform tipped at tick 1335. At 120 FPS it used to tip about 120 ms later, leaving Jak hanging on the center ledge. With the fix, the platform tipped at 1335 and Jak collected the center Power Cell at 1915 at both rates.
+* With movement aimed toward 100° in world space, starting at 1600 produced a ledge grab at both rates. Starting at 1650 or 1680 collected the cell at both rates.
+
+Outer platform 6391 starts just inside the tipping zone and moves out during the first 60 Hz update. Checking halfway through that update used to trigger a full tip at 120 FPS. The platform now moves on each update and waits for the first 60 Hz interval before testing for a tip. A test checkpoint at (783.060, −137.700, −1653.600) m placed Jak directly on it at level startup. With no input he fell and died at 120 FPS before the change. He stayed aboard for the full 1,300 ticks at both rates afterward. Platform 6394 still tipped on startup. This checkpoint isolates the first few seconds of the level, which a player entering from the normal start may never see.
+
+These were scripted inputs in the Windows game with isolated profiles and test checkpoints. A separate run suffered a 584 ms frame, including 542 ms in SDL event polling, and missed the pickup. Long stalls can still change the outcome. The checks measure simulation updates, not physical controller latency or monitor refresh.
+
 ### Trophy checks
 
 After changing trophy events, rebuild both the native game and the Jak 1 GOAL archives using the commands above. To run the standalone [persistence checks](../test/rejak/test_rejak_trophies.cpp) from the repository root in a developer shell, use a fresh directory each time.
@@ -419,7 +441,10 @@ The 648 native checks cover all 39 IDs, upgrades from earlier profiles, separate
 
 The expanded launcher was checked with isolated profiles at 1120 × 630 and 800 × 450. The tests compared the displayed illustrations, requirements and locked or earned states across all four pages, exercised keyboard, mouse and simulated XInput navigation, and reopened the list after switching editions.
 
-The Windows mission checks used muted test builds and isolated profiles. The test archives only changed the starting level and test setup in `level` and, for Snowy Mountain, `level-info`. They left the reward and boss code intact.
+The Windows mission checks used muted test builds and isolated profiles. The test archives only changed the starting level and test setup in `level` and `level-info`. They left the reward and boss code intact.
+
+* At 60 and 120 FPS, walking the last six meters to the finish rewards in Fire Canyon, Mountain Pass and Lava Tube earned the three Zoom trophies. Waiting at the starting positions at 120 FPS earned nothing. These checks exercised the reward pickups, not the races.
+* Spinning into each of the four Citadel generators triggered the corresponding Sage trophy at both rates. Each checkpoint skipped the introductory hints. The normal game automatically collected the released cell. Ending the test after breaking the Red Sage's generator but before collection earned nothing at either rate. For each of the seven rewards, the test checked the notification, illustration, mixed effect and saved marker.
 
 * Scripted Power Cell events exercised all 27 mission trophies, including two different orders for the four Zeppelin cells. Three tethers, a duplicate, unrelated Spider Cave tasks, a missing pickup source and a grant outside play mode did not unlock trophies.
 * A checkpoint placed Jak at the actual Snowy Mountain cave pickup. At 60 FPS this awarded **It's Dark in Here**. At 120 FPS a profile seeded with the other 37 ordinary trophies showed **It's Dark in Here** followed by **Top of the Heap** four seconds later. Repeating the pickup after restarting did not show either notification again.

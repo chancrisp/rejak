@@ -18,14 +18,29 @@
   (:states
    wedge-plat-master-idle))
 
+;; og:preserve-this Keep the original 60 Hz rounding when a frame covers only part of a step.
+(defun wedge-plat-advance ((angle float) (speed float))
+  (let ((dt (seconds-per-frame)))
+    (cond
+      ((>= dt (/ 1.0 60.0))
+       (the float (sar (shl (the int (+ angle (* speed dt))) 48) 48)))
+      (else
+       ;; The original truncates the signed sum, so the step changes across zero.
+       ;; Carry fractional rotation between updates and wrap only at a half turn.
+       (let* ((base (the float (the int angle)))
+              (next (the float (the int (+ base (/ speed 60.0)))))
+              (rot (+ angle (* (- next base) (* 60.0 dt)))))
+         (cond
+           ((>= rot 32768.0) (- rot 65536.0))
+           ((< rot -32768.0) (+ rot 65536.0))
+           (else rot)))))))
+
 (defstate wedge-plat-master-idle (wedge-plat-master)
   :code
     (behavior ()
       (loop
-        (set! (-> self rotate-inner)
-              (the float (sar (shl (the int (+ (-> self rotate-inner) (* (-> self rotspeed) (seconds-per-frame)))) 48) 48)))
-        (set! (-> self rotate-outer)
-              (the float (sar (shl (the int (- (-> self rotate-outer) (* (-> self rotspeed) (seconds-per-frame)))) 48) 48)))
+        (set! (-> self rotate-inner) (wedge-plat-advance (-> self rotate-inner) (-> self rotspeed)))
+        (set! (-> self rotate-outer) (wedge-plat-advance (-> self rotate-outer) (- (-> self rotspeed))))
         (suspend))))
 
 (defmethod init-from-entity! ((this wedge-plat-master) (arg0 entity-actor))
@@ -182,10 +197,16 @@
   :trans plat-trans
   :code
     (behavior ()
-      (loop
-        (ja :num-func num-func-identity :frame-num (ja-aframe 0.0 0))
-        (if (wedge-plat-method-27 self) (go wedge-plat-outer-tip))
-        (suspend)))
+      ;; og:preserve-this One wedge starts just inside the tipping zone and leaves
+      ;; it during the first 60 Hz step. Move every update, but let that step finish
+      ;; before triggering the tip animation.
+      (let ((elapsed 0.0))
+        (loop
+          (ja :num-func num-func-identity :frame-num (ja-aframe 0.0 0))
+          (+! elapsed (seconds-per-frame))
+          (when (and (wedge-plat-method-27 self) (>= elapsed (/ 1.0 60.0)))
+            (go wedge-plat-outer-tip))
+          (suspend))))
   :post plat-post)
 
 (defstate wedge-plat-outer-tip (wedge-plat-outer)

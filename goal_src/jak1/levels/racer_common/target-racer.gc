@@ -130,9 +130,13 @@
                  (+ 1.0 (* (fabs arg1) (lerp-scale 0.0 3.0 (-> self control ctrl-xz-vel) 0.0 (-> self racer transv-max))))))
         (f28-1 (lerp-scale 32768.0 20024.889 (-> self control ctrl-xz-vel) 0.0 (/ (-> self racer transv-max) 2)))
         (f0-18 (lerp-scale 91022.22 236657.78 (-> self control ctrl-xz-vel) 0.0 (/ (-> self racer transv-max) 8))))
-    (seek! (-> self racer rotv y) (* arg0 f30-1 (- f28-1)) (* f0-18 (seconds-per-frame))))
-  (set! (-> self racer rotv y)
-        (* (-> self racer rotv y) (lerp-scale 0.99 0.9 (-> self control ctrl-xz-vel) 0.0 (-> self racer transv-max))))
+    ;; og:preserve-this Scale the yaw damping by the step length above 60 FPS.
+    ;; Scaling the target too keeps the original turn rate, whether the seek
+    ;; reaches the target or not. At 60 FPS and below, damp is exactly 1.
+    (let* ((retain (lerp-scale 0.99 0.9 (-> self control ctrl-xz-vel) 0.0 (-> self racer transv-max)))
+           (damp (- 1.0 (* (- 1.0 retain) (- 1.0 (fmin 1.0 DISPLAY_FPS_RATIO))))))
+      (seek! (-> self racer rotv y) (* arg0 f30-1 (- f28-1) damp) (* f0-18 (seconds-per-frame)))
+      (set! (-> self racer rotv y) (* (-> self racer rotv y) (/ retain damp)))))
   (let ((f30-3 (vector-y-angle (-> self control transv-ctrl)))
         (s5-1 (racer-on-ground?)))
     (cond
