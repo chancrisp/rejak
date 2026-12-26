@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Kerblamm!</title>
+  <path fill="#271622" fill-rule="evenodd" d="M11 80L6 49 20 19 46 31 57 59 73 20 103 5 112 35 98 67 119 57 123 83 89 110 53 122 26 112Z"/>
+  <path fill="#3c2759" fill-rule="evenodd" d="M14 80L11 48 23 26 42 36 55 67 49 109ZM60 93L79 23 100 12 106 36 85 85ZM64 114L97 77 116 65 117 81 86 106Z"/>
+  <path fill="#a962d0" fill-rule="evenodd" d="M12 49L22 25 43 36 27 43 40 95ZM66 84L77 25 99 11 93 33 88 33ZM80 104L97 78 116 65 106 83Z"/>
+  <path fill="#eea0ef" fill-rule="evenodd" d="M14 45L23 27 28 41 24 53 36 82ZM79 26L99 11 89 27 81 31 73 56ZM98 78L114 67 87 94Z"/>
+  <path fill="#271622" fill-rule="evenodd" d="M33 72L60 53 82 72 77 108 52 122 34 107Z"/>
+  <path fill="#55437d" fill-rule="evenodd" d="M40 75L59 60 77 74 70 105 52 116Z"/>
+  <path fill="#eea0ef" fill-rule="evenodd" d="M39 76L59 60 77 75 58 84Z"/>
+  <path fill="#a962d0" fill-rule="evenodd" d="M40 76L58 84 51 114Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M43 76L59 61 58 72ZM79 24L97 13 87 24Z"/>
+  <path fill="#ffc43d" stroke="#271622" stroke-width="3" stroke-linejoin="round" fill-rule="evenodd" d="M47 46L33 6 48 12 54 36 66 10 71 20 58 51ZM89 104L110 90 103 104 122 102 114 112 88 114ZM27 94L4 89 12 104 26 103Z"/>
+</svg>

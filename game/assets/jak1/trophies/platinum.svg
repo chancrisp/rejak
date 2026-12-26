@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Platinum</title>
+  <path fill="#271622" fill-rule="evenodd" d="M20 6L107 5 105 19 125 14 119 47 89 68 73 80 73 91 99 98 105 122 24 123 29 100 54 92 54 80 37 66 9 49 3 15 22 19ZM21 33L22 40 32 48 26 33ZM102 31L96 49 108 39 110 28Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M24 25L9 21 14 46 35 60 29 51 18 43 15 27 26 30ZM103 24L119 20 115 44 93 60 98 50 111 41 115 24Z"/>
+  <path fill="#439db7" fill-rule="evenodd" d="M28 12L101 11 91 48 82 64 70 76 57 76 37 56Z"/>
+  <path fill="#65e9ec" fill-rule="evenodd" d="M30 21L90 18 83 48 68 71 53 63 40 48Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M33 24L67 22 48 34 52 57 39 47ZM76 20L92 16 87 28Z"/>
+  <path fill="#21435c" fill-rule="evenodd" d="M27 15L102 11 99 21 29 25ZM43 33L58 33 65 26 73 33 86 31 80 47 64 63 50 49Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M48 37L61 38 65 31 70 37 81 36 64 53Z"/>
+  <path fill="#439db7" fill-rule="evenodd" d="M61 38L69 38 64 51Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M25 10L102 9 101 15 27 18ZM59 80L69 80 70 94 94 102 36 103 58 95Z"/>
+  <path fill="#439db7" fill-rule="evenodd" d="M65 80L69 80 70 94 93 102 60 102 67 95ZM33 105L95 104 98 117 30 118Z"/>
+  <path fill="#65e9ec" fill-rule="evenodd" d="M33 105L94 104 93 110 64 111 56 116 30 117Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M33 105L79 105 44 109 33 116Z"/>
+</svg>

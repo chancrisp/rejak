@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Battle Hardened</title>
+  <path fill="#271622" fill-rule="evenodd" d="M9 45L6 19 36 29 47 44 65 32 83 42 99 20 122 12 118 41 105 66 112 90 91 109 66 119 33 108 15 86 24 67Z"/>
+  <path fill="#3c2759" fill-rule="evenodd" d="M13 43L10 27 32 34 43 53 66 38 86 50 101 26 115 22 110 41 97 66 105 88 90 103 64 112 38 102 22 85 31 65Z"/>
+  <path fill="#a962d0" fill-rule="evenodd" d="M18 49L13 29 31 37 44 65ZM87 57L103 27 116 21 101 50 100 41ZM27 86L41 73 64 89 92 68 101 87 80 96 68 107 49 100Z"/>
+  <path fill="#eea0ef" fill-rule="evenodd" d="M14 31L28 37 36 51ZM94 47L104 27 113 23ZM28 86L38 74 49 86 39 81Z"/>
+  <path fill="#e97926" stroke="#271622" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd" d="M32 83L40 45 64 31 88 44 96 82 79 101 51 101Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M39 77L45 48 63 35 82 46 88 65 71 52 57 53Z"/>
+  <path fill="#271622" fill-rule="evenodd" d="M40 71L63 49 86 68 79 88 62 97 45 86Z"/>
+  <path fill="#439db7" fill-rule="evenodd" d="M55 65L68 56 81 71 66 89 49 79Z"/>
+  <path fill="#65e9ec" fill-rule="evenodd" d="M64 19L71 48 95 20 81 58 121 51 84 73 113 98 74 88 62 124 56 88 5 105 43 75 5 58 48 57Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M63 6L70 57 86 41 78 65 108 57 79 73 96 89 67 82 61 108 58 81 27 96 50 73 20 61 56 64Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M64 45L71 68 88 68 66 78 46 72 59 67Z"/>
+</svg>

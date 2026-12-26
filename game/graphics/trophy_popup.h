@@ -21,7 +21,7 @@ class TrophyPopup {
 
  private:
   std::array<unsigned, static_cast<int>(trophies::Id::Count) - 1> m_icons{};
-  std::array<unsigned, 3> m_cups{};
+  std::array<unsigned, 4> m_cups{};
   std::vector<s16> m_sound;
   std::optional<trophies::Id> m_current;
   double m_started = 0;

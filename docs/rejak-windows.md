@@ -38,9 +38,13 @@ Profiles live under `.rejak-player/OpenGOAL/jak1/` for Faithful and `.rejak-reim
 
 ### Local trophies
 
-ReJak supports all nine collectible milestones and the Geyser Rock door from the [Jak 1 PS3 list](https://www.playstationlifestyle.net/2012/01/01/jak-and-daxter-the-precursor-legacy-trophies-trophy-list/). Each unlock shows a four-second notification in the upper right. The original ReJak sound effect follows the game's effects volume.
+Choose **Faithful** or **Reimagined** in the launcher, then select **Trophies** (F2 or controller Y). Click a trophy or use Up/Down to see its illustration, tier and unlock requirement. A cup marks an earned trophy and a padlock marks a locked one. Change pages with Left/Right, Page Up/Page Down, the on-screen arrows or the mouse wheel. Select **Back**, press Escape or use controller B to return. Reopen the list to refresh it.
 
-Reach each total in one playthrough. Spent Orbs count. Collecting the same Power Cell or Scout Fly twice counts only once.
+Each edition has all 39 trophies from the [Jak 1 PS3 list](https://www.truetrophies.com/game/jak-and-daxter-the-precursor-legacy-v3/trophies), with 22 bronze, 12 silver, four gold and one platinum. Unlocks appear one at a time for four seconds in the upper right. The original ReJak sound effect follows the game's effects volume.
+
+Reach each collectible total in one playthrough. Spent Orbs count. Collecting the same Power Cell or Scout Fly twice counts only once.
+
+For missions, **pick up the reward Power Cell** as described in the [HD trophy guide](https://www.playstationtrophies.org/forum/topic/133305-jak-and-daxter-the-precursor-legacy-hd-trophy-guide-amp-road-map/). Some rewards require returning to the person who gave you the task. The four Zeppelin cells can be collected in any order in the same playthrough. The final boss awards **Battle Hardened** when you collect white Eco. Earn all 38 other trophies across any slots **in the same edition** for **Top of the Heap**.
 
 | Trophy | Cup | When it unlocks | Optional icon |
 | --- | --- | --- | --- |
@@ -54,10 +58,39 @@ Reach each total in one playthrough. Spent Orbs count. Collecting the same Power
 | Buzzed | Silver | 49 Scout Flies | `buzzed.png` |
 | Totally Buzzed Out! | Gold | 112 Scout Flies | `totally-buzzed-out.png` |
 | Open Sez Me | Bronze | Finish opening the Geyser Rock Precursor door with Blue Eco. | `open-sez-me.png` |
+| Yee Haw! | Bronze | Herd the Yakows into their pen | `yee-haw.png` |
+| Hand Over Fish | Bronze | Catch 200 pounds of fish | `hand-over-fish.png` |
+| Gimmee That! | Bronze | Recover the pelican's Power Cell | `gimmee-that.png` |
+| Eggs Over Hard | Bronze | Push the Flut Flut egg off the cliff | `eggs-over-hard.png` |
+| Pop Goes the Lurker | Bronze | Destroy the Balloon Lurkers | `pop-goes-the-lurker.png` |
+| Tonight's Featured Event | Bronze | Win the Misty Island arena fight | `tonights-featured-event.png` |
+| Zoom! | Bronze | Reach the end of Fire Canyon | `zoom.png` |
+| Purple Pain | Bronze | Clear the purple Precursor rings | `purple-pain.png` |
+| I Got The Blues | Bronze | Clear the blue Precursor rings | `i-got-the-blues.png` |
+| Twist and Shout | Bronze | Survive the Boggy Swamp ambush | `twist-and-shout.png` |
+| Hungry? | Bronze | Protect Farthy's snacks | `hungry.png` |
+| Zoom Zoom! | Bronze | Win the Mountain Pass race | `zoom-zoom.png` |
+| It's Dark in Here | Bronze | Survive the Snowy Mountain cave | `its-dark-in-here.png` |
+| Zoom, Zoom, Zoom! | Bronze | Reach the end of the Lava Tube | `zoom-zoom-zoom.png` |
+| Set Me Free! | Bronze | Free the Red Sage | `set-me-free.png` |
+| No, Set Me Free! | Bronze | Free the Blue Sage | `no-set-me-free.png` |
+| Hey, Set Me Free! | Bronze | Free the Yellow Sage | `hey-set-me-free.png` |
+| Set Me Free Already! | Bronze | Free the Green Sage | `set-me-free-already.png` |
+| Black Thumb | Silver | Defeat the Dark Eco Plant | `black-thumb.png` |
+| Shiny Happy Steeples | Silver | Reconnect the Eco beams | `shiny-happy-steeples.png` |
+| Catch as Catch Can | Silver | Catch the flying Lurkers | `catch-as-catch-can.png` |
+| Green Thumb | Silver | Cure the infected plants | `green-thumb.png` |
+| Speedy Fast | Silver | Beat the Gorge record time | `speedy-fast.png` |
+| The Lead Zeppelin | Silver | Collect all four Zeppelin tether cells | `the-lead-zeppelin.png` |
+| De-Klawwed | Silver | Defeat Klaww | `de-klawwed.png` |
+| Kerblamm! | Silver | Destroy the Dark Eco crystals | `kerblamm.png` |
+| It's Cold Out Here | Silver | Stop all 3 glacier troops | `its-cold-out-here.png` |
+| Battle Hardened | Gold | Pick up the white Eco in the final battle | `battle-hardened.png` |
+| Top of the Heap | Platinum | Earn the other 38 trophies | `top-of-the-heap.png` |
 
-Unlocks persist across slots in each edition's `trophies` folder, separate from the save banks and Faithful save backups. Loading an old save grants nothing retroactively. If you already passed a milestone, you can earn it on another slot. Earned trophies stay local to this PC. There is no PSN connection or trophy browser.
+Unlocks persist across slots in each edition's `trophies` folder, separate from the save banks and Faithful save backups. Loading an old save grants nothing retroactively. If you already passed a milestone, you can earn it on another slot. The launcher reads the numbered markers without changing them or opening your saves. Earned trophies stay local to this PC. There is no PSN connection.
 
-Each notification shows an original ReJak illustration and a small cup beside the title. To use your own artwork, put any of the PNGs listed above in the edition's `trophies` folder and restart the game. You can also replace individual cups with `bronze.png`, `silver.png` or `gold.png` and the sound with `unlock.wav`. Leave the numbered `.trophy` files in place.
+Each notification shows an original ReJak illustration and a small cup beside the title. To use your own artwork, put any of the PNGs listed above in the edition's `trophies` folder and restart the game. You can also replace individual cups with `bronze.png`, `silver.png`, `gold.png` or `platinum.png` and the sound with `unlock.wav`. Leave the numbered `.trophy` files in place.
 
 Use square PNGs from 16 to 1024 pixels and a mono or stereo WAV up to three seconds at 8–192 kHz. Each file can be up to 2 MiB. Missing or unreadable files fall back to the [ReJak artwork and sound](../game/assets/jak1/trophies). If neither copy of an illustration loads, the cup takes its place.
 
@@ -85,6 +118,7 @@ Follow [Extract Assets](../OPENGOAL.md#extract-assets) with your own Jak 1 PS2 d
 dotnet build launcher/ReJak.Launcher.csproj -c Release -p:NuGetAudit=false
 dotnet run --project launcher/tests/EditionChecks.csproj -c Release -p:NuGetAudit=false
 dotnet run --project launcher/tests/BackupChecks.csproj -c Release -p:NuGetAudit=false
+dotnet run --project launcher/tests/TrophyChecks.csproj -c Release -p:NuGetAudit=false
 & .\out\build\Release\bin\goalc.exe --game jak1 --disable-ansi -c '(mi)'
 ```
 
@@ -381,9 +415,17 @@ cmake --build out/build/Release --target rejak-trophy-test --parallel 4
 & .\out\build\Release\bin\rejak-trophy-test.exe "out/trophy-check-$([guid]::NewGuid())"
 ```
 
-The 141 checks cover all ten IDs, upgrades from the three-trophy prototype, separate editions, restarts, duplicate events, queue ordering, invalid IDs, concurrent unlocks and write failures. The two warnings during the blocked-write test are expected. A failed write still shows the notification once in that session. The game retries storage when the player earns the same trophy again.
+The 648 native checks cover all 39 IDs, upgrades from earlier profiles, separate editions, restarts, duplicate events, queue ordering, invalid IDs, concurrent unlocks, write failures and Platinum recovery. Warnings during blocked-write tests are expected. A failed write still shows the notification once in that session. The game retries storage when the player earns the same trophy again. If all 38 ordinary markers were saved but the Platinum write was interrupted, the next game launch finishes the unlock.
 
-The Windows gameplay checks used scripted input, isolated profiles and a muted test build. Test archives started Jak near the relevant pickup on Geyser Rock with preset totals. Only `level` and `level-info` differed from the normal archive. The tests exercised the real pickups, door and trophy code without replaying the campaign.
+The expanded launcher was checked with isolated profiles at 1120 × 630 and 800 × 450. The tests compared the displayed illustrations, requirements and locked or earned states across all four pages, exercised keyboard, mouse and simulated XInput navigation, and reopened the list after switching editions.
+
+The Windows mission checks used muted test builds and isolated profiles. The test archives only changed the starting level and test setup in `level` and, for Snowy Mountain, `level-info`. They left the reward and boss code intact.
+
+* Scripted Power Cell events exercised all 27 mission trophies, including two different orders for the four Zeppelin cells. Three tethers, a duplicate, unrelated Spider Cave tasks, a missing pickup source and a grant outside play mode did not unlock trophies.
+* A checkpoint placed Jak at the actual Snowy Mountain cave pickup. At 60 FPS this awarded **It's Dark in Here**. At 120 FPS a profile seeded with the other 37 ordinary trophies showed **It's Dark in Here** followed by **Top of the Heap** four seconds later. Repeating the pickup after restarting did not show either notification again.
+* Advancing the robot to its last phase and sending the white Eco pickup event to the live boss awarded **Battle Hardened** and entered the ending. This checks event handling. It does not verify an uninterrupted campaign or exact PS3 frame timing.
+
+Earlier collectible checks started Jak near the relevant pickup on Geyser Rock with preset totals. Only `level` and `level-info` differed from the normal archive. The tests exercised the real pickups, door and trophy code without replaying the campaign.
 
 * Collecting a fresh Power Cell from starting totals of 24, 49 and 100 unlocked the matching bronze, silver and gold trophies. Starting at 25 and collecting cell 26 did not grant Power Lunch retroactively.
 * The silver and gold Orb milestones triggered on the route from the vent to the Blue Eco door. A broken local illustration, silver cup and sound fell back to the bundled files.

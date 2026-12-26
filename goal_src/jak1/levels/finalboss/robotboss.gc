@@ -299,6 +299,8 @@
     (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
       (case message
         (('white-eco-picked-up)
+         ;; og:preserve-this The robot can no longer win, the rest is the ending.
+         (when (= (-> *game-info* mode) 'play) (pc-earn-trophy (pc-trophy-id battle-hardened)))
          (close-specific-task! (game-task finalboss-movies) (task-status unknown))
          (entity-birth-no-kill (-> self alts 5))
          (let ((a1-2 (new 'stack-no-clear 'event-message-block)))

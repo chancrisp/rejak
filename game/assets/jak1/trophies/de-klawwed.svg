@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>De-Klawwed</title>
+  <path fill="#271622" fill-rule="evenodd" d="M9 67L15 39 33 26 54 28 79 14 101 17 120 44 114 72 98 84 89 113 64 123 32 113 8 90Z"/>
+  <path fill="#74322a" fill-rule="evenodd" d="M15 68L21 41 38 32 56 36 79 20 99 24 114 46 107 68 92 80 84 107 66 117 34 106 12 88Z"/>
+  <path fill="#b84222" fill-rule="evenodd" d="M14 63L28 40 50 37 36 68 18 76ZM60 37L82 20 99 24 86 46 64 60ZM33 92L58 62 75 72 62 104Z"/>
+  <path fill="#e97926" fill-rule="evenodd" d="M18 53L25 39 38 32 52 37 27 43ZM60 37L80 21 98 24 78 30 70 54ZM32 92L48 65 72 72 50 74Z"/>
+  <path fill="#97bbce" stroke="#271622" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd" d="M12 49L7 25 28 6 25 26 43 35 32 58ZM48 30L58 9 83 5 65 19 75 33 56 48ZM89 53L113 30 123 55 115 76 110 55 97 70Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M13 46L10 26 24 11 17 28 30 38ZM52 29L61 12 75 9 59 21 65 31ZM96 54L112 35 119 54 110 47Z"/>
+  <path fill="#271622" fill-rule="evenodd" d="M9 93L32 66 59 75 84 55 109 84 74 121 38 117Z"/>
+  <path fill="#ef5036" fill-rule="evenodd" d="M14 94L33 73 57 82 82 61 100 83 73 115 40 112Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M20 93L35 78 51 83 44 94 65 85 82 68 91 82 75 107 47 106Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M33 95L58 96 82 77 72 99 50 103Z"/>
+</svg>

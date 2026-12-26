@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Zoom, Zoom, Zoom!</title>
+  <path fill="#271622" fill-rule="evenodd" d="M4 58L18 27 46 9 78 6 110 24 123 56 117 90 99 113 62 123 28 112 9 91Z"/>
+  <path fill="#74322a" fill-rule="evenodd" d="M11 58L24 31 48 15 79 13 104 29 117 56 110 90 94 108 61 116 32 107 15 88Z"/>
+  <path fill="#ef5036" fill-rule="evenodd" d="M12 57L24 31 48 15 79 13 104 29 116 58 98 53 88 30 57 27 36 36 22 63 26 79 13 72Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M16 52L26 30 47 18 75 13 52 23 45 33 39 27ZM83 19L103 31 110 50 99 43Z"/>
+  <path fill="#271622" fill-rule="evenodd" d="M25 70L32 44 54 28 83 31 103 53 106 80 87 102 58 105 32 90Z"/>
+  <path fill="#b84222" fill-rule="evenodd" d="M30 69L37 46 58 35 80 36 93 51 76 44 56 47 40 67 42 84Z"/>
+  <path fill="#e97926" fill-rule="evenodd" d="M35 59L41 46 61 36 77 36 59 41 44 52 45 60Z"/>
+  <path fill="#ef5036" fill-rule="evenodd" d="M13 98L42 79 61 83 52 64 67 50 78 52 64 65 88 78 82 88 118 97 99 114 64 121 32 115Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M18 99L48 85 71 89 56 65 67 55 61 66 82 81 71 93 111 99 85 109 56 115Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M31 99L50 91 68 96 51 97 85 103 56 110Z"/>
+  <path fill="#271622" fill-rule="evenodd" d="M80 10L89 13 88 29 78 30ZM108 39L117 46 103 59 96 49ZM18 34L30 24 39 36 28 46ZM8 70L27 67 30 79 9 84Z"/>
+</svg>

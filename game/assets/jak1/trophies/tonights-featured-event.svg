@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Tonight's Featured Event</title>
+  <path fill="#74322a" stroke="#271622" stroke-width="6" stroke-linejoin="round" fill-rule="evenodd" d="M21 111L13 103 74 50 64 39 98 10 117 30 90 62 81 56Z"/>
+  <path fill="#e97926" fill-rule="evenodd" d="M18 103L79 49 82 53 23 107ZM72 40L99 16 108 26 83 47Z"/>
+  <path fill="#97bbce" stroke="#271622" stroke-width="4" stroke-linejoin="round" fill-rule="evenodd" d="M68 41L56 16 82 28ZM89 57L116 50 111 74ZM95 13L116 6 111 25Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M60 21L77 28 68 31ZM96 55L113 53 110 61Z"/>
+  <path fill="#e97926" stroke="#271622" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd" d="M65 33L95 62 84 70 56 43Z"/>
+  <path fill="#ffe681" fill-rule="evenodd" d="M62 39L66 38 91 62 82 60Z"/>
+  <path fill="#b84222" stroke="#271622" stroke-width="6" stroke-linejoin="round" fill-rule="evenodd" d="M109 108L99 118 41 61 31 67 8 35 17 15 37 10 66 38 54 48Z"/>
+  <path fill="#e97926" fill-rule="evenodd" d="M103 111L49 50 45 56 99 111ZM13 36L20 19 37 15 57 38 32 58Z"/>
+  <path fill="#ffc677" fill-rule="evenodd" d="M17 36L21 21 37 16 49 27 28 28 21 42Z"/>
+  <path fill="#97bbce" stroke="#271622" stroke-width="4" stroke-linejoin="round" fill-rule="evenodd" d="M13 35L5 16 22 20ZM30 15L50 5 45 26ZM16 44L5 63 30 58Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M8 20L17 24 12 28ZM33 15L46 9 40 18Z"/>
+  <path fill="#439db7" stroke="#271622" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd" d="M23 61L59 29 68 42 32 73Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M27 61L58 33 61 38 32 62Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M47 96L62 105 78 95 69 116 63 124 58 115Z"/>
+</svg>

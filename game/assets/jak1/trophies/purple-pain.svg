@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Purple Pain</title>
+  <path fill="#271622" fill-rule="evenodd" d="M9 78Q7 44 37 18Q64 -2 90 11L105 16 119 38 117 67Q107 103 76 117Q42 130 21 109L10 93ZM36 72L40 86 55 93Q84 90 91 56L89 42 73 35Q45 38 36 72Z"/>
+  <path fill="#3c2759" fill-rule="evenodd" d="M18 88Q13 53 43 25L73 11 98 19 113 37 112 67Q99 105 65 116L41 114Z"/>
+  <path fill="#271622" fill-rule="evenodd" d="M16 74Q21 39 45 24Q88 -4 106 40Q117 69 85 101Q47 132 20 96ZM32 76L39 94Q69 111 95 68Q111 32 72 27L48 40Z"/>
+  <path fill="#a962d0" fill-rule="evenodd" d="M14 73Q18 37 50 18L73 12 85 15 98 27 104 43 100 69 84 94 63 107 35 111 18 95ZM29 77L35 94 50 100 74 92 93 67 93 41 74 28 53 32 36 52Z"/>
+  <path fill="#eea0ef" fill-rule="evenodd" d="M13 73L21 43 42 23 62 14 82 14 47 30 24 60 20 89ZM65 105L89 78 102 52 97 79 80 99Z"/>
+  <path fill="#ffc43d" stroke="#271622" stroke-width="4" stroke-linejoin="round" fill-rule="evenodd" d="M44 17L58 10 65 28 47 36ZM80 15L98 21 104 40 89 36ZM92 71L112 68 104 89 81 93ZM25 97L43 99 51 113 29 111Z"/>
+  <path fill="#ffe681" fill-rule="evenodd" d="M48 18L58 14 52 26ZM85 19L95 23 97 28ZM95 75L109 71 93 82ZM29 100L41 103 35 106Z"/>
+  <path fill="#3c2759" stroke="#271622" stroke-width="4" stroke-linejoin="round" fill-rule="evenodd" d="M18 90L61 54 48 49 93 40 83 78 76 67 48 90 50 78Z"/>
+  <path fill="#eea0ef" fill-rule="evenodd" d="M30 82L70 53 59 50 89 44 82 68 78 59 55 80 60 68Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M52 68L88 44 65 64 66 59Z"/>
+  <path fill="#a962d0" fill-rule="evenodd" d="M6 33L9 13 22 24ZM95 112L121 95 110 112Z"/>
+</svg>

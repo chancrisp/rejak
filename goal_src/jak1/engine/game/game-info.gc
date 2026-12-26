@@ -264,6 +264,47 @@
     (pc-earn-trophy trophy))
   (none))
 
+;; og:preserve-this Local trophies for missions.
+(defun earn-cell-trophy ((task game-task))
+  "Award mission trophies on receipt of the Power Cell, including rewards collected from NPCs.
+   Task stages can also close on load or before a reward is collected."
+  (when (= (-> *game-info* mode) 'play)
+    (case task
+      (((game-task village1-yakow)) (pc-earn-trophy (pc-trophy-id yee-haw)))
+      (((game-task jungle-fishgame)) (pc-earn-trophy (pc-trophy-id hand-over-fish)))
+      (((game-task beach-pelican)) (pc-earn-trophy (pc-trophy-id gimmee-that)))
+      (((game-task beach-flutflut)) (pc-earn-trophy (pc-trophy-id eggs-over-hard)))
+      (((game-task misty-bike)) (pc-earn-trophy (pc-trophy-id pop-goes-the-lurker)))
+      (((game-task misty-warehouse)) (pc-earn-trophy (pc-trophy-id tonights-featured-event)))
+      (((game-task firecanyon-end)) (pc-earn-trophy (pc-trophy-id zoom)))
+      (((game-task rolling-ring-chase-1)) (pc-earn-trophy (pc-trophy-id purple-pain)))
+      (((game-task rolling-ring-chase-2)) (pc-earn-trophy (pc-trophy-id i-got-the-blues)))
+      (((game-task swamp-battle)) (pc-earn-trophy (pc-trophy-id twist-and-shout)))
+      (((game-task swamp-billy)) (pc-earn-trophy (pc-trophy-id hungry)))
+      (((game-task ogre-end)) (pc-earn-trophy (pc-trophy-id zoom-zoom)))
+      (((game-task snow-bunnies)) (pc-earn-trophy (pc-trophy-id its-dark-in-here)))
+      (((game-task lavatube-end)) (pc-earn-trophy (pc-trophy-id zoom-zoom-zoom)))
+      (((game-task citadel-sage-red)) (pc-earn-trophy (pc-trophy-id set-me-free)))
+      (((game-task citadel-sage-blue)) (pc-earn-trophy (pc-trophy-id no-set-me-free)))
+      (((game-task citadel-sage-yellow)) (pc-earn-trophy (pc-trophy-id hey-set-me-free)))
+      (((game-task citadel-sage-green)) (pc-earn-trophy (pc-trophy-id set-me-free-already)))
+      (((game-task jungle-plant)) (pc-earn-trophy (pc-trophy-id black-thumb)))
+      (((game-task jungle-lurkerm)) (pc-earn-trophy (pc-trophy-id shiny-happy-steeples)))
+      (((game-task rolling-robbers)) (pc-earn-trophy (pc-trophy-id catch-as-catch-can)))
+      (((game-task rolling-plants)) (pc-earn-trophy (pc-trophy-id green-thumb)))
+      (((game-task rolling-race)) (pc-earn-trophy (pc-trophy-id speedy-fast)))
+      ;; Each tether has its own cell. They can be collected in any order.
+      (((game-task swamp-tether-1) (game-task swamp-tether-2) (game-task swamp-tether-3) (game-task swamp-tether-4))
+       (when (and (task-complete? *game-info* (game-task swamp-tether-1))
+                  (task-complete? *game-info* (game-task swamp-tether-2))
+                  (task-complete? *game-info* (game-task swamp-tether-3))
+                  (task-complete? *game-info* (game-task swamp-tether-4)))
+         (pc-earn-trophy (pc-trophy-id the-lead-zeppelin))))
+      (((game-task ogre-boss)) (pc-earn-trophy (pc-trophy-id de-klawwed)))
+      (((game-task cave-dark-crystals)) (pc-earn-trophy (pc-trophy-id kerblamm)))
+      (((game-task snow-ram)) (pc-earn-trophy (pc-trophy-id its-cold-out-here)))))
+  (none))
+
 (defmethod adjust ((this game-info) (item symbol) (amount float) (source handle))
   "Adjust the number of items by amount."
   (case item
@@ -310,12 +351,13 @@
          (let ((proc (handle->process source))
                (previous-total (-> this fuel)))
            (+! (-> this fuel) 1.0)
+           ;; Mark the current cell first so the fourth tether can see all four.
+           (logior! (-> this task-perm-list data s5-1 status) (entity-perm-status real-complete))
            (when (and proc (type-type? (-> proc type) process-drawable))
              (earn-milestone-trophy this previous-total (-> this fuel) 25.0 (pc-trophy-id power-lunch))
              (earn-milestone-trophy this previous-total (-> this fuel) 50.0 (pc-trophy-id power-chords))
-             (earn-milestone-trophy this previous-total (-> this fuel) 101.0 (pc-trophy-id maximum-power))))
-         ;; mark as completed
-         (logior! (-> this task-perm-list data s5-1 status) (entity-perm-status real-complete))
+             (earn-milestone-trophy this previous-total (-> this fuel) 101.0 (pc-trophy-id maximum-power))
+             (when (= this *game-info*) (earn-cell-trophy (the-as game-task s5-1)))))
          ;; unused.
          (get-task-control (the-as game-task s5-1))
          ;; close the task!

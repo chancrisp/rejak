@@ -41,8 +41,11 @@ public sealed class MenuText : FrameworkElement
             for (int mode = 0; mode < 2; mode++)
             for (int i = 0; i < 80; i++)
             {
+                // The atlas has kana at the ASCII apostrophe. Use one stroke of its double quote.
+                int glyphIndex = i == '\'' - 16 ? '"' - 16 : i;
                 var glyph = new CroppedBitmap(image, new Int32Rect(
-                    i % 10 * 28 * unit, (i / 10 + mode * 8) * 36 * unit, 28 * unit, 36 * unit));
+                    glyphIndex % 10 * 28 * unit, (glyphIndex / 10 + mode * 8) * 36 * unit,
+                    GlyphWidth((char)(i + 16)) * unit, 36 * unit));
                 glyph.Freeze();
                 Glyphs[mode, i] = glyph;
             }
@@ -53,10 +56,12 @@ public sealed class MenuText : FrameworkElement
         }
     }
 
+    private static int GlyphWidth(char c) => c == '\'' ? 5 : 28;
+
     private static int Advance(char c) => c switch
     {
         >= 'A' and <= 'Z' => Advances[c - 'A'],
-        ' ' => 12, '.' => 9, '1' => 13, '%' => 24, _ => 21
+        ' ' => 12, '.' => 9, '\'' => 11, '1' => 13, '%' => 24, _ => 21
     };
 
     protected override void OnRender(DrawingContext context)
@@ -81,7 +86,8 @@ public sealed class MenuText : FrameworkElement
         foreach (char c in text)
         {
             if (c != ' ')
-                context.DrawImage(Glyphs[Lit ? 1 : 0, c - 16], new Rect(x, y, 28 * scale * 1.22, 36 * scale));
+                context.DrawImage(Glyphs[Lit ? 1 : 0, c - 16],
+                    new Rect(x, y, GlyphWidth(c) * scale * 1.22, 36 * scale));
             x += Advance(c) * scale * 1.22;
         }
     }

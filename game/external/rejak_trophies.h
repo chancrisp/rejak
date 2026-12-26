@@ -3,7 +3,7 @@
 /*!
  * @file rejak_trophies.h
  * Local Jak 1 trophies. Each trophy unlocks once per edition (user config directory), regardless of
- * save slot. Nothing is read or created on disk until a trophy is earned.
+ * save slot. Only trophy markers are used, never game saves.
  */
 
 #include <optional>
@@ -22,15 +22,47 @@ enum class Id : int {
   TotallyBuzzedOut = 8,
   TheOrberator = 9,
   TheSuperOrberator = 10,
+  YeeHaw = 11,
+  HandOverFish = 12,
+  GimmeeThat = 13,
+  EggsOverHard = 14,
+  PopGoesTheLurker = 15,
+  TonightsFeaturedEvent = 16,
+  Zoom = 17,
+  PurplePain = 18,
+  IGotTheBlues = 19,
+  TwistAndShout = 20,
+  Hungry = 21,
+  ZoomZoom = 22,
+  ItsDarkInHere = 23,
+  ZoomZoomZoom = 24,
+  SetMeFree = 25,
+  NoSetMeFree = 26,
+  HeySetMeFree = 27,
+  SetMeFreeAlready = 28,
+  BlackThumb = 29,
+  ShinyHappySteeples = 30,
+  CatchAsCatchCan = 31,
+  GreenThumb = 32,
+  SpeedyFast = 33,
+  TheLeadZeppelin = 34,
+  DeKlawwed = 35,
+  Kerblamm = 36,
+  ItsColdOutHere = 37,
+  BattleHardened = 38,
+  TopOfTheHeap = 39,
   Count
 };
 
 /*!
- * Record a trophy. Unknown ids and trophies this edition already has are ignored. The first call
+ * Record a gameplay trophy. Platinum is automatic and cannot be earned by ID. The first call
  * for an id does a small amount of file I/O; later calls do not, unless saving failed. Never
  * throws.
  */
 void earn(int id) noexcept;
+
+// On Jak 1 startup, finish an interrupted Platinum unlock from the 38 saved markers.
+void recover_platinum() noexcept;
 
 /*!
  * Take one new unlock, or nullopt. Never locks or touches the disk, so it is safe to call every

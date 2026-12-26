@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>It's Cold Out Here</title>
+  <path fill="#271622" fill-rule="evenodd" d="M7 54L28 29 91 12 110 17 122 38 115 71 104 82 105 98 78 117 51 112 25 120 12 102Z"/>
+  <path fill="#21435c" fill-rule="evenodd" d="M13 54L31 32 91 18 105 23 117 40 107 68 94 78 98 96 73 111 51 105 27 113 17 99Z"/>
+  <path fill="#439db7" fill-rule="evenodd" d="M17 52L41 32 92 20 103 25 114 39 62 65 43 69 21 95ZM58 78L93 62 77 85 70 83 69 103Z"/>
+  <path fill="#65e9ec" fill-rule="evenodd" d="M21 58L42 31 96 20 104 25 95 45 61 55 57 47 31 68Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M16 50L32 32 91 16 106 25 84 25 62 43 59 34 33 47 24 62Z"/>
+  <path fill="#74322a" stroke="#271622" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd" d="M15 82L45 52 71 54 96 80 95 96 62 116 28 110Z"/>
+  <path fill="#e97926" fill-rule="evenodd" d="M19 81L46 56 70 58 91 80 72 91 54 69 28 96Z"/>
+  <path fill="#97bbce" stroke="#271622" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd" d="M10 80L35 68 48 89 37 111 15 109 5 93ZM56 60L72 52 100 78 94 99 75 105 81 84Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M11 82L33 73 41 85 16 92 9 97ZM61 60L72 55 94 76 81 79Z"/>
+  <path fill="#271622" fill-rule="evenodd" d="M17 87L29 80 37 91 31 102 19 101Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M21 89L28 86 32 92 27 96 21 95Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M58 41L67 6 73 21 84 5 83 31 102 24 91 40 106 47 79 53 78 69 68 51 44 55Z"/>
+</svg>

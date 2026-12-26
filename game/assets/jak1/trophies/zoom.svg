@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Zoom!</title>
+  <path fill="#271622" fill-rule="evenodd" d="M4 109L14 73 23 69 19 48 35 24 39 8 62 17 56 35 61 60 53 87 79 78 80 54 89 47 91 24 117 13 112 45 124 63 117 84 122 106 84 119 36 120Z"/>
+  <path fill="#74322a" fill-rule="evenodd" d="M10 105L19 78 31 74 25 50 40 26 43 15 55 19 49 41 55 61 42 104ZM69 95L86 74 86 56 95 50 96 27 111 22 106 49 119 65 107 78 116 100Z"/>
+  <path fill="#b84222" fill-rule="evenodd" d="M13 102L20 80 36 77 28 51 43 29 48 51 37 49 46 67 39 87ZM90 75L91 58 101 51 99 29 110 23 106 51 114 64Z"/>
+  <path fill="#e97926" fill-rule="evenodd" d="M28 52L40 28 43 15 56 19 47 24 39 43ZM96 28L111 22 107 34 104 30 101 46Z"/>
+  <path fill="#ef5036" stroke="#271622" stroke-width="4" stroke-linejoin="round" fill-rule="evenodd" d="M16 110L33 89 50 85 43 61 60 73 63 38 77 18 78 65 94 53 87 81 111 80 101 98 80 115 51 118Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M26 108L48 94 60 96 53 78 65 85 70 48 77 81 86 72 82 91 103 86 85 105 63 112Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M44 107L70 91 68 103 82 99 68 110Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M72 9L84 4 83 14ZM10 69L6 44 16 54ZM112 13L122 9 120 20Z"/>
+</svg>

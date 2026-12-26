@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Set Me Free Already!</title>
+  <path fill="#271622" fill-rule="evenodd" d="M10 99L16 44 5 43 8 24 45 12 58 15 49 29 54 42 29 45 24 94 48 100 53 117 18 110ZM75 16L116 24 123 40 112 42 118 99 100 114 73 118 81 100 104 94 94 43 76 39 81 29Z"/>
+  <path fill="#74322a" fill-rule="evenodd" d="M11 29L46 17 41 26 46 37 24 40 20 99 45 104 45 111 16 101 22 39 10 38ZM84 23L112 28 117 37 105 38 112 97 98 108 82 112 86 104 109 96 98 39 82 35Z"/>
+  <path fill="#e97926" fill-rule="evenodd" d="M12 28L45 18 41 28 11 35ZM84 22L112 28 115 33 83 29ZM20 43L25 42 21 92 16 96ZM101 41L105 40 110 90 107 84ZM16 99L48 104 43 110 21 104ZM88 103L109 96 97 105 82 109Z"/>
+  <path fill="#ffe681" fill-rule="evenodd" d="M12 28L44 18 27 27 12 32ZM84 22L111 28 100 29 82 26ZM22 44L25 42 21 76ZM106 42L107 64 103 43Z"/>
+  <path fill="#271622" fill-rule="evenodd" d="M18 25L25 24 24 30 17 31ZM98 27L104 28 106 33 99 32Z"/>
+  <path fill="#e97926" stroke="#271622" stroke-width="4" stroke-linejoin="round" fill-rule="evenodd" d="M6 75L30 68 28 82 7 91ZM98 59L119 66 121 79 102 73Z"/>
+  <path fill="#ffe681" fill-rule="evenodd" d="M9 78L25 72 18 78 9 83ZM105 64L116 67 118 72Z"/>
+  <path fill="#196054" stroke="#271622" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd" d="M60 113L52 85Q32 91 20 52L28 57 27 42 57 55Q45 32 65 6L77 29 70 60 98 39 96 52 109 46Q101 87 70 86L79 104 67 120Z"/>
+  <path fill="#41965a" fill-rule="evenodd" d="M59 72L27 50Q38 86 59 80L61 108 67 114 72 104 66 83Q91 84 102 53L67 72 85 55 65 66Q79 37 65 14Q46 42 59 59Z"/>
+  <path fill="#a6d541" fill-rule="evenodd" d="M32 55L52 65 57 79 42 71 46 72ZM60 61Q51 28 66 17L65 38 69 32 64 59ZM67 80L98 56 88 73 92 64 82 76Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M62 55L65 34 66 47ZM73 80L91 63 82 76ZM39 64L54 70 55 77Z"/>
+  <path fill="#a6d541" fill-rule="evenodd" d="M58 82L63 79 67 105 62 108ZM80 18L91 11 89 24Z"/>
+</svg>

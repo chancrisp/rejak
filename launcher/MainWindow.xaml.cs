@@ -43,7 +43,7 @@ public partial class MainWindow : Window
         Loaded += (_, _) => Play.Focus();
         _ = new Gamepad(this, key =>
         {
-            if (key != Key.Escape || Options.IsVisible) Navigate(key);
+            if (key != Key.Escape || !Home.IsVisible) Navigate(key);
         });
     }
 
@@ -104,6 +104,7 @@ public partial class MainWindow : Window
         Shade(SunsetShade, faithful);
         AutomationProperties.SetName(Play, $"Play {Selected}");
         AutomationProperties.SetName(Settings, $"{Selected} settings");
+        AutomationProperties.SetName(Trophies, $"{Selected} trophies");
     }
 
     private static void Shade(Rectangle shade, bool dim)
@@ -159,7 +160,7 @@ public partial class MainWindow : Window
 
     private async void PlayGame(object sender, RoutedEventArgs e)
     {
-        if (playing || Options.IsVisible) return;
+        if (playing || !Home.IsVisible) return;
         sounds.Confirm();
         playing = true;
         IsEnabled = false;
@@ -199,7 +200,8 @@ public partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.F1 or Key.Escape or Key.Enter or Key.Space)
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.F1 or Key.F2 or Key.Escape or Key.Enter or Key.Space
+            || (Collection.IsVisible && e.Key is Key.PageUp or Key.PageDown))
         {
             e.Handled = true;
             if (!e.IsRepeat || e.Key is Key.Left or Key.Right) Navigate(e.Key);
@@ -217,6 +219,11 @@ public partial class MainWindow : Window
 
     private void NavigateCore(Key key)
     {
+        if (Collection.IsVisible)
+        {
+            NavigateTrophies(key);
+            return;
+        }
         if (key is Key.Enter or Key.Space && Keyboard.FocusedElement is Button button)
         {
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -231,20 +238,28 @@ public partial class MainWindow : Window
         {
             case Key.Left:
             case Key.Right:
+                if (Settings.IsFocused || Trophies.IsFocused)
+                {
+                    var target = key == Key.Left ? Settings : Trophies;
+                    if (!target.IsFocused) sounds.Move();
+                    target.Focus();
+                    break;
+                }
                 var choice = key == Key.Left ? Faithful : Reimagined;
                 choice.IsChecked = true;
                 choice.Focus();
                 break;
             case Key.Up:
-                if (Settings.IsFocused) Play.Focus();
+                if (Settings.IsFocused || Trophies.IsFocused) Play.Focus();
                 else (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
                 break;
             case Key.Down:
                 if (Play.IsFocused) Settings.Focus();
-                else if (Settings.IsFocused) (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
+                else if (Settings.IsFocused || Trophies.IsFocused) (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
                 else Play.Focus();
                 break;
             case Key.F1: OpenSettings(this, new()); break;
+            case Key.F2: OpenTrophies(this, new()); break;
             case Key.Escape: Close(); break;
             case Key.Space:
             case Key.Enter: PlayGame(this, new()); break;

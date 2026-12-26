@@ -106,7 +106,7 @@ public partial class MainWindow
 
     private void OpenSettings(object sender, RoutedEventArgs e)
     {
-        if (playing) return;
+        if (playing || !Home.IsVisible) return;
         try
         {
             CheckIdle();

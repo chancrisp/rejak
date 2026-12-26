@@ -64,6 +64,7 @@ internal sealed class Gamepad
             if ((edge & 0x2000) != 0) press(Key.Escape);
             else if ((edge & 0x1010) != 0) press(Key.Enter);
             else if ((edge & 0x4000) != 0) press(Key.F1);
+            else if ((edge & 0x8000) != 0) press(Key.F2);
             else if ((edge & 4) != 0) press(Key.Left);
             else if ((edge & 8) != 0) press(Key.Right);
             else if ((edge & 1) != 0) press(Key.Up);

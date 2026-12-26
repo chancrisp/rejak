@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Green Thumb</title>
+  <path fill="#271622" fill-rule="evenodd" d="M17 115L8 93 24 76 49 75 70 64 95 71 110 80 121 103 100 117 80 112 52 123Z"/>
+  <path fill="#3c2759" fill-rule="evenodd" d="M20 110L14 95 28 82 51 80 75 72 101 81 114 100 98 111 79 107 49 117Z"/>
+  <path fill="#a962d0" fill-rule="evenodd" d="M17 98L26 85 44 83 36 99 46 111ZM86 93L103 85 111 100 97 106 104 99Z"/>
+  <path fill="#196054" stroke="#271622" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd" d="M51 100L58 74Q17 75 7 32Q51 27 65 60Q70 20 117 7L111 35 101 45 109 44Q89 70 70 69L67 96 80 104 59 109 40 103Z"/>
+  <path fill="#41965a" fill-rule="evenodd" d="M13 37Q47 34 59 61L29 49 47 68Q26 65 13 37ZM67 62Q75 23 112 13L87 41 98 41Q87 61 67 62Z"/>
+  <path fill="#a6d541" fill-rule="evenodd" d="M16 37Q52 37 56 57L30 45ZM69 55Q78 24 111 13L80 38 87 36Z"/>
+  <path fill="#ffe681" fill-rule="evenodd" d="M76 41L91 23 111 13 88 30ZM18 38L36 41 44 48Z"/>
+  <path fill="#a6d541" fill-rule="evenodd" d="M64 62L62 95 69 101 51 102 57 94Z"/>
+  <path fill="#41965a" stroke="#271622" stroke-width="4" stroke-linejoin="round" fill-rule="evenodd" d="M72 79Q91 54 120 62Q104 88 72 79Z"/>
+  <path fill="#a6d541" fill-rule="evenodd" d="M77 77Q92 58 116 64L93 69Z"/>
+  <path fill="#65e9ec" fill-rule="evenodd" d="M36 18L50 5 55 24 44 31ZM99 108L117 103 111 116Z"/>
+</svg>

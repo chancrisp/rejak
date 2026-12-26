@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>It's Dark in Here</title>
+  <path fill="#271622" fill-rule="evenodd" d="M5 88L13 63 9 53 22 30 48 9 73 5 101 20 114 45 124 84 114 109 88 116 59 106 33 120 10 110Z"/>
+  <path fill="#21435c" fill-rule="evenodd" d="M10 88L20 61 15 53 28 31 50 16 72 11 97 24 109 46 118 83 110 103 89 109 75 95 95 81 85 48 64 30 40 42 31 80 44 103 27 112 13 105Z"/>
+  <path fill="#439db7" fill-rule="evenodd" d="M16 80L21 62 16 55 31 38 55 17 79 18 102 39 108 56 90 50 86 34 60 36 29 52 34 63ZM96 86L114 73 112 95 96 100ZM16 89L26 81 37 101 19 99Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M12 52L26 28 53 13 73 10 98 23 110 46 96 38 95 59 84 37 75 34 63 57 58 33 41 38 32 60 28 43Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M18 44L29 28 55 13 71 11 92 20 61 20 40 28Z"/>
+  <path fill="#65e9ec" fill-rule="evenodd" d="M39 38L56 26 66 45 62 55 57 34ZM72 32L87 29 93 53 84 37Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M34 67L58 75Q51 91 34 67ZM68 77L89 63Q88 82 68 77Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M35 67L53 73 44 74ZM74 75L86 66 84 72Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M7 99L25 94 44 102 65 94 92 98 112 88 121 104 90 114 52 109 32 117 14 111Z"/>
+  <path fill="#439db7" fill-rule="evenodd" d="M15 105L37 106 29 111ZM42 105L64 98 89 103 110 99 96 107 68 104Z"/>
+</svg>

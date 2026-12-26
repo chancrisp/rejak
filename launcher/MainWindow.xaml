@@ -133,9 +133,13 @@
                              Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,23">
                     <Button x:Name="Play" Style="{StaticResource MenuButton}" Content="Play" Width="214" Height="56"
-                            AutomationProperties.Name="Play" Click="PlayGame"/>
-                    <Button x:Name="Settings" Style="{StaticResource MenuButton}" Click="OpenSettings"
-                            Content="Settings" Width="228" Height="39" Margin="0,6,0,0" AutomationProperties.Name="Settings"/>
+                            HorizontalAlignment="Center" AutomationProperties.Name="Play" Click="PlayGame"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button x:Name="Settings" Style="{StaticResource MenuButton}" Click="OpenSettings"
+                                Content="Settings" Width="228" Height="39" AutomationProperties.Name="Settings"/>
+                        <Button x:Name="Trophies" Style="{StaticResource MenuButton}" Click="OpenTrophies"
+                                Content="Trophies" Width="228" Height="39" Margin="32,0,0,0" AutomationProperties.Name="Trophies"/>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
             <Grid x:Name="Options" KeyboardNavigation.TabNavigation="Cycle" Background="#B076220F" Visibility="Collapsed">
@@ -150,6 +154,89 @@
                         <Button x:Name="Save" Style="{StaticResource MenuButton}" Content="Save"
                                 AutomationProperties.Name="Save" Width="112" Height="46" Margin="54,0,0,0" Click="SaveSettings"/>
                     </StackPanel>
+                </StackPanel>
+            </Grid>
+            <Grid x:Name="Collection" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle"
+                  PreviewMouseWheel="TrophyWheel" Background="#60290F">
+                <Image Source="{Binding Source, ElementName=Village}" Stretch="UniformToFill"/>
+                <Rectangle Fill="#AB53180B"/>
+                <StackPanel VerticalAlignment="Top" Margin="0,50,0,0" Width="900">
+                    <local:MenuText x:Name="CollectionTitle" Height="52"/>
+                    <local:MenuText x:Name="CollectionCount" Height="30" Margin="0,7,0,0"/>
+                </StackPanel>
+                <Grid Margin="130,156,104,109">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="510"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <ListBox x:Name="TrophyList" Background="Transparent" BorderThickness="0" Padding="0"
+                             AutomationProperties.Name="Trophies" SelectionChanged="ShowTrophy"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="False" KeyboardNavigation.TabNavigation="Once">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Description}"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Grid Height="40" Background="Transparent">
+                                                <Path x:Name="Pointer" Visibility="Hidden" Fill="#FFCF56" Stroke="#31130A" StrokeThickness="2"
+                                                      VerticalAlignment="Center" Data="M2,0 L20,11 2,22 6,11 Z"/>
+                                                <Image Source="{Binding Cup}" Width="34" Height="34" Margin="27,0,0,0"
+                                                       HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                <Path x:Name="Check" Visibility="Collapsed" Margin="30,0,0,0" VerticalAlignment="Center"
+                                                      Fill="#FFCF56" Stroke="#32140D" StrokeThickness="2"
+                                                      Data="M0,11 L5,6 12,13 25,0 29,4 12,24 Z"/>
+                                                <Path x:Name="Lock" Visibility="Collapsed" Margin="33,0,0,0" VerticalAlignment="Center"
+                                                      Fill="#DCC39B" Stroke="#32140D" StrokeThickness="2"
+                                                      Data="M4,11 L4,8 C4,-2 19,-2 19,8 L19,11 15,11 15,8 C15,3 8,3 8,8 L8,11 Z M1,11 L22,11 21,26 2,26 Z M11,16 L12,16 12,21 11,21 Z"/>
+                                                <local:MenuText x:Name="NameText" Text="{Binding Item.Title}" AlignLeft="True" Height="33" Margin="72,0,4,0"/>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Cup}" Value="{x:Null}">
+                                                    <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Item.Earned}" Value="False">
+                                                    <Setter TargetName="Check" Property="Visibility" Value="Collapsed"/>
+                                                    <Setter TargetName="Lock" Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="NameText" Property="Height" Value="36"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="NameText" Property="Lit" Value="True"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Pointer" Property="Visibility" Value="Visible"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <Image x:Name="TrophyArt" Width="224" Height="224" Effect="{StaticResource Shadow}"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,14">
+                            <Image x:Name="TrophyCup" Width="40" Height="40" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <local:MenuText x:Name="TrophyState" Width="316" Height="34"/>
+                        </StackPanel>
+                        <local:MenuText x:Name="GoalFirst" Height="31"/>
+                        <local:MenuText x:Name="GoalSecond" Height="31"/>
+                    </StackPanel>
+                </Grid>
+                <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,40" HorizontalAlignment="Center" Orientation="Horizontal">
+                    <Button x:Name="PreviousTrophies" AutomationProperties.Name="Previous trophy page" Click="PageClick"
+                            Content="◀" Width="52" Height="46" Focusable="False" FontSize="20"/>
+                    <local:MenuText x:Name="PageNumber" Width="128" Height="35"/>
+                    <Button x:Name="NextTrophies" AutomationProperties.Name="Next trophy page" Click="PageClick"
+                            Content="▶" Width="52" Height="46" Focusable="False" FontSize="20"/>
+                    <Button x:Name="TrophyBack" Style="{StaticResource MenuButton}" Margin="62,0,0,0"
+                            Content="Back" AutomationProperties.Name="Back" Width="152" Height="46" Click="CloseTrophies"/>
                 </StackPanel>
             </Grid>
             <Image x:Name="Corners" Stretch="Fill" IsHitTestVisible="False"/>

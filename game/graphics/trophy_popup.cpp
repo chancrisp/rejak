@@ -19,8 +19,8 @@ namespace rejak {
 namespace {
 
 using trophies::Id;
-enum class Tier { Bronze, Silver, Gold };
-constexpr const char* CUPS[] = {"bronze.png", "silver.png", "gold.png"};
+enum class Tier { Bronze, Silver, Gold, Platinum };
+constexpr const char* CUPS[] = {"bronze.png", "silver.png", "gold.png", "platinum.png"};
 
 struct TrophyInfo {
   Id id;
@@ -40,6 +40,35 @@ constexpr TrophyInfo TROPHIES[] = {
     {Id::TotallyBuzzedOut, "Totally Buzzed Out!", "totally-buzzed-out.png", Tier::Gold},
     {Id::TheOrberator, "The Orberator", "the-orberator.png", Tier::Silver},
     {Id::TheSuperOrberator, "The Super Orberator", "the-super-orberator.png", Tier::Gold},
+    {Id::YeeHaw, "Yee Haw!", "yee-haw.png", Tier::Bronze},
+    {Id::HandOverFish, "Hand Over Fish", "hand-over-fish.png", Tier::Bronze},
+    {Id::GimmeeThat, "Gimmee That!", "gimmee-that.png", Tier::Bronze},
+    {Id::EggsOverHard, "Eggs Over Hard", "eggs-over-hard.png", Tier::Bronze},
+    {Id::PopGoesTheLurker, "Pop Goes the Lurker", "pop-goes-the-lurker.png", Tier::Bronze},
+    {Id::TonightsFeaturedEvent, "Tonight's Featured Event", "tonights-featured-event.png", Tier::Bronze},
+    {Id::Zoom, "Zoom!", "zoom.png", Tier::Bronze},
+    {Id::PurplePain, "Purple Pain", "purple-pain.png", Tier::Bronze},
+    {Id::IGotTheBlues, "I Got The Blues", "i-got-the-blues.png", Tier::Bronze},
+    {Id::TwistAndShout, "Twist and Shout", "twist-and-shout.png", Tier::Bronze},
+    {Id::Hungry, "Hungry?", "hungry.png", Tier::Bronze},
+    {Id::ZoomZoom, "Zoom Zoom!", "zoom-zoom.png", Tier::Bronze},
+    {Id::ItsDarkInHere, "It's Dark in Here", "its-dark-in-here.png", Tier::Bronze},
+    {Id::ZoomZoomZoom, "Zoom, Zoom, Zoom!", "zoom-zoom-zoom.png", Tier::Bronze},
+    {Id::SetMeFree, "Set Me Free!", "set-me-free.png", Tier::Bronze},
+    {Id::NoSetMeFree, "No, Set Me Free!", "no-set-me-free.png", Tier::Bronze},
+    {Id::HeySetMeFree, "Hey, Set Me Free!", "hey-set-me-free.png", Tier::Bronze},
+    {Id::SetMeFreeAlready, "Set Me Free Already!", "set-me-free-already.png", Tier::Bronze},
+    {Id::BlackThumb, "Black Thumb", "black-thumb.png", Tier::Silver},
+    {Id::ShinyHappySteeples, "Shiny Happy Steeples", "shiny-happy-steeples.png", Tier::Silver},
+    {Id::CatchAsCatchCan, "Catch as Catch Can", "catch-as-catch-can.png", Tier::Silver},
+    {Id::GreenThumb, "Green Thumb", "green-thumb.png", Tier::Silver},
+    {Id::SpeedyFast, "Speedy Fast", "speedy-fast.png", Tier::Silver},
+    {Id::TheLeadZeppelin, "The Lead Zeppelin", "the-lead-zeppelin.png", Tier::Silver},
+    {Id::DeKlawwed, "De-Klawwed", "de-klawwed.png", Tier::Silver},
+    {Id::Kerblamm, "Kerblamm!", "kerblamm.png", Tier::Silver},
+    {Id::ItsColdOutHere, "It's Cold Out Here", "its-cold-out-here.png", Tier::Silver},
+    {Id::BattleHardened, "Battle Hardened", "battle-hardened.png", Tier::Gold},
+    {Id::TopOfTheHeap, "Top of the Heap", "top-of-the-heap.png", Tier::Platinum},
 };
 
 // Persistent IDs start at one. Reject missing or reordered entries at compile time.
@@ -122,6 +151,7 @@ std::vector<s16> load_sound(const fs::path& path) {
 }  // namespace
 
 TrophyPopup::TrophyPopup() {
+  trophies::recover_platinum();
   const auto local = file_util::get_user_settings_dir(GameVersion::Jak1).parent_path() / "trophies";
   const auto bundled = file_util::get_jak_project_dir() / "game/assets/jak1/trophies";
   GLint previous;

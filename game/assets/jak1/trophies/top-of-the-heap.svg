@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="224" height="224">
+  <title>Top of the Heap</title>
+  <path fill="#271622" fill-rule="evenodd" d="M7 60L4 26 43 55 64 5 85 54 123 23 118 62 105 90 108 108 85 117 48 120 21 113 23 93Z"/>
+  <path fill="#e97926" fill-rule="evenodd" d="M11 39L45 65 64 18 83 64 116 36 101 89 30 92Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M12 40L45 65 64 18 69 59 82 64 115 38 98 72 55 84 24 75Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M13 41L42 64 23 58 27 74ZM46 63L64 18 59 47ZM91 58L115 38 106 56Z"/>
+  <path fill="#b84222" fill-rule="evenodd" d="M26 78L61 88 102 74 100 90 52 101 31 91Z"/>
+  <path fill="#271622" fill-rule="evenodd" d="M63 36L88 65 64 97 39 66ZM9 53L33 66 25 84 10 74ZM119 49L95 65 101 84 117 71Z"/>
+  <path fill="#439db7" fill-rule="evenodd" d="M63 44L81 65 64 89 46 66ZM15 62L27 68 23 77 16 72ZM113 59L101 67 104 76 112 69Z"/>
+  <path fill="#ccf9ed" fill-rule="evenodd" d="M63 44L81 65 64 62 46 66ZM15 62L27 68 16 69ZM113 59L101 67 111 65Z"/>
+  <path fill="#65e9ec" fill-rule="evenodd" d="M46 66L64 62 64 87Z"/>
+  <path fill="#271622" fill-rule="evenodd" d="M23 86Q63 99 105 82L108 107Q68 128 21 112Z"/>
+  <path fill="#ffc43d" fill-rule="evenodd" d="M29 94Q65 105 100 91L102 104Q68 119 27 108Z"/>
+  <path fill="#fff5ca" fill-rule="evenodd" d="M29 94L61 100 34 101 29 108ZM72 99L100 91 100 97Z"/>
+  <path fill="#74322a" fill-rule="evenodd" d="M41 100L48 104 43 108 38 104ZM87 98L92 101 87 106 81 103ZM61 103L66 100 73 104 66 111Z"/>
+</svg>
