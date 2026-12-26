@@ -249,7 +249,7 @@ To repeat the comparison, start at rest near the Green Sage's hut. Hold Jump for
 
 Tap Spin and Punch separately for 100 ms each. Before each punch, move at full stick for 200 ms in the indicated direction, then rest for 600 ms. Headings are measured from +Z toward +X. Spin lasted about 383 ms and Punch lasted 350 ms at both rates. In the first punch, travel after release was 2.184 m at 60 FPS and improved from 1.128 to 2.201 m at 120 FPS. The return punch starts on a slightly different slope.
 
-For the roll-jump, run for 400 ms, hold L1 for 100 ms, then press Jump 200 ms after releasing L1. The flip itself travelled 18.10 m at 60 FPS and 17.84 m at 120 FPS on this route. The roll code is unchanged.
+For the roll-jump, run for 400 ms, hold L1 for 100 ms, then press Jump 200 ms after releasing L1. The flip itself travelled 18.10 m at 60 FPS and 17.84 m at 120 FPS on this route before the [downhill roll-jump fix](#crossing-gaps-on-sentinel-beach).
 
 The last punch revision was replayed at 120 FPS only. The 60 FPS run used the preceding revision, which has the same 60 FPS windup and release multiplier. A 500 ms punch hold completed at 120 FPS. These tests cover movement and attack states in open space. See [enemy combat](#enemy-combat-at-60-and-120-fps) for the follow-up hit tests.
 
@@ -308,3 +308,20 @@ The ledge test used the real Sentinel Beach terrain with a test-only checkpoint 
 With the stick centered, hold L1 and Cross for 300 ms starting at tick 370. At that point Jak had lost surface contact and the game had recorded partial footing at the lip. Before the edge check, he started an ordinary jump at 60 FPS and a high jump at 120 FPS. Afterward he started an ordinary jump at both rates. Measured from the input sample, his rise was 3.483 m at 60 FPS and changed from 5.489 m to 3.484 m at 120 FPS. All 135 samples of position, state and health matched the original 60 FPS run. Pressing earlier at tick 345 still started a high jump on the plateau at 120 FPS.
 
 These automated on-foot checks covered one ledge and two frame rates. A seam can also register partial footing, and a fast push might skip the edge entirely. Physical controllers, riding Flut Flut and the tubes in the Lost Precursor City remain untested.
+
+### Crossing gaps on Sentinel Beach
+
+Jak used to lose 10% of his horizontal speed every update after a roll-jump flip. That cost him enough distance at 120 FPS to miss a platform roughly 11.7 m below takeoff. The [glide](../goal_src/jak1/engine/target/target.gc) keeps the first braking step and scales subsequent braking to the selected frame rate above 60 FPS. Both editions share the change. The flip animation, attack timing and double jump are unchanged.
+
+| Downhill roll-jump | Horizontal travel from first flip sample to touchdown | Landing |
+| --- | ---: | --- |
+| 60 FPS before and after | 20.451 m | Grass at tick 605 |
+| 120 FPS before | 19.064 m | Sand about 2.6 m lower at tick 625 |
+| 120 FPS after | 20.515 m | Grass at tick 605 |
+
+To repeat the test, use a test-only checkpoint at (−87.776, 15.960, −332.134) m facing −Z. Count from the first grounded stance at 300 ticks per second. Hold the stick fully toward 175° from tick 60 to 510, L1 from 180 to 210 and Jump from 270 to 315. Both original 120 FPS runs missed. All three corrected runs reached the grass. Pressing Jump again at tick 620 for 90 ticks produced a regular jump at both rates. All 156 position samples in the original 60 FPS comparison matched the corrected run.
+
+Two other crossings used the same terrain and isolated profiles at 2560×1440 with VSync and MSAA off. Inputs were scripted and audio was muted.
+
+* **Double jump.** From (−35.280, 35.510, −367.914) m, run toward 190° from tick 60. Jump at tick 180 or 220, hold for 90 ticks, release for 30 and hold again for 75. Keep running until 360 ticks after the first press. Both rates recovered from partial footing on the earlier jump and landed directly on solid ground on the later jump.
+* **Uphill roll-jump.** From (−271.180, 17.630, −490.340) m, use the downhill button timing toward 105°, center the stick at tick 500 and jump at 515. Both rates landed and chained into a high jump. Starting farther back at (−272.390, 17.650, −490.020) m, centering at 490 and jumping at 505 clipped the lip before the glide. Both 120 FPS runs accepted the high jump. At 60 FPS one run ended on the edge and another grabbed it after a regular jump. Their approaches already differed by about 2.6 cm at takeoff. This edge case remains open.

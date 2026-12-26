@@ -1929,12 +1929,15 @@
               (f30-1 (vector-dot (-> self control dynam gravity-normal) (-> self control transv))))
           0.0
           (vector-! gp-2 (-> self control transv) (vector-float*! gp-2 (-> self control dynam gravity-normal) f30-1))
-          (let* ((f1-6 (vector-length gp-2))
-                 (f0-21 f1-6)
-                 (f1-7 (* 0.9 f1-6)))
+          ;; og:preserve-this The last flip update starts the glide. Keep its
+          ;; original braking, then scale drag by the time step. At 60 Hz the
+          ;; remaining travel is 0.9 / (1 - 0.9) = 9 steps at the current speed.
+          (let ((retain (if (or (= (-> self state-time) (current-time)) (>= DISPLAY_FPS_RATIO 1.0))
+                          0.9
+                          (/ 9.0 (+ 9.0 DISPLAY_FPS_RATIO)))))
             (vector+! (-> self control transv)
                       (vector-float*! (-> self control transv) (-> self control dynam gravity-normal) f30-1)
-                      (vector-float*! gp-2 gp-2 (/ f1-7 f0-21)))))
+                      (vector-float*! gp-2 gp-2 retain))))
         (suspend)
         (if (ja-group? eichar-jump-loop-ja) (ja :num! (loop!)) (ja :num-func num-func-identity :frame-num max)))
       (target-land-effect)
