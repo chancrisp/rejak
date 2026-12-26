@@ -245,7 +245,7 @@ typedef struct WIN_RefreshRateCache
     int next; // Next slot to fill, which is the oldest match once full
 } WIN_RefreshRateCache;
 
-static void WIN_GetRefreshRate(void *dxgi_output, DEVMODEW *mode, int *numerator, int *denominator, WIN_RefreshRateCache *cache)
+static bool WIN_GetRefreshRate(void *dxgi_output, DEVMODEW *mode, int *numerator, int *denominator, WIN_RefreshRateCache *cache)
 {
     // Start with the nominal rate and NTSC fallback in case DXGI can't match the mode.
     switch (mode->dmDisplayFrequency) {
@@ -274,7 +274,7 @@ static void WIN_GetRefreshRate(void *dxgi_output, DEVMODEW *mode, int *numerator
                     match->height == mode->dmPelsHeight && match->frequency == mode->dmDisplayFrequency) {
                     *numerator = match->numerator;
                     *denominator = match->denominator;
-                    return;
+                    return true;
                 }
             }
         }
@@ -298,9 +298,11 @@ static void WIN_GetRefreshRate(void *dxgi_output, DEVMODEW *mode, int *numerator
                 match->denominator = *denominator;
                 cache->next = (cache->next + 1) % WIN_REFRESH_RATE_CACHE_SIZE;
             }
+            return *numerator > 0 && *denominator > 0;
         }
     }
 #endif // HAVE_DXGI_H
+    return false;
 }
 
 static float WIN_GetContentScale(SDL_VideoDevice *_this, HMONITOR hMonitor)
@@ -328,6 +330,10 @@ static float WIN_GetContentScale(SDL_VideoDevice *_this, HMONITOR hMonitor)
     }
     return dpi / (float)USER_DEFAULT_SCREEN_DPI;
 }
+
+#ifdef HAVE_DXGI1_6_H
+static bool WIN_ConfirmDesktopRate(SDL_VideoDevice *_this, HMONITOR hMonitor, LPCWSTR deviceName, SDL_DisplayMode *mode);
+#endif
 
 static bool WIN_GetDisplayMode(SDL_VideoDevice *_this, void *dxgi_output, HMONITOR hMonitor, LPCWSTR deviceName, DWORD index, SDL_DisplayMode *mode, SDL_DisplayOrientation *natural_orientation, SDL_DisplayOrientation *current_orientation, WIN_RefreshRateCache *cache)
 {
@@ -360,7 +366,19 @@ static bool WIN_GetDisplayMode(SDL_VideoDevice *_this, void *dxgi_output, HMONIT
     if (start) {
         start = SDL_GetTicksNS();
     }
-    WIN_GetRefreshRate(dxgi_output, &data->DeviceMode, &mode->refresh_rate_numerator, &mode->refresh_rate_denominator, cache);
+    bool confirmed = false;
+#ifdef HAVE_DXGI1_6_H
+    data->has_desktop_timing = false;
+    if (index == ENUM_CURRENT_SETTINGS && !cache && dxgi_output && !_this->setting_display_mode) {
+        confirmed = WIN_ConfirmDesktopRate(_this, hMonitor, deviceName, mode);
+    }
+#endif
+    if (!confirmed && !WIN_GetRefreshRate(dxgi_output, &data->DeviceMode, &mode->refresh_rate_numerator, &mode->refresh_rate_denominator, cache)) {
+#ifdef HAVE_DXGI1_6_H
+        // Never reuse the nominal fallback after a failed DXGI query.
+        data->has_desktop_timing = false;
+#endif
+    }
     WIN_DisplayTraceEnd(start, "current refresh rate");
 
     // Fill in the mode information
@@ -507,7 +525,8 @@ static bool WIN_GetMonitorDESC1(HMONITOR hMonitor, DXGI_OUTPUT_DESC1 *desc)
     return found;
 }
 
-static bool WIN_GetMonitorPathInfo(SDL_VideoData *videodata, HMONITOR hMonitor, DISPLAYCONFIG_PATH_INFO *path_info)
+// A signal request requires a unique match. HDR callers only need the first path.
+static bool WIN_GetMonitorPathInfo(SDL_VideoData *videodata, HMONITOR hMonitor, DISPLAYCONFIG_PATH_INFO *path_info, DISPLAYCONFIG_VIDEO_SIGNAL_INFO *signal)
 {
     LONG result;
     MONITORINFOEXW view_info;
@@ -562,10 +581,25 @@ static bool WIN_GetMonitorPathInfo(SDL_VideoData *videodata, HMONITOR hMonitor, 
             device_name.header.id = path_infos[i].sourceInfo.id;
             if (videodata->DisplayConfigGetDeviceInfo(&device_name.header) == ERROR_SUCCESS) {
                 if (SDL_wcscmp(view_info.szDevice, device_name.viewGdiDeviceName) == 0) {
+                    if (found) {
+                        found = false; // Multiple targets share the same source.
+                        break;
+                    }
                     SDL_copyp(path_info, &path_infos[i]);
                     found = true;
-                    break;
+                    if (!signal) {
+                        break;
+                    }
+                    const UINT32 idx = path_info->targetInfo.modeInfoIdx;
+                    if (idx >= num_mode_info_array_elements || mode_infos[idx].infoType != DISPLAYCONFIG_MODE_INFO_TYPE_TARGET) {
+                        found = false;
+                        break;
+                    }
+                    SDL_copyp(signal, &mode_infos[idx].targetMode.targetVideoSignalInfo);
                 }
+            } else if (signal) {
+                found = false;
+                break;
             }
         }
     }
@@ -577,13 +611,77 @@ done:
     return found;
 }
 
+// Compare the actual output and timing, not modeInfoIdx (an index local to
+// each QueryDisplayConfig result), reserved fields or structure padding.
+static bool WIN_SameDesktopTiming(const SDL_DisplayModeData *old, const SDL_DisplayModeData *current)
+{
+    const DISPLAYCONFIG_PATH_TARGET_INFO *a = &old->target;
+    const DISPLAYCONFIG_PATH_TARGET_INFO *b = &current->target;
+    const DISPLAYCONFIG_VIDEO_SIGNAL_INFO *x = &old->signal;
+    const DISPLAYCONFIG_VIDEO_SIGNAL_INFO *y = &current->signal;
+
+    return a->adapterId.LowPart == b->adapterId.LowPart && a->adapterId.HighPart == b->adapterId.HighPart &&
+           a->id == b->id && a->outputTechnology == b->outputTechnology &&
+           a->rotation == b->rotation && a->scaling == b->scaling &&
+           a->refreshRate.Numerator == b->refreshRate.Numerator && a->refreshRate.Denominator == b->refreshRate.Denominator &&
+           a->scanLineOrdering == b->scanLineOrdering && a->statusFlags == b->statusFlags &&
+           x->pixelRate == y->pixelRate &&
+           x->hSyncFreq.Numerator == y->hSyncFreq.Numerator && x->hSyncFreq.Denominator == y->hSyncFreq.Denominator &&
+           x->vSyncFreq.Numerator == y->vSyncFreq.Numerator && x->vSyncFreq.Denominator == y->vSyncFreq.Denominator &&
+           x->activeSize.cx == y->activeSize.cx && x->activeSize.cy == y->activeSize.cy &&
+           x->totalSize.cx == y->totalSize.cx && x->totalSize.cy == y->totalSize.cy &&
+           x->AdditionalSignalInfo.videoStandard == y->AdditionalSignalInfo.videoStandard &&
+           x->AdditionalSignalInfo.vSyncFreqDivider == y->AdditionalSignalInfo.vSyncFreqDivider &&
+           x->scanLineOrdering == y->scanLineOrdering;
+}
+
+// ReJak: WM_DISPLAYCHANGE refreshes every monitor. Use the active path to
+// detect changes, never as a replacement for DXGI's exact refresh fraction.
+// Windows can report 59940/1000 for a DXGI rate of 60000/1001.
+static bool WIN_ConfirmDesktopRate(SDL_VideoDevice *_this, HMONITOR hMonitor, LPCWSTR deviceName, SDL_DisplayMode *mode)
+{
+    SDL_DisplayModeData *current = mode->internal;
+    DISPLAYCONFIG_PATH_INFO path;
+    if (!WIN_GetMonitorPathInfo(_this->internal, hMonitor, &path, &current->signal) ||
+        !path.targetInfo.targetAvailable || !path.targetInfo.refreshRate.Numerator ||
+        !path.targetInfo.refreshRate.Denominator || !current->signal.pixelRate ||
+        !current->signal.vSyncFreq.Numerator || !current->signal.vSyncFreq.Denominator ||
+        !current->signal.totalSize.cx || !current->signal.totalSize.cy) {
+        return false;
+    }
+    current->target = path.targetInfo;
+    current->has_desktop_timing = true;
+
+    for (int i = 0; i < _this->num_displays; ++i) {
+        const SDL_VideoDisplay *display = _this->displays[i];
+        const SDL_DisplayData *data = display->internal;
+        const SDL_DisplayMode *previous = &display->desktop_mode;
+        const SDL_DisplayModeData *old = previous->internal;
+        if (data->MonitorHandle != hMonitor || SDL_wcscmp(data->DeviceName, deviceName) != 0) {
+            continue;
+        }
+        // WIN_RefreshDisplays marks existing outputs removed until rediscovered.
+        if (data->state != DisplayRemoved || display->fullscreen_active || !old || !old->has_desktop_timing ||
+            previous->w != mode->w || previous->h != mode->h ||
+            previous->refresh_rate_numerator <= 0 || previous->refresh_rate_denominator <= 0 ||
+            old->DeviceMode.dmDisplayFrequency != current->DeviceMode.dmDisplayFrequency ||
+            !WIN_SameDesktopTiming(old, current)) {
+            return false;
+        }
+        mode->refresh_rate_numerator = previous->refresh_rate_numerator;
+        mode->refresh_rate_denominator = previous->refresh_rate_denominator;
+        return true;
+    }
+    return false;
+}
+
 static float WIN_GetSDRWhitePoint(SDL_VideoDevice *_this, HMONITOR hMonitor)
 {
     DISPLAYCONFIG_PATH_INFO path_info;
     SDL_VideoData *videodata = _this->internal;
     float SDR_white_level = 1.0f;
 
-    if (WIN_GetMonitorPathInfo(videodata, hMonitor, &path_info)) {
+    if (WIN_GetMonitorPathInfo(videodata, hMonitor, &path_info, NULL)) {
         /* workarounds for https://github.com/libsdl-org/SDL/issues/11193 */
         struct SDL_DISPLAYCONFIG_SDR_WHITE_LEVEL {
           DISPLAYCONFIG_DEVICE_INFO_HEADER header;
@@ -975,6 +1073,12 @@ bool WIN_SetDisplayMode(SDL_VideoDevice *_this, SDL_VideoDisplay *display, SDL_D
     WIN_LogMonitor(_this, displaydata->MonitorHandle);
 #endif
 
+#ifdef HAVE_DXGI1_6_H
+    // A successful mode switch invalidates the desktop signal snapshot.
+    if (display->desktop_mode.internal) {
+        display->desktop_mode.internal->has_desktop_timing = false;
+    }
+#endif
     EnumDisplaySettingsW(displaydata->DeviceName, ENUM_CURRENT_SETTINGS, &data->DeviceMode);
     WIN_UpdateDisplayMode(_this, displaydata->DeviceName, ENUM_CURRENT_SETTINGS, mode);
     return true;

@@ -42,6 +42,12 @@ struct SDL_DisplayData
 struct SDL_DisplayModeData
 {
     DEVMODEW DeviceMode;
+#ifdef HAVE_DXGI1_6_H
+    // ReJak: Windows timing that accompanied a successful desktop DXGI lookup.
+    bool has_desktop_timing;
+    DISPLAYCONFIG_PATH_TARGET_INFO target;
+    DISPLAYCONFIG_VIDEO_SIGNAL_INFO signal;
+#endif
 };
 
 extern bool WIN_InitModes(SDL_VideoDevice *_this);

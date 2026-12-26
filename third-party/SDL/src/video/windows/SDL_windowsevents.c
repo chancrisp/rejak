@@ -1166,7 +1166,43 @@ static bool DispatchModalLoopMessageHook(HWND *hwnd, UINT *msg, WPARAM *wParam, 
     return false;
 }
 
+// ReJak diagnostics, enabled with REJAK_DISPLAY_TIMING=1 before window registration.
+// Start times use the same clock as the display trace in SDL_windowsmodes.c.
+// Only the operation, timing and message ID are logged, never message parameters.
+static bool WIN_pump_trace_enabled = false;
+
+static Uint64 WIN_PumpTraceStart(void)
+{
+    return WIN_pump_trace_enabled ? SDL_GetTicksNS() : 0;
+}
+
+static void WIN_PumpTraceEnd(Uint64 start, const char *operation, const UINT *message)
+{
+    if (start) {
+        const Uint64 elapsed = SDL_GetTicksNS() - start;
+        if (elapsed >= SDL_MS_TO_NS(8)) {
+            if (message) {
+                SDL_Log("[DISPLAY TIMING] %s message 0x%04X at %.3fms took %.3fms", operation, *message, start / 1.0e6, elapsed / 1.0e6);
+            } else {
+                SDL_Log("[DISPLAY TIMING] %s at %.3fms took %.3fms", operation, start / 1.0e6, elapsed / 1.0e6);
+            }
+        }
+    }
+}
+
+static LRESULT WIN_HandleWindowMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+// PeekMessage() delivers sent messages straight to this procedure without returning
+// them, so this is the only place their IDs can be traced.
 LRESULT CALLBACK WIN_WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    const Uint64 trace_start = WIN_PumpTraceStart();
+    const LRESULT result = WIN_HandleWindowMessage(hwnd, msg, wParam, lParam);
+    WIN_PumpTraceEnd(trace_start, "WIN_WindowProc", &msg);
+    return result;
+}
+
+static LRESULT WIN_HandleWindowMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     SDL_WindowData *data;
     LRESULT returnCode = -1;
@@ -2620,17 +2656,33 @@ void WIN_PumpEvents(SDL_VideoDevice *_this)
 #pragma warning(pop)
 #endif
     int new_messages = 0;
+    Uint64 trace_start;
+
+    const Uint64 pump_trace_start = WIN_PumpTraceStart();
 
     if (_this->internal->gameinput_context) {
+        trace_start = WIN_PumpTraceStart();
         WIN_UpdateGameInput(_this);
+        WIN_PumpTraceEnd(trace_start, "GameInput update", NULL);
     }
 
     if (g_WindowsEnableMessageLoop) {
         SDL_processing_messages = true;
 
-        while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
+        for (;;) {
+            trace_start = WIN_PumpTraceStart();
+            const BOOL has_message = PeekMessage(&msg, NULL, 0, 0, PM_REMOVE);
+            // Sent messages can run before PeekMessage returns the logged message.
+            WIN_PumpTraceEnd(trace_start, has_message ? "PeekMessage returning" : "PeekMessage (empty)", has_message ? &msg.message : NULL);
+            if (!has_message) {
+                break;
+            }
+
             if (g_WindowsMessageHook) {
-                if (!g_WindowsMessageHook(g_WindowsMessageHookData, &msg)) {
+                trace_start = WIN_PumpTraceStart();
+                const bool keep_message = g_WindowsMessageHook(g_WindowsMessageHookData, &msg);
+                WIN_PumpTraceEnd(trace_start, "message hook", &msg.message);
+                if (!keep_message) {
                     continue;
                 }
             }
@@ -2650,8 +2702,13 @@ void WIN_PumpEvents(SDL_VideoDevice *_this)
             WIN_SetMessageTick(msg.time);
 
             // Always translate the message in case it's a non-SDL window (e.g. with Qt integration)
+            trace_start = WIN_PumpTraceStart();
             TranslateMessage(&msg);
+            WIN_PumpTraceEnd(trace_start, "TranslateMessage", &msg.message);
+
+            trace_start = WIN_PumpTraceStart();
             DispatchMessage(&msg);
+            WIN_PumpTraceEnd(trace_start, "DispatchMessage", &msg.message);
 
             // Make sure we don't busy loop here forever if there are lots of events coming in
             if (SDL_TICKS_PASSED(msg.time, end_ticks)) {
@@ -2669,6 +2726,8 @@ void WIN_PumpEvents(SDL_VideoDevice *_this)
 
         SDL_processing_messages = false;
     }
+
+    trace_start = WIN_PumpTraceStart();
 
 #if !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
     /* Windows loses a shift KEYUP event when you have both pressed at once and let go of one.
@@ -2766,6 +2825,9 @@ void WIN_PumpEvents(SDL_VideoDevice *_this)
 #ifdef SDL_PLATFORM_GDK
     GDK_DispatchTaskQueue();
 #endif
+
+    WIN_PumpTraceEnd(trace_start, "post-message input sync", NULL);
+    WIN_PumpTraceEnd(pump_trace_start, "WIN_PumpEvents", NULL);
 }
 
 static int app_registered = 0;
@@ -2855,6 +2917,7 @@ bool SDL_RegisterApp(const char *name, Uint32 style, void *hInst)
         return SDL_SetError("Couldn't register application class");
     }
 
+    WIN_pump_trace_enabled = SDL_GetHintBoolean("REJAK_DISPLAY_TIMING", false);
     app_registered = 1;
     return true;
 }

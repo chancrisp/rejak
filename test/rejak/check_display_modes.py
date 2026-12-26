@@ -29,7 +29,59 @@ class DisplayMode(c.Structure):
         return [getattr(self, key) for key, _ in self._fields_[1:-1]]
 
 
-def scan(path):
+def check_refreshes(sdl, repeats):
+    """Deliver WM_DISPLAYCHANGE to our own hidden SDL window only."""
+    sdl.SDL_CreateWindow.argtypes = [c.c_char_p, c.c_int, c.c_int, c.c_uint64]
+    sdl.SDL_CreateWindow.restype = c.c_void_p
+    sdl.SDL_DestroyWindow.argtypes = [c.c_void_p]
+    sdl.SDL_DestroyWindow.restype = None
+    sdl.SDL_GetWindowProperties.argtypes = [c.c_void_p]
+    sdl.SDL_GetWindowProperties.restype = c.c_uint32
+    sdl.SDL_GetPointerProperty.argtypes = [c.c_uint32, c.c_char_p, c.c_void_p]
+    sdl.SDL_GetPointerProperty.restype = c.c_void_p
+    send = c.windll.user32.SendMessageW
+    send.argtypes = [c.c_void_p, c.c_uint, c.c_size_t, c.c_ssize_t]
+    send.restype = c.c_ssize_t
+
+    def desktops():
+        count = c.c_int()
+        ids = sdl.SDL_GetDisplays(c.byref(count))
+        try:
+            if not ids or count.value <= 0:
+                raise RuntimeError("No active displays")
+            snapshot = []
+            for display in ids[: count.value]:
+                mode = sdl.SDL_GetDesktopDisplayMode(display)
+                if not mode:
+                    raise RuntimeError(sdl.SDL_GetError())
+                snapshot.append((display, mode.contents.values()))
+            return snapshot
+        finally:
+            sdl.SDL_free(ids)
+
+    window = sdl.SDL_CreateWindow(b"ReJak display test", 320, 180, 8)  # SDL_WINDOW_HIDDEN
+    if not window:
+        raise RuntimeError(sdl.SDL_GetError())
+    try:
+        props = sdl.SDL_GetWindowProperties(window)
+        hwnd = sdl.SDL_GetPointerProperty(props, b"SDL.window.win32.hwnd", None)
+        if not hwnd:
+            raise RuntimeError("Missing Windows handle for the test window")
+        initial = desktops()
+        width, height = initial[0][1][1:3]
+        times = []
+        for i in range(repeats):
+            start = time.perf_counter_ns()
+            send(hwnd, 0x007E, 32, width | (height << 16))
+            times.append((time.perf_counter_ns() - start) / 1e6)
+            if desktops() != initial:
+                raise RuntimeError(f"Desktop modes changed during refresh {i + 1}")
+        return times
+    finally:
+        sdl.SDL_DestroyWindow(window)
+
+
+def scan(path, refreshes):
     sdl = c.CDLL(str(path.resolve(strict=True)))
     count_ptr = c.POINTER(c.c_int)
     mode_ptr = c.POINTER(DisplayMode)
@@ -51,8 +103,10 @@ def scan(path):
         raise RuntimeError(sdl.SDL_GetError())
     displays = []
     count = c.c_int()
-    ids = sdl.SDL_GetDisplays(c.byref(count))
+    ids = None
     try:
+        timings = check_refreshes(sdl, refreshes) if refreshes else []
+        ids = sdl.SDL_GetDisplays(c.byref(count))
         if not ids or count.value <= 0:
             raise RuntimeError("No active displays")
         for display in ids[: count.value]:
@@ -74,18 +128,20 @@ def scan(path):
     finally:
         sdl.SDL_free(ids)
         sdl.SDL_Quit()
-    return displays
+    return displays, timings
 
 
-def compare(paths, samples):
+def compare(paths, samples, refreshes):
     # SDL caches the first scan. Start fresh each time, alternating build order.
     reference = None
     times = [[], []]
+    refresh_times = [[], []]
     for i in range(samples):
         for build in (i % 2, 1 - i % 2):
-            data = json.loads(subprocess.check_output(
-                [sys.executable, __file__, "--scan", str(paths[build])]
+            data, timings = json.loads(subprocess.check_output(
+                [sys.executable, __file__, "--scan", str(paths[build]), "--refreshes", str(refreshes)]
             ))
+            refresh_times[build].extend(timings)
             modes = [row[:3] for row in data]
             if reference is None:
                 reference = modes
@@ -95,6 +151,9 @@ def compare(paths, samples):
     for i, (_, _, modes) in enumerate(reference):
         old, new = [statistics.median(sample[i] for sample in run) for run in times]
         print(f"Display {i + 1} matched all {len(modes)} modes. Median {old:.2f} -> {new:.2f} ms")
+    if refreshes:
+        old, new = map(statistics.median, refresh_times)
+        print(f"{samples * refreshes} desktop refreshes per build matched. Median {old:.2f} -> {new:.2f} ms")
 
 
 if __name__ == "__main__":
@@ -102,12 +161,16 @@ if __name__ == "__main__":
     parser.add_argument("libraries", type=Path, nargs="*", metavar="SDL3.dll")
     parser.add_argument("--scan", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--samples", type=int, default=3)
+    parser.add_argument("--refreshes", type=int, default=0,
+                        help="Simulate this many display notifications per sample in a hidden window")
     args = parser.parse_args()
     if sys.platform != "win32":
         parser.error("This check requires Windows")
+    if args.refreshes < 0:
+        parser.error("Refresh count cannot be negative")
     if args.scan:
-        print(json.dumps(scan(args.scan)))
+        print(json.dumps(scan(args.scan, args.refreshes)))
     elif len(args.libraries) != 2 or args.samples < 1:
         parser.error("Supply the original DLL, the updated DLL and a positive sample count")
     else:
-        compare(args.libraries, args.samples)
+        compare(args.libraries, args.samples, args.refreshes)
