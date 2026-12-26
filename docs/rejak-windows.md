@@ -508,7 +508,17 @@ The table uses uninterrupted intervals from scripted Windows runs at 2560 × 144
 
 On Sentinel Beach, start near (−145, 1, −388) m with the same clock setup. Swim toward −Z from tick 90 to 1100. Hold Square from 390 to 885 and Cross from 1005 to 1100. Center the stick until 1440, swim toward +X until 1800, then head toward +Z. Hold Cross from 1995 to 2070 to jump toward shore.
 
-Before the changes, both rates cleared the water, landed back in it, swam into the shallows, waded and walked onto dry sand. Jump height above takeoff was 5.05 m at 60 FPS and 5.06 m at 120 FPS. The jump and shore transitions had no timing gaps. The full beach route was not repeated after the fixes.
+After the dive and rise fixes, both rates completed the beach route through reentry, wading and walking onto sand. These runs had timing gaps. On some ocean landings at both rates, the game briefly selected the walking animation for one update before resuming the swim stroke. This remains unchanged.
+
+### Water visibility and shore jumps
+
+At 120 FPS, [the water effects](../goal_src/jak1/engine/common-obs/water.gc) used to produce twice as many bubbles. Bubble, ripple and wake counts now scale with elapsed game time, capped at one 60 Hz update. One-shot splashes keep their original settings. For these checks, start counting 220 ticks after entering the swimming stance.
+
+* **Spider Cave.** From the pool start above, center the stick, hold Square from tick 90 to 1080 and press Cross from 1980 to 2030 and again from 2640 to 2730. Count successful allocations for particle IDs 110 and 111 from tick 700 to 1000. In that second, 120 FPS went from 48 small and 12 large bubbles to 24 and 6, matching 60 FPS.
+* **Resurfacing.** At a wave crest, the upward bob could lift Jak out of the pool's collision volume. At 120 FPS he briefly stood and waded in deep water before he could swim again. The game now checks whether he would still be inside the pool without the upward bob. Both rates stayed in the swimming stance until the second Cross press, then cleared the water and returned to swimming. The 120 FPS replay missed one update at tick 1745, outside the particle and resurfacing checks.
+* **Sentinel Beach.** Repeat the beach route, press Cross again from tick 3190 to 3280 and center the stick at 3580. The first jump rose 5.05 m at 60 FPS and 5.06 m at 120 FPS. The second rose 5.01 m at both rates and landed directly on sand. The camera reached 90% of its underwater blend at tick 565 and returned below 10% at 1060 at both rates. Camera tuning is unchanged.
+
+Both shore-jump runs passed every input and frame timing check, covering 752 samples at 60 FPS and 1,504 at 120 FPS. Across 13 scripted Faithful sessions with the Original camera distance, isolated saves and muted audio, five passed the full timing checks. Seven had timing gaps. One repeat reached the test time limit and is excluded. The final safeguard for pools that become electrified after entry was compiled and checked offline. The hazard cycle was not playtested.
 
 ### Zoomer steering and tipping platforms
 

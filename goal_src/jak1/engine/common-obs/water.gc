@@ -569,7 +569,11 @@
 
 (defmethod water-control-method-10 ((this water-control))
   (with-pp
-    (let ((s5-0 (-> this flag)))
+    ;; og:preserve-this These effects launch every update. Scale their counts
+    ;; by elapsed time, capped at one 60 Hz step to avoid bursts on slow frames.
+    ;; The particle queue requires the launch rate itself to stay at 1.0.
+    (let ((s5-0 (-> this flag))
+          (particle-step (fmin 1.0 (-> *display* time-adjust-ratio))))
       (cond
         ((not (logtest? (-> this flag) (water-flag active)))
          (logclear! (-> this flag) (water-flag touch-water wading swimming under-water head-under-water bouncing jump-out)))
@@ -626,16 +630,20 @@
                       (f28-0 (vector-xz-length (-> this process root transv))))
                   (set! (-> *part-id-table* 118 init-specs 4 initial-valuef) (+ 24576.0 f30-1))
                   (set! (-> *part-id-table* 118 init-specs 19 initial-valuef) (+ 49152.0 f30-1))
-                  (set! (-> *part-id-table* 118 init-specs 1 initial-valuef) (* 0.0000036621095 f28-0))
+                  (set! (-> *part-id-table* 118 init-specs 1 initial-valuef) (* 0.0000036621095 f28-0 particle-step))
                   (set! (-> *part-id-table* 118 init-specs 2 initial-valuef) (/ f28-0 10))
                   (set! (-> *part-id-table* 118 init-specs 13 initial-valuef) 0.7111111)
                   (launch-particles :system *sp-particle-system-3d* (-> *part-id-table* 118) s4-0)
-                  (set! (-> *part-id-table* 121 init-specs 1 initial-valuef) (* 0.000004150391 f28-0))
+                  (set! (-> *part-id-table* 121 init-specs 1 initial-valuef) (* 0.000004150391 f28-0 particle-step))
+                  (set! (-> *part-id-table* 121 init-specs 1 random-rangef) (* 0.4 particle-step))
                   (set! (-> *part-id-table* 121 init-specs 18 initial-valuef) f30-1)
                   (launch-particles :system *sp-particle-system-3d* (-> *part-id-table* 121) s4-0)
                   (when (< f28-0 4096.0)
+                    (set! (-> *part-id-table* 112 init-specs 1 initial-valuef) (* 0.05 particle-step))
                     (set! (-> *part-id-table* 112 init-specs 4 random-rangef) (-> this ripple-size))
                     (launch-particles :system *sp-particle-system-3d* (-> *part-id-table* 112) s4-0)
+                    (set! (-> *part-id-table* 115 init-specs 1 initial-valuef) (* 0.04 particle-step))
+                    (set! (-> *part-id-table* 115 init-specs 1 random-rangef) (* 0.03 particle-step))
                     (launch-particles :system *sp-particle-system-3d* (-> *part-id-table* 115) s4-0))))
               (if (< (-> this top 1 y) (-> this height)) (create-splash this 0.2 s4-0 1 (-> this process root transv)))))
            (else (logior! (-> this flag) (water-flag head-under-water))))
@@ -644,9 +652,11 @@
                   (s4-1 (vector<-cspace! (new 'stack-no-clear 'vector) (-> this process node-list data v1-124))))
              (set! (-> *part-id-table* 110 init-specs 16 initial-valuef) (-> this surface-height))
              (set! (-> *part-id-table* 110 init-specs 1 initial-valuef)
-                   (+ (lerp-scale 12.0 0.4 (the float (- (current-time) (-> this enter-water-time))) 0.0 600.0)
-                      (* 0.00012207031 (vector-xz-length (-> this process root transv)))))
+                   (* particle-step
+                      (+ (lerp-scale 12.0 0.4 (the float (- (current-time) (-> this enter-water-time))) 0.0 600.0)
+                         (* 0.00012207031 (vector-xz-length (-> this process root transv))))))
              (launch-particles (-> *part-id-table* 110) s4-1)
+             (set! (-> *part-id-table* 111 init-specs 1 initial-valuef) (* 0.1 particle-step))
              (set! (-> *part-id-table* 111 init-specs 16 initial-valuef) (-> this surface-height))
              (launch-particles (-> *part-id-table* 111) s4-1)))
          (let ((f30-3 (- (+ (-> this base-height) (-> this ocean-offset) (-> this bob-offset) (-> this align-offset)) (-> this swim-height))))
@@ -934,11 +944,29 @@
   0
   (none))
 
+;; og:preserve-this At a wave crest, the resurfacing bob can lift a swimmer
+;; above the pool volume for a frame. Retest without that lift so the game
+;; doesn't briefly switch to standing and then wading in deep water.
+(defun water-vol-contains-target? ((pool water-vol) (player target))
+  (let ((pos (-> player control trans))
+        (water (-> player water)))
+    (or (point-in-vol? (-> pool vol) pos)
+        (and (logtest? (-> water flag) (water-flag swimming))
+             (logtest? (-> water flag) (water-flag use-ripple-offset))
+             (not (logtest? (-> water flag) (water-flag jump-out deadly tar mud dark-eco lava)))
+             ;; Sunken City can electrify the pool after the swimmer enters.
+             (not (logtest? (-> pool flag) (water-flag deadly)))
+             (logtest? (-> player control status) (cshape-moving-flags on-water))
+             (> (-> water bob-offset) 0.0)
+             (point-in-vol? (-> pool vol)
+                            (vector--float*! (new 'stack-no-clear 'vector) pos *up-vector* (-> water bob-offset)))))))
+
 (defmethod update! ((this water-vol))
   (cond
     ((handle->process (-> this target))
      (cond
-       ((not (point-in-vol? (-> this vol) (-> (the-as target (-> this target process 0)) control trans))) (on-exit-water this))
+       ((not (water-vol-contains-target? this (the-as target (-> this target process 0))))
+        (on-exit-water this))
        (else
         (let ((v1-15 (-> (the-as target (-> this target process 0)) water)))
           (when (and (logtest? (water-flag deadly) (-> this flag))
