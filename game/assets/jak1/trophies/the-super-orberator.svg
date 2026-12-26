@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="224" height="224">
+  <title>The Super Orberator</title>
+  <defs>
+    <!-- Simplified cuts stay open where the orbs overlap at menu scale. -->
+    <g id="orb">
+      <path fill="#281519" d="M59 4Q77 1 96 34L105 57L107 81Q105 113 73 122Q29 128 20 86Q15 40 47 10Z"/>
+      <path fill="#b24320" d="M59 10Q76 8 89 34L98 57L100 77Q99 105 74 115Q43 121 29 91L26 65Q31 27 59 10Z"/>
+      <path fill="#ed7726" d="M26 73Q28 26 59 10Q84 12 87 62Q85 105 50 104L32 95Z"/>
+      <path fill="#ffbe48" d="M30 54Q44 12 62 10Q82 12 75 39L69 45L71 39L55 50Z"/>
+      <path fill="#ffe398" d="M35 43Q48 13 64 13L62 21L50 26L54 27L44 42Z"/>
+      <path fill="#35181b" d="M25 49Q64 35 99 47L104 80Q70 69 24 85Z"/>
+      <path fill="#ffb738" d="M29 55Q58 43 97 52L99 72Q63 65 24 78Z"/>
+      <path fill="#381a1c" fill-rule="evenodd" d="M33 59L53 51L44 64L49 68L32 72L39 62ZM52 59L65 49L78 60L65 68ZM60 59L65 62L70 59L65 55ZM77 51L94 54L88 59L97 68L80 65L83 60Z"/>
+      <path fill="#ffd865" d="M30 84L65 77L46 84L38 92Z"/>
+      <path fill="#70221b" d="M53 111Q85 111 95 80Q98 119 53 111Z"/>
+    </g>
+  </defs>
+  <!-- The last cache spills from a hinged carved box. -->
+  <path fill="#27151c" d="M8 80L5 38L24 17L100 9L120 26L113 87Z"/>
+  <path fill="#ad4b29" d="M12 61L10 41L24 26L95 17L115 28L109 65Z"/>
+  <path fill="#ffc858" d="M11 43L10 34L23 18L101 11L116 28L100 20L31 27L23 35L23 59Z"/>
+  <path fill="#ffeb9f" d="M14 34L24 19L92 13L32 22L25 32Z"/>
+  <path fill="#47212a" d="M19 54L28 35L96 23L106 32L105 65L21 77Z"/>
+  <use xlink:href="#orb" transform="translate(23 0) scale(.57) rotate(-9 64 64)"/>
+  <use xlink:href="#orb" transform="translate(61 16) scale(.57) rotate(27 64 64)"/>
+  <use xlink:href="#orb" transform="translate(1 26) scale(.56) rotate(-29 64 64)"/>
+  <path fill="#2b151e" d="M4 60L70 71L125 51L116 105L74 122L15 111Z"/>
+  <path fill="#b94b22" d="M11 67L69 77L70 116L21 107ZM76 77L119 59L111 101L77 115Z"/>
+  <path fill="#803122" d="M77 86L115 70L112 99L78 110ZM29 88L69 90L66 101L34 101Z"/>
+  <path fill="#ffb32f" d="M11 66L70 76L119 59L117 68L77 84L77 115L67 117L66 84L22 76L27 107L18 106ZM104 74L115 69L109 102L100 106Z"/>
+  <path fill="#ffef91" d="M10 66L69 76L68 80L19 72L19 83Z"/>
+  <path fill="#28191c" d="M30 73L57 77L59 101L45 111L30 98Z"/>
+  <path fill="#ffcc4e" d="M35 79L52 82L54 98L45 104L36 96Z"/>
+  <path fill="#532323" d="M42 85L49 87L46 97L40 93Z"/>
+  <path fill="#ffefb0" d="M8 21L4 9L18 19ZM108 12L118 4L116 15ZM97 11L99 4L104 7Z"/>
+</svg>

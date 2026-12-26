@@ -257,6 +257,13 @@
   (label cfg-50)
   this)
 
+;; og:preserve-this Local trophies for collectable totals.
+(defun earn-milestone-trophy ((info game-info) (previous-total float) (total float) (milestone float) (trophy pc-trophy-id))
+  "Earn the trophy if this pickup took the live game's total from below the milestone to at or past it."
+  (when (and (< previous-total milestone) (>= total milestone) (= info *game-info*) (= (-> info mode) 'play))
+    (pc-earn-trophy trophy))
+  (none))
+
 (defmethod adjust ((this game-info) (item symbol) (amount float) (source handle))
   "Adjust the number of items by amount."
   (case item
@@ -281,9 +288,9 @@
                ;; og:preserve-this Count pickups across the threshold, even a batch from a chest.
                (let ((previous-total (-> this money-total)))
                  (+! (-> this money-total) amount)
-                 (when (and (< previous-total 100.0) (>= (-> this money-total) 100.0)
-                            (= this *game-info*) (= (-> this mode) 'play))
-                   (pc-earn-trophy (pc-trophy-id the-orbist))))
+                 (earn-milestone-trophy this previous-total (-> this money-total) 100.0 (pc-trophy-id the-orbist))
+                 (earn-milestone-trophy this previous-total (-> this money-total) 1000.0 (pc-trophy-id the-orberator))
+                 (earn-milestone-trophy this previous-total (-> this money-total) 2000.0 (pc-trophy-id the-super-orberator)))
                ;; if we have all the money in our level, display the all orbs graphic
                (if (= (-> this money-per-level level-idx) (-> (get-game-count level-idx) money-count)) (activate-orb-all level-idx)))))))
      ;; increment our current money count
@@ -298,8 +305,15 @@
          (set! (-> this fuel-cell-deaths) 0)
          (set-time! (-> this fuel-cell-pickup-time))
          (set-time! (-> this fuel-cell-time s5-1))
-         ;; increment power cells!
-         (+! (-> this fuel) 1.0)
+         ;; og:preserve-this Only count cells handed over by an actor (the cell itself, or its giver as a fallback).
+         ;; Speedrun setup, the progress menu cheat and the debug menu send this from plain processes.
+         (let ((proc (handle->process source))
+               (previous-total (-> this fuel)))
+           (+! (-> this fuel) 1.0)
+           (when (and proc (type-type? (-> proc type) process-drawable))
+             (earn-milestone-trophy this previous-total (-> this fuel) 25.0 (pc-trophy-id power-lunch))
+             (earn-milestone-trophy this previous-total (-> this fuel) 50.0 (pc-trophy-id power-chords))
+             (earn-milestone-trophy this previous-total (-> this fuel) 101.0 (pc-trophy-id maximum-power))))
          ;; mark as completed
          (logior! (-> this task-perm-list data s5-1 status) (entity-perm-status real-complete))
          ;; unused.
@@ -322,10 +336,12 @@
              ;; valid fly index
              ;; increment total if we haven't collected it before
              (when (not (logtest? buzz-bits (ash 1 buzz-index)))
-               (+! (-> this buzzer-total) 1.0)
                ;; og:preserve-this Only count a newly rescued Scout Fly.
-               (when (and (= (-> this buzzer-total) 28.0) (= this *game-info*) (= (-> this mode) 'play))
-                 (pc-earn-trophy (pc-trophy-id buzzin))))
+               (let ((previous-total (-> this buzzer-total)))
+                 (+! (-> this buzzer-total) 1.0)
+                 (earn-milestone-trophy this previous-total (-> this buzzer-total) 28.0 (pc-trophy-id buzzin))
+                 (earn-milestone-trophy this previous-total (-> this buzzer-total) 49.0 (pc-trophy-id buzzed))
+                 (earn-milestone-trophy this previous-total (-> this buzzer-total) 112.0 (pc-trophy-id totally-buzzed-out))))
              ;; set the updated bits
              (let ((t9-10 (method-of-object ctrl save-reminder)))
                (set! buzz-bits (logior buzz-bits (ash 1 buzz-index)))

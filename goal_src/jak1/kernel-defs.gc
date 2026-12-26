@@ -445,7 +445,14 @@
   :type int32
   (open-sez-me 1)
   (the-orbist 2)
-  (buzzin 3))
+  (buzzin 3)
+  (power-lunch 4)
+  (power-chords 5)
+  (maximum-power 6)
+  (buzzed 7)
+  (totally-buzzed-out 8)
+  (the-orberator 9)
+  (the-super-orberator 10))
 
 (define-extern pc-earn-trophy (function pc-trophy-id none))
 

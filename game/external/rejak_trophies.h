@@ -11,7 +11,19 @@
 namespace rejak::trophies {
 
 // These values are stored on disk. Never renumber or reuse them.
-enum class Id : int { OpenSezMe = 1, TheOrbist = 2, Buzzin = 3, Count };
+enum class Id : int {
+  OpenSezMe = 1,
+  TheOrbist = 2,
+  Buzzin = 3,
+  PowerLunch = 4,
+  PowerChords = 5,
+  MaximumPower = 6,
+  Buzzed = 7,
+  TotallyBuzzedOut = 8,
+  TheOrberator = 9,
+  TheSuperOrberator = 10,
+  Count
+};
 
 /*!
  * Record a trophy. Unknown ids and trophies this edition already has are ignored. The first call

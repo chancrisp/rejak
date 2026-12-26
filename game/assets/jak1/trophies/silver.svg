@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="224" height="224">
+  <title>Silver</title>
+  <!-- Wide ears and a stepped foot keep the silhouette readable beside the title. -->
+  <path fill="#1d1825" fill-rule="evenodd" d="M20 12L106 9L105 23L125 21L118 52L95 67L75 80L75 95L99 101L102 120L25 122L29 101L52 96L51 81L32 67L9 53L3 25L24 24ZM20 38L23 45L30 50L26 38ZM101 36L98 49L105 44L109 35Z"/>
+  <path fill="#aac4d6" d="M30 30L10 30L14 51L36 62L31 55L19 47L16 35L32 35ZM98 28L119 26L114 49L92 62L97 54L109 46L114 32L98 34Z"/>
+  <path fill="#577395" d="M27 19L101 14L92 55L70 76L55 76L35 55Z"/>
+  <path fill="#a4c1d4" d="M30 22L89 19L79 52L62 74L39 53Z"/>
+  <path fill="#e2f6f2" d="M34 23L68 24L50 48L63 42L55 65L43 54Z"/>
+  <path fill="#fffef3" d="M36 28L53 28L43 46Z"/>
+  <path fill="#354061" d="M29 20L99 18L99 24L31 31ZM70 68L90 49L85 59Z"/>
+  <path fill="#eef9f8" d="M25 16L103 13L101 20L27 23ZM57 78L70 78L72 98L87 101L43 104L55 98Z"/>
+  <path fill="#6589a3" d="M65 79L70 79L71 96L87 101L61 102L66 96ZM34 105L94 103L96 115L31 116Z"/>
+  <path fill="#d8efee" d="M33 105L91 102L80 108L52 109L45 115L31 116Z"/>
+</svg>

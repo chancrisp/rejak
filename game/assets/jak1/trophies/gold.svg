@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="224" height="224">
+  <title>Gold</title>
+  <!-- High flared handles, a deep bowl and a gold double lip. -->
+  <path fill="#281521" fill-rule="evenodd" d="M19 6L108 5L106 18L125 13L121 45L93 64L87 72L75 81L75 93L98 99L102 121L25 123L28 100L50 94L51 82L35 67L7 46L3 16L21 19ZM18 32L20 40L30 47L26 32ZM102 31L98 46L109 37L111 29Z"/>
+  <path fill="#ffc532" d="M31 25L8 21L12 44L35 60L32 52L17 41L14 28L30 31ZM99 24L120 19L117 42L93 59L97 51L112 39L115 26L96 29Z"/>
+  <path fill="#d87916" d="M27 10L103 10L94 50L84 67L71 77L57 77L37 57Z"/>
+  <path fill="#ffc322" d="M31 22L95 19L81 56L64 73L43 58Z"/>
+  <path fill="#fff190" d="M34 23L65 25L53 40L57 52L71 65L60 69L43 55Z"/>
+  <path fill="#fffbe1" d="M36 25L52 26L45 43Z"/>
+  <path fill="#8d3d14" d="M28 17L102 14L99 23L31 26ZM82 64L94 41L90 56L76 71Z"/>
+  <path fill="#ffe154" d="M23 11L104 9L103 17L26 19ZM56 79L71 78L73 96L90 102L38 103L54 95Z"/>
+  <path fill="#fff6a5" d="M23 11L100 9L26 15ZM56 81L63 81L60 96L44 100Z"/>
+  <path fill="#a44a14" d="M65 81L71 80L72 94L86 99L63 100L67 95ZM33 104L94 102L97 116L30 118Z"/>
+  <path fill="#ffd12c" d="M33 104L94 102L93 109L65 110L58 116L30 117Z"/>
+  <path fill="#ffef96" d="M34 104L81 104L44 109L32 115Z"/>
+</svg>

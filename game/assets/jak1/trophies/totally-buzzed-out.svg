@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="224" height="224">
+  <title>Totally Buzzed Out!</title>
+  <defs>
+    <!-- Stubby high-contrast wings and a red wind-up body for the smaller swarm. -->
+    <g id="fly">
+      <path fill="#26151e" d="M46 55L20 27L24 14L38 11L50 19L62 42L82 15L103 11L116 23L111 40L85 56L114 53L117 67L91 74Z"/>
+      <path fill="#80d4d7" d="M51 48L25 26L30 17L43 21ZM68 48L89 18L105 17L109 27L102 37ZM84 63L111 57L109 64L97 68Z"/>
+      <path fill="#fff1b7" d="M49 40L30 25L29 18L40 17ZM72 42L89 18L106 17L104 25L95 24Z"/>
+      <path fill="#26151e" d="M31 57L14 47L17 37L24 36L37 50L71 39L92 55L96 58L115 64L125 91L99 97L84 92L63 100L37 105L13 97L5 76L14 64Z"/>
+      <path fill="#ffb42f" d="M87 76L99 65L111 71L117 86L100 90L90 87Z"/>
+      <path fill="#fff088" d="M96 69L106 71L114 82L95 83ZM19 43L22 39L28 46L21 47Z"/>
+      <path fill="#ba2623" d="M13 72Q28 35 68 44L86 56L76 83L53 96L21 94Z"/>
+      <path fill="#ff5930" d="M19 63Q43 32 75 49L67 60L70 60L63 77L50 53Z"/>
+      <path fill="#ffe9a1" d="M28 55Q41 40 66 47L54 49L58 51Z"/>
+      <path fill="#281720" d="M72 88L77 64L89 52L100 62L85 94L84 102L99 111L94 118L74 107ZM8 75Q13 52 44 53Q73 55 66 82L52 100L49 114L25 117L28 109L40 106L17 100Z"/>
+      <path fill="#ffb340" d="M78 87L83 64L90 59L93 64L84 76ZM79 94L83 104L95 113L79 107ZM32 112L45 106L48 99L46 111Z"/>
+      <path fill="#df7526" d="M13 75Q23 52 50 60Q70 71 50 92Q21 107 13 83Z"/>
+      <path fill="#ffdf77" d="M13 80Q18 56 45 59L27 72L23 93Z"/>
+      <path fill="#241a22" d="M20 76Q32 55 53 67Q68 82 39 94Q17 98 20 76Z"/>
+      <path fill="#278596" d="M26 80Q34 63 50 71Q58 87 35 88L26 85Z"/>
+      <path fill="#57e4d6" d="M25 80L34 70L49 71L36 83L29 85Z"/>
+      <path fill="#fff2bd" d="M29 78L37 70L43 71L36 79Z"/>
+    </g>
+  </defs>
+  <!-- Two small scouts peel away behind the leader. -->
+  <path fill="#ffbc39" d="M9 64L38 75L16 72ZM28 18L19 5L31 11ZM53 4L53 16L46 8ZM93 22L120 7L112 20ZM96 89L121 71L116 82ZM94 101L122 95L113 103ZM19 96L6 109L9 98Z"/>
+  <use xlink:href="#fly" transform="translate(2 11) scale(.425) rotate(-17 64 64)"/>
+  <use xlink:href="#fly" transform="translate(68 2) scale(.445) rotate(18 64 64)"/>
+  <path fill="#f6e89b" d="M9 121L29 103L48 108L36 116L39 111ZM89 104L118 117L98 115L103 121Z"/>
+  <use xlink:href="#fly" transform="translate(10 36) scale(.75) rotate(-6 64 64)"/>
+</svg>

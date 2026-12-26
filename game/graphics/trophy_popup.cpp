@@ -18,11 +18,40 @@
 namespace rejak {
 namespace {
 
-// Index zero is the tier artwork. The three prototype trophies are all bronze.
-constexpr const char* ICONS[] = {"bronze.png", "open-sez-me.png", "the-orbist.png", "buzzin.png"};
-constexpr const char* TITLES[] = {"", "Open Sez Me", "The Orbist", "Buzzin'"};
-static_assert(std::size(ICONS) == static_cast<int>(trophies::Id::Count));
-static_assert(std::size(TITLES) == std::size(ICONS));
+using trophies::Id;
+enum class Tier { Bronze, Silver, Gold };
+constexpr const char* CUPS[] = {"bronze.png", "silver.png", "gold.png"};
+
+struct TrophyInfo {
+  Id id;
+  const char* title;
+  const char* icon;
+  Tier tier;
+};
+
+constexpr TrophyInfo TROPHIES[] = {
+    {Id::OpenSezMe, "Open Sez Me", "open-sez-me.png", Tier::Bronze},
+    {Id::TheOrbist, "The Orbist", "the-orbist.png", Tier::Bronze},
+    {Id::Buzzin, "Buzzin'", "buzzin.png", Tier::Bronze},
+    {Id::PowerLunch, "Power Lunch", "power-lunch.png", Tier::Bronze},
+    {Id::PowerChords, "Power Chords", "power-chords.png", Tier::Silver},
+    {Id::MaximumPower, "Maximum Power!", "maximum-power.png", Tier::Gold},
+    {Id::Buzzed, "Buzzed", "buzzed.png", Tier::Silver},
+    {Id::TotallyBuzzedOut, "Totally Buzzed Out!", "totally-buzzed-out.png", Tier::Gold},
+    {Id::TheOrberator, "The Orberator", "the-orberator.png", Tier::Silver},
+    {Id::TheSuperOrberator, "The Super Orberator", "the-super-orberator.png", Tier::Gold},
+};
+
+// Persistent IDs start at one. Reject missing or reordered entries at compile time.
+static_assert([] {
+  for (size_t i = 0; i < std::size(TROPHIES); ++i) {
+    if (static_cast<size_t>(TROPHIES[i].id) != i + 1 ||
+        static_cast<size_t>(TROPHIES[i].tier) >= std::size(CUPS)) {
+      return false;
+    }
+  }
+  return std::size(TROPHIES) + 1 == static_cast<size_t>(Id::Count);
+}());
 constexpr double SHOW_SECONDS = 4.0;
 
 std::vector<u8> read_asset(const fs::path& path) {
@@ -97,11 +126,16 @@ TrophyPopup::TrophyPopup() {
   const auto bundled = file_util::get_jak_project_dir() / "game/assets/jak1/trophies";
   GLint previous;
   glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
+  const auto icon = [&](const char* name) {
+    const auto custom = load_icon(local / name);
+    return custom ? custom : load_icon(bundled / name);
+  };
+  static_assert(std::tuple_size_v<decltype(m_cups)> == std::size(CUPS));
+  for (size_t i = 0; i < m_cups.size(); ++i) {
+    m_cups[i] = icon(CUPS[i]);
+  }
   for (size_t i = 0; i < m_icons.size(); ++i) {
-    m_icons[i] = load_icon(local / ICONS[i]);
-    if (!m_icons[i]) {
-      m_icons[i] = load_icon(bundled / ICONS[i]);
-    }
+    m_icons[i] = icon(TROPHIES[i].icon);
   }
   glBindTexture(GL_TEXTURE_2D, previous);
   m_sound = load_sound(local / "unlock.wav");
@@ -112,6 +146,7 @@ TrophyPopup::TrophyPopup() {
 
 TrophyPopup::~TrophyPopup() {
   glDeleteTextures(m_icons.size(), m_icons.data());
+  glDeleteTextures(m_cups.size(), m_cups.data());
 }
 
 void TrophyPopup::draw() {
@@ -127,23 +162,24 @@ void TrophyPopup::draw() {
     }
     m_started = now;
     snd::play_ui_sound(m_sound);
-    lg::info("ReJak trophy earned: {}", TITLES[static_cast<int>(*m_current)]);
+    lg::info("ReJak trophy earned: {}", TROPHIES[static_cast<size_t>(*m_current) - 1].title);
   }
 
   // A foreground draw list adds no input targets and works with the debug menu closed.
   auto* list = ImGui::GetForegroundDrawList();
-  const auto id = static_cast<int>(*m_current);
+  const auto index = static_cast<size_t>(*m_current) - 1;
+  const auto& trophy = TROPHIES[index];
   const double elapsed = now - m_started;
   const float opacity =
       std::clamp(std::min((elapsed + 0.02) / 0.14, (SHOW_SECONDS - elapsed) / 0.3), 0.0, 1.0);
   const float scale = std::min(viewport.x / 960.f, viewport.y / 720.f);
   const float height = 72;
 
-  // Custom artwork takes the main slot and moves the tier cup beside the title. Otherwise the cup
-  // fills the main slot.
-  const unsigned art = m_icons[id] ? m_icons[id] : m_icons[0];
-  const unsigned tier = m_icons[id] ? m_icons[0] : 0;
-  const float art_size = m_icons[id] ? 56 : 48;
+  // If the illustration is unavailable, show its own tier cup in the main slot.
+  const unsigned cup = m_cups[static_cast<size_t>(trophy.tier)];
+  const unsigned art = m_icons[index] ? m_icons[index] : cup;
+  const unsigned tier = m_icons[index] ? cup : 0;
+  const float art_size = m_icons[index] ? 56 : 48;
   const float art_left = (height - art_size) / 2;
   const float tier_size = 22;
   const float left = art ? art_left + art_size + 12 : 18;
@@ -156,7 +192,7 @@ void TrophyPopup::draw() {
     return font->CalcTextSizeA(font_size, FLT_MAX, 0.f, text).x / scale;
   };
   const float width =
-      std::max(left + text_width(MESSAGE), title_left + text_width(TITLES[id])) + 18;
+      std::max(left + text_width(MESSAGE), title_left + text_width(trophy.title)) + 18;
   const float x = viewport.x - (width + 34) * scale;
   const float y = 32 * scale;
   auto pos = [&](float dx, float dy) {
@@ -181,7 +217,7 @@ void TrophyPopup::draw() {
   image(art, art_left, art_left, art_size);
   image(tier, left, 37, tier_size);
   line(left, 14, MESSAGE);
-  line(title_left, 38, TITLES[id]);
+  line(title_left, 38, trophy.title);
 }
 
 }  // namespace rejak

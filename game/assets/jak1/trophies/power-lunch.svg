@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="224" height="224">
+  <title>Power Lunch</title>
+  <defs>
+    <!-- A copper rotor with three swept vanes around a yellow core. -->
+    <g id="cell">
+      <path fill="#2d1719" d="M49 4L80 5L97 16L83 22Q110 34 111 59L122 56L117 85L97 109L95 96Q77 115 50 110L47 122L20 106L6 76L17 78Q9 45 37 26L27 19Z"/>
+      <path fill="#b9531e" d="M19 62Q24 15 69 18Q107 22 106 62Q104 108 61 106Q20 104 19 62Z"/>
+      <path fill="#ffac2b" d="M20 61Q25 14 73 19L90 29L81 26L65 35L35 63L28 82L23 74Z"/>
+      <path fill="#2d1719" d="M28 60Q34 22 72 28Q100 34 97 67Q93 97 60 97Q27 93 28 60Z"/>
+      <path fill="#ee7922" d="M36 18L51 9L80 10L87 15L69 19L57 36L43 31L48 21ZM116 64L112 84L101 98L98 83L82 73L88 57L104 73ZM43 115L24 103L14 83L32 89L45 76L58 90L41 99Z"/>
+      <path fill="#ffe680" d="M36 18L53 8L80 10L74 13L53 15L43 30L47 21ZM116 64L112 81L104 78ZM16 85L33 90L44 79L46 88L32 95Z"/>
+      <path fill="#78321e" d="M48 110L42 99L59 89L52 81L41 94ZM103 88L85 76L89 66L100 79ZM53 33L66 20L60 32Z"/>
+      <path fill="#ffad18" stroke="#2d1719" stroke-width="5" d="M36 61Q42 33 68 37Q92 42 89 66Q86 91 59 89Q33 86 36 61Z"/>
+      <path fill="#ffe638" d="M39 60Q44 37 68 39Q88 48 83 63L80 58L74 77L55 81L43 71Z"/>
+      <path fill="#fffac0" d="M42 64L49 48L69 42L58 49L70 50L49 61L46 71Z"/>
+      <path fill="#fffaeb" d="M54 58L70 51L62 61L72 60L53 76L59 64Z"/>
+    </g>
+  </defs>
+  <!-- A broad leaf folded around a single cell. -->
+  <path fill="#201825" d="M57 112L26 116L31 110L13 100L5 64L34 79L102 75L125 57L120 92L106 105L102 101L88 116L64 112L48 125L37 122Z"/>
+  <path fill="#458853" d="M17 96L11 73L44 90L88 91L119 67L112 92L105 88L88 110L70 108L49 120L58 104Z"/>
+  <use xlink:href="#cell" transform="translate(12 0) scale(.83)"/>
+  <path fill="#201825" d="M9 72L33 85L61 103L92 83L115 82L84 107L58 113L33 108Z"/>
+  <path fill="#97c94a" d="M11 76L24 84L28 93L27 85L56 105L49 105L26 97L39 104L23 105ZM62 105L83 91L85 96L90 86L112 83L88 101Z"/>
+  <path fill="#eced84" d="M61 106L81 94L69 104L99 91L68 109L46 121ZM14 78L54 104L23 91Z"/>
+</svg>
