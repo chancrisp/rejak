@@ -297,9 +297,13 @@
                 (let ((v1-10 buzz-idx))
                   (cond
                     ((zero? v1-10)
-                     ;; vibration motor 0 only has on/off. This pulses it to approximate
-                     ;; an analog control
-                     (set! (-> pad direct buzz-idx) (logand (ash (-> pad buzz-val buzz-idx) (- (logand (get-integral-current-time) 7))) 1)))
+                     ;; Motor 0 is binary. At high FPS, advance its pulse pattern
+                     ;; every five ticks of the 300 Hz clock, as at 60 FPS.
+                     (let ((pulse-frame (if (> (-> *pc-settings* target-fps) 60)
+                                           (/ (the-as int (get-current-time)) 5)
+                                           (the-as int (get-integral-current-time)))))
+                       (set! (-> pad direct buzz-idx)
+                             (logand (ash (-> pad buzz-val buzz-idx) (- (logand pulse-frame 7))) 1))))
                     ((= v1-10 1)
                      ;; vibration motor 1 has analog control. set the speed.
                      (set! (-> pad direct buzz-idx) (-> pad buzz-val buzz-idx))))))

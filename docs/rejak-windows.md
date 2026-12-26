@@ -224,6 +224,25 @@ Two [muted Sandover tests](../out/faithful-perf/play/runs/smoke1/report.md) used
 
 The stationary samples lasted about eight seconds each. Default and Smooth movement averaged 118.17 and 118.57 swaps per second with longest intervals of 23.68 and 28.15 ms. These short samples cannot establish a sustained 120 FPS or a performance difference between the two input settings. Both save copies and the personal profiles were unchanged.
 
+### Controller response and vibration
+
+The game now retains a gamepad button or trigger tap that starts and ends between pad reads. A finished tap appears for one read, then releases. Taps older than 100 ms are discarded so a loading stall cannot replay them. Repeated taps of the same button between two reads still count as one. Held inputs, stick scaling, bindings and deadzones keep their existing behavior.
+
+From the project root in a Windows developer shell, run the [virtual controller test](../test/rejak/test_gamepad_input.cpp) with a fresh scratch directory.
+
+```powershell
+cmake --build out/build/Release --target rejak-gamepad-test --parallel 4
+& .\out\build\Release\bin\rejak-gamepad-test.exe "out/gamepad-check-$([guid]::NewGuid())"
+```
+
+The test uses SDL virtual devices and a hidden dummy window. It disables physical controller drivers, so the runtime can log that it could not enable the PS3 driver. The final line should read `0 failed`. Checks include concurrent reads, stick travel, pressure, hot-plugging, separate ports, a flight stick enumerated before the gamepad and both rumble motors.
+
+Of 200 simulated 1–12 ms taps, the original input path detected 76 at 60 FPS and 136 at 120 FPS. The updated path detected all 200 at each rate. The simulation varies event timing relative to game reads. These counts do not measure device latency.
+
+In muted Windows gameplay, a virtual press and release in the same SDL event batch triggered one jump and landing at each frame rate. With a flight stick listed first, the gamepad also triggered a jump and received vibration. For the same 0.8-second test effect, the binary motor's pulse interval at 120 FPS changed from about 33 ms to 67 ms, matching 60 FPS. The analog motor level stayed at 127 out of 255. The check measured commands received by SDL's virtual gamepad. Physical response and vibration strength still need a hands-on check.
+
+The matched runs used a test checkpoint that requested three known effects on button presses. Both frame rates produced 12 pulses, 6 pulses and one continuous burst, then sent a stop to both motors. Runs with frame gaps or an overlapping hit effect were excluded from the timing comparison. Only the pad object changed in the normal game and engine archives.
+
 ### Windows frame pacing
 
 The renderer queries the MSAA limit once per OpenGL context. The Windows frame limiter releases its 1 ms timer request only when the request succeeded. The wait algorithm is unchanged. In a local interleaved trial, a higher-resolution wait reduced busy waiting but missed the deadline by more than 0.5 ms on 10 of 1,400 waits versus 7 of 1,397 with the existing method.

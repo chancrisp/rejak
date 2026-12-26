@@ -6,6 +6,10 @@ add_executable(rejak-trophy-test EXCLUDE_FROM_ALL
         ${CMAKE_CURRENT_LIST_DIR}/../game/external/rejak_trophies.cpp)
 target_link_libraries(rejak-trophy-test PRIVATE common fmt)
 
+add_executable(rejak-gamepad-test EXCLUDE_FROM_ALL
+        ${CMAKE_CURRENT_LIST_DIR}/rejak/test_gamepad_input.cpp)
+target_link_libraries(rejak-gamepad-test PRIVATE runtime)
+
 add_executable(goalc-test
         ${CMAKE_CURRENT_LIST_DIR}/emitter_util.cpp
         ${CMAKE_CURRENT_LIST_DIR}/test_main.cpp

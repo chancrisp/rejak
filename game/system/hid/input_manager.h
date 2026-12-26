@@ -63,7 +63,9 @@ class InputManager {
   void process_ee_events();
   void register_command(const CommandBinding::Source source, const CommandBinding bind);
 
-  std::optional<std::shared_ptr<PadData>> get_current_data(const int port) const;
+  /// A snapshot for the game to use. This consumes unread button taps, so only the game's pad read
+  /// should call it.
+  std::optional<PadSnapshot> read_pad(int port);
   std::pair<int, int> get_mouse_pos() const { return m_mouse.get_mouse_pos(); }
   MouseDevice::MouseButtonStatus get_mouse_button_status() const {
     return m_mouse.get_mouse_button_status();
@@ -108,7 +110,10 @@ class InputManager {
   // the InputManager, so it shouldn't hurt (they don't need to be enqueued)
   // Also these are generally waiting for a response and...OpenGOAL does not have an async/await
   // pattern!
-  int get_num_controllers() const { return m_available_controllers.size(); }
+  int get_num_controllers() const {
+    const std::lock_guard<std::mutex> lock(m_pad_mutex);
+    return m_available_controllers.size();
+  }
   std::string get_controller_name(const int controller_id);
   std::string get_current_bind(const int port,
                                const InputDeviceType device_type,
@@ -153,8 +158,9 @@ class InputManager {
 
   std::shared_ptr<game_settings::InputSettings> m_settings;
 
-  /// This data can be shared throughout the runtime, it is the current state of the
-  /// aggregate of all input sources for the given port
+  // Serialize SDL updates with the EE's read-and-consume operation. Only a value
+  // snapshot leaves this lock, so the caller never sees a partially updated pad.
+  mutable std::mutex m_pad_mutex;
   std::unordered_map<int, std::shared_ptr<PadData>> m_data;
   /// A list of all the currently connected controllers that we can potentially read data
   /// from if they are mapped to a given port
@@ -186,7 +192,8 @@ class InputManager {
   std::optional<InputBindAssignmentMeta> m_waiting_for_bind = std::nullopt;
 
   void refresh_device_list();
-  void clear_inputs();
+  void clear_inputs_locked();
+  std::shared_ptr<GameController> controller_for_port(int port) const;
 
   void ignore_background_controller_events(const bool ignore);
   void set_controller_led(const int port, const u8 red, const u8 green, const u8 blue);

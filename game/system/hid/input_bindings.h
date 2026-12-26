@@ -19,7 +19,7 @@
 
 /// A simple abstraction around the PS2 controller data with some convenience functions for
 /// pulling specific data out if it's useful.
-struct PadData {
+struct PadSnapshot {
   enum AnalogIndex { LEFT_X = 0, LEFT_Y, RIGHT_X, RIGHT_Y = 3 };
 
   enum ButtonIndex {
@@ -150,7 +150,9 @@ struct PadData {
         return PressureIndex::INVALID_PRESSURE;
     }
   }
+};
 
+struct PadData : PadSnapshot {
   // Analog Simulation Tracking
   // There exists a flaw with the described analog tracking approach described above, and that has
   // to do with imprecise analog drift / fluctuating numbers.
@@ -165,7 +167,49 @@ struct PadData {
  private:
   int analog_sim_tracker = 0;
 
+  // SDL and the game may sample at different rates. Retain one unseen press per button,
+  // but don't deliver a finished tap long after a pause or loading stall.
+  std::array<u64, 16> unread_press_ns = {};
+  std::array<u8, 12> tap_pressure = {};
+  static constexpr u64 MAX_UNREAD_PRESS_NS = 100'000'000;
+
  public:
+  /// Set a gamepad button. A press is remembered until the game reads it, so that a press and
+  /// release between two reads is not lost.
+  void set_gamepad_button(int index, bool pressed, u64 timestamp) {
+    if (pressed && !button_data.at(index)) {
+      unread_press_ns.at(index) = timestamp ? timestamp : SDL_GetTicksNS();
+    } else if (!pressed && button_data.at(index) && unread_press_ns.at(index)) {
+      // Save the last pressure before the release event clears it.
+      const auto pressure = button_index_to_pressure_index(static_cast<ButtonIndex>(index));
+      if (pressure != INVALID_PRESSURE) {
+        tap_pressure[pressure] = pressure_data[pressure];
+      }
+    }
+    button_data.at(index) = pressed;
+  }
+
+  /// The state for one game read. Buttons tapped since the last read are held for this read only.
+  PadSnapshot read() {
+    PadSnapshot out = *this;
+    for (size_t i = 0; i < unread_press_ns.size(); i++) {
+      const u64 pressed_at = std::exchange(unread_press_ns[i], 0);
+      if (!pressed_at || out.button_data[i]) {
+        continue;
+      }
+      const u64 now = SDL_GetTicksNS();
+      if (now > pressed_at && now - pressed_at > MAX_UNREAD_PRESS_NS) {
+        continue;
+      }
+      out.button_data[i] = true;
+      const auto pressure_index = button_index_to_pressure_index(static_cast<ButtonIndex>(i));
+      if (pressure_index != PressureIndex::INVALID_PRESSURE) {
+        out.pressure_data[pressure_index] = tap_pressure[pressure_index];
+      }
+    }
+    return out;
+  }
+
   bool analogs_being_simulated() { return analog_sim_tracker > 0; }
   void update_analog_sim_tracker(bool released) {
     if (released) {
@@ -178,10 +222,15 @@ struct PadData {
     }
   }
 
+  void discard_gamepad_taps() {
+    unread_press_ns.fill(0);
+    tap_pressure.fill(0);
+  }
+
   void clear() {
-    for (auto& x : button_data) {
-      x = 0;
-    }
+    button_data.fill(false);
+    discard_gamepad_taps();
+    pressure_data.fill(0);
     clear_analogs();
   }
 

@@ -177,7 +177,8 @@ void GameController::process_event(const SDL_Event& event,
       for (const auto& bind : binds.button_axii.at(event.gaxis.axis)) {
         // ignore 5% of the bottom range for temporary drift compensation
         // do something better later (and for the sticks too)
-        data->button_data.at(bind.pad_data_index) = event.gaxis.value > 1638;
+        data->set_gamepad_button(bind.pad_data_index, event.gaxis.value > 1638,
+                                 event.gaxis.timestamp);
         const auto pressure_index = data->button_index_to_pressure_index(
             static_cast<PadData::ButtonIndex>(bind.pad_data_index));
         if (pressure_index != PadData::PressureIndex::INVALID_PRESSURE) {
@@ -217,7 +218,8 @@ void GameController::process_event(const SDL_Event& event,
     // Iterate the binds, and apply all of them
     for (const auto& bind : binds.buttons.at(event.gbutton.button)) {
       // 1. pressed flag
-      data->button_data.at(bind.pad_data_index) = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+      data->set_gamepad_button(bind.pad_data_index, event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN,
+                               event.gbutton.timestamp);
       // 2. potentially get the pressure value as well
       const auto pressure_index = data->button_index_to_pressure_index(
           static_cast<PadData::ButtonIndex>(bind.pad_data_index));
