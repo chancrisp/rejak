@@ -608,8 +608,21 @@
        (or (not (logtest? (-> self control status) (cshape-moving-flags twall))) (>= 0.7 (-> self control touch-angle)))
        (and (< (-> self control local-slope-z) 0.7) (not (logtest? (-> self state-flags) (state-flags prevent-duck))))))
 
+;; og:preserve-this At high FPS, an actor pushing Jak sideways can briefly lift his feet.
+;; Keep crouch available for one 60 Hz step (five ticks) so a high jump still starts.
+(defbehavior brief-actor-lift? target ()
+  (and (< DISPLAY_FPS_RATIO 1.0)
+       (= (-> self state name) 'target-stance)
+       (not (move-legs?))
+       (logtest? (-> self control status) (cshape-moving-flags t-act))
+       (logtest? (-> self control status) (cshape-moving-flags twall))
+       ;; Ignore contacts on top of an actor, even if another surface set twall.
+       (< (fabs (vector-dot (-> self control actor-contact-normal) (-> self control dynam gravity-normal))) 0.5)
+       (<= (vector-dot (-> self control transv) (-> self control dynam gravity-normal)) 0.0)
+       (<= (- (current-time) (-> self control last-time-on-surface)) 5)))
+
 (defbehavior can-duck? target ()
-  (and (logtest? (-> self control status) (cshape-moving-flags onsurf))
+  (and (or (logtest? (-> self control status) (cshape-moving-flags onsurf)) (brief-actor-lift?))
        (>= (-> self control ground-local-norm-dot-grav) 0.7)
        (not (logtest? (-> self water flag) (water-flag swimming under-water)))
        (not (logtest? (-> self state-flags) (state-flags prevent-duck)))
