@@ -230,7 +230,23 @@ The renderer queries the MSAA limit once per OpenGL context. The Windows frame l
 
 Set `REJAK_DISPLAY_TIMING=1` before launch to diagnose a hitch. Slow-frame reports cover the time between swap returns. They separate preparation, waiting for game data, rendering, overlay, limiting and presentation. Submission overrun is the excess time between consecutive limiter releases. It includes earlier work, so do not add it to the phase durations or treat it as sleep time. Reports skip frames without game data and are capped at eight per second. Leave the variable unset for normal play.
 
+On Windows, the same switch enables [SDL display diagnostics](../third-party/SDL/src/video/windows/SDL_windowsmodes.c). Capture standard error as well as the game log. SDL reports calls taking at least 8 ms during a display refresh, including DXGI output lookup, current display settings, refresh rate, GDI pixel format and HDR queries. The overall Windows refresh includes these steps. A slow fullscreen mode scan is reported separately. Use the start times to see which work overlaps a slow `SDL_PollEvent`.
+
 Two 20-second stationary Sandover samples at 2560x1440, 120 FPS cap, VSync off and no MSAA used muted instrumented Windows builds on a Ryzen 7 7700X and RTX 5070 Ti. The [baseline](../out/faithful-pacing/qa/runs/baseline/report.md) averaged 117.93 swaps/s with 32 intervals over 12.5 ms. The [follow-up](../out/faithful-pacing/qa/runs/final/report.md) averaged 119.48 with 12 such intervals. The worst baseline interval included 21.93 ms of rendering and 31.18 ms in presentation. Background load varied. Neither sample establishes a sustained performance gain or a fix for the intermittent stalls.
+
+### Windows resolution scans
+
+The Windows driver can return several display modes that ask DXGI for the same refresh rate. ReJak reuses the last successful match for the same width, height and nominal frequency during one scan of one output. Every mode still goes through the normal format and compatibility checks. Failed matches are retried. The next scan starts fresh.
+
+To compare builds, save the original SDL3 DLL as `out/display-trace/original.dll` before rebuilding, or substitute the path to an existing copy. From the repository root, run the [Windows check](../test/rejak/check_display_modes.py) with the two local DLLs. Use trusted builds of the same architecture as Python. The check runs each scan in a new process, reads the active displays and compares the ordered mode lists, including pixel formats and exact refresh fractions. Keep the display configuration stable during the test.
+
+```powershell
+python -B test/rejak/check_display_modes.py out/display-trace/original.dll out/build/Release/bin/SDL3.dll
+```
+
+In a separate hidden-window test on an RTX 5070 Ti, the median of 12 scans per build fell from 5.3 to 3.6 ms for the 30-mode display and from 93.6 to 44.8 ms for the 126-mode display. Both returned identical lists. Simulated removal and reconnection delivered the same SDL events. Six muted Faithful runs using an isolated Lost Precursor City checkpoint reached the center Power Cell at tick 1915, including the rebuilt library at 60 and 120 FPS.
+
+This addresses a 51 ms resolution query seen after the active monitor disconnected. A different 584 ms frame spent 542 ms inside SDL polling before delivery and did no fullscreen mode query. That stall remains unresolved. The test did not change physical connections or monitor settings.
 
 ### Frame handoff at 120 FPS
 

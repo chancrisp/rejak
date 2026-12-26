@@ -41,6 +41,23 @@
 // #define DEBUG_MODES
 // #define HIGHDPI_DEBUG_VERBOSE
 
+// ReJak diagnostics. Windows can block inside the message pump before SDL
+// queues a display event. Use the same clock as the game's polling trace.
+static Uint64 WIN_DisplayTraceStart(void)
+{
+    return SDL_GetHintBoolean("REJAK_DISPLAY_TIMING", false) ? SDL_GetTicksNS() : 0;
+}
+
+static void WIN_DisplayTraceEnd(Uint64 start, const char *operation)
+{
+    if (start) {
+        const Uint64 elapsed = SDL_GetTicksNS() - start;
+        if (elapsed >= SDL_MS_TO_NS(8)) {
+            SDL_Log("[DISPLAY TIMING] %s at %.3fms took %.3fms", operation, start / 1.0e6, elapsed / 1.0e6);
+        }
+    }
+}
+
 static void WIN_UpdateDisplayMode(SDL_VideoDevice *_this, LPCWSTR deviceName, DWORD index, SDL_DisplayMode *mode)
 {
     SDL_DisplayModeData *data = (SDL_DisplayModeData *)mode->internal;
@@ -211,7 +228,15 @@ static SDL_DisplayOrientation WIN_GetDisplayOrientation(DEVMODEW *mode)
     }
 }
 
-static void WIN_GetRefreshRate(void *dxgi_output, DEVMODEW *mode, int *numerator, int *denominator)
+// ReJak modification: EnumDisplaySettingsW can repeat the same DXGI request
+// for adjacent modes. Keep one successful match for this output and scan only.
+typedef struct WIN_RefreshRateMatch
+{
+    DWORD width, height, frequency;
+    int numerator, denominator;
+} WIN_RefreshRateMatch;
+
+static void WIN_GetRefreshRate(void *dxgi_output, DEVMODEW *mode, int *numerator, int *denominator, WIN_RefreshRateMatch *last)
 {
     // We're not currently using DXGI to query display modes, so fake NTSC timings
     switch (mode->dmDisplayFrequency) {
@@ -233,6 +258,13 @@ static void WIN_GetRefreshRate(void *dxgi_output, DEVMODEW *mode, int *numerator
         DXGI_MODE_DESC modeToMatch;
         DXGI_MODE_DESC closestMatch;
 
+        if (last && last->denominator && last->width == mode->dmPelsWidth &&
+            last->height == mode->dmPelsHeight && last->frequency == mode->dmDisplayFrequency) {
+            *numerator = last->numerator;
+            *denominator = last->denominator;
+            return;
+        }
+
         SDL_zero(modeToMatch);
         modeToMatch.Width = mode->dmPelsWidth;
         modeToMatch.Height = mode->dmPelsHeight;
@@ -243,6 +275,13 @@ static void WIN_GetRefreshRate(void *dxgi_output, DEVMODEW *mode, int *numerator
         if (SUCCEEDED(IDXGIOutput_FindClosestMatchingMode(pDXGIOutput, &modeToMatch, &closestMatch, NULL))) {
             *numerator = closestMatch.RefreshRate.Numerator;
             *denominator = closestMatch.RefreshRate.Denominator;
+            if (last) {
+                last->width = mode->dmPelsWidth;
+                last->height = mode->dmPelsHeight;
+                last->frequency = mode->dmDisplayFrequency;
+                last->numerator = *numerator;
+                last->denominator = *denominator;
+            }
         }
     }
 #endif // HAVE_DXGI_H
@@ -274,14 +313,19 @@ static float WIN_GetContentScale(SDL_VideoDevice *_this, HMONITOR hMonitor)
     return dpi / (float)USER_DEFAULT_SCREEN_DPI;
 }
 
-static bool WIN_GetDisplayMode(SDL_VideoDevice *_this, void *dxgi_output, HMONITOR hMonitor, LPCWSTR deviceName, DWORD index, SDL_DisplayMode *mode, SDL_DisplayOrientation *natural_orientation, SDL_DisplayOrientation *current_orientation)
+static bool WIN_GetDisplayMode(SDL_VideoDevice *_this, void *dxgi_output, HMONITOR hMonitor, LPCWSTR deviceName, DWORD index, SDL_DisplayMode *mode, SDL_DisplayOrientation *natural_orientation, SDL_DisplayOrientation *current_orientation, WIN_RefreshRateMatch *last)
 {
     SDL_DisplayModeData *data;
     DEVMODEW devmode;
+    // Only time the current mode individually. A fullscreen scan can contain
+    // hundreds of candidates and is timed as a whole.
+    Uint64 start = index == ENUM_CURRENT_SETTINGS ? WIN_DisplayTraceStart() : 0;
 
     devmode.dmSize = sizeof(devmode);
     devmode.dmDriverExtra = 0;
-    if (!EnumDisplaySettingsW(deviceName, index, &devmode)) {
+    const bool found = EnumDisplaySettingsW(deviceName, index, &devmode) != 0;
+    WIN_DisplayTraceEnd(start, "EnumDisplaySettingsW");
+    if (!found) {
         return false;
     }
 
@@ -297,10 +341,18 @@ static bool WIN_GetDisplayMode(SDL_VideoDevice *_this, void *dxgi_output, HMONIT
     mode->format = SDL_PIXELFORMAT_UNKNOWN;
     mode->w = data->DeviceMode.dmPelsWidth;
     mode->h = data->DeviceMode.dmPelsHeight;
-    WIN_GetRefreshRate(dxgi_output, &data->DeviceMode, &mode->refresh_rate_numerator, &mode->refresh_rate_denominator);
+    if (start) {
+        start = SDL_GetTicksNS();
+    }
+    WIN_GetRefreshRate(dxgi_output, &data->DeviceMode, &mode->refresh_rate_numerator, &mode->refresh_rate_denominator, last);
+    WIN_DisplayTraceEnd(start, "current refresh rate");
 
     // Fill in the mode information
+    if (start) {
+        start = SDL_GetTicksNS();
+    }
     WIN_UpdateDisplayMode(_this, deviceName, index, mode);
+    WIN_DisplayTraceEnd(start, "GDI pixel format");
 
     if (natural_orientation) {
         *natural_orientation = WIN_GetNaturalOrientation(&devmode);
@@ -540,6 +592,7 @@ static float WIN_GetSDRWhitePoint(SDL_VideoDevice *_this, HMONITOR hMonitor)
 static void WIN_GetHDRProperties(SDL_VideoDevice *_this, HMONITOR hMonitor, SDL_HDROutputProperties *HDR)
 {
     DXGI_OUTPUT_DESC1 desc;
+    const Uint64 start = WIN_DisplayTraceStart();
 
     SDL_zerop(HDR);
 
@@ -549,6 +602,7 @@ static void WIN_GetHDRProperties(SDL_VideoDevice *_this, HMONITOR hMonitor, SDL_
             HDR->HDR_headroom = (desc.MaxLuminance / 80.0f) / HDR->SDR_white_level;
         }
     }
+    WIN_DisplayTraceEnd(start, "HDR properties");
 }
 #endif // HAVE_DXGI1_6_H
 
@@ -567,8 +621,10 @@ static void WIN_AddDisplay(SDL_VideoDevice *_this, HMONITOR hMonitor, const MONI
     SDL_Log("Display: %s", WIN_StringToUTF8W(info->szDevice));
 #endif
 
+    const Uint64 start = WIN_DisplayTraceStart();
     dxgi_output = WIN_GetDXGIOutput(_this, info->szDevice);
-    bool found = WIN_GetDisplayMode(_this, dxgi_output, hMonitor, info->szDevice, ENUM_CURRENT_SETTINGS, &mode, &natural_orientation, &current_orientation);
+    WIN_DisplayTraceEnd(start, "DXGI output lookup");
+    bool found = WIN_GetDisplayMode(_this, dxgi_output, hMonitor, info->szDevice, ENUM_CURRENT_SETTINGS, &mode, &natural_orientation, &current_orientation, NULL);
     WIN_ReleaseDXGIOutput(dxgi_output);
     if (!found) {
         return;
@@ -787,12 +843,14 @@ bool WIN_GetDisplayModes(SDL_VideoDevice *_this, SDL_VideoDisplay *display)
     void *dxgi_output;
     DWORD i;
     SDL_DisplayMode mode;
+    WIN_RefreshRateMatch last = { 0 };
+    const Uint64 start = WIN_DisplayTraceStart();
 
     dxgi_output = WIN_GetDXGIOutput(_this, data->DeviceName);
 
     // Make sure we add the current mode to the list in case it's a custom mode that doesn't enumerate
     for (i = ENUM_CURRENT_SETTINGS; ; ++i) {
-        if (!WIN_GetDisplayMode(_this, dxgi_output, data->MonitorHandle, data->DeviceName, i, &mode, NULL, NULL)) {
+        if (!WIN_GetDisplayMode(_this, dxgi_output, data->MonitorHandle, data->DeviceName, i, &mode, NULL, NULL, &last)) {
             break;
         }
         if (SDL_ISPIXELFORMAT_INDEXED(mode.format)) {
@@ -811,6 +869,7 @@ bool WIN_GetDisplayModes(SDL_VideoDevice *_this, SDL_VideoDisplay *display)
 
     WIN_ReleaseDXGIOutput(dxgi_output);
 
+    WIN_DisplayTraceEnd(start, "fullscreen mode scan");
     return true;
 }
 
@@ -908,6 +967,7 @@ bool WIN_SetDisplayMode(SDL_VideoDevice *_this, SDL_VideoDisplay *display, SDL_D
 void WIN_RefreshDisplays(SDL_VideoDevice *_this)
 {
     int i;
+    const Uint64 start = WIN_DisplayTraceStart();
 
     // Mark all displays as potentially invalid to detect
     // entries that have actually been removed
@@ -938,6 +998,7 @@ void WIN_RefreshDisplays(SDL_VideoDevice *_this)
             SDL_SendDisplayEvent(display, SDL_EVENT_DISPLAY_ADDED, 0, 0);
         }
     }
+    WIN_DisplayTraceEnd(start, "Windows display refresh");
 }
 
 void WIN_UpdateDisplayUsableBounds(SDL_VideoDevice *_this)
