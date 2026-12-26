@@ -749,7 +749,8 @@
         (cond
           ((and (< 819.2 (-> self control unknown-float110))
                 (time-elapsed? (-> self control last-successful-compute-edge-time) (seconds 0.2)))
-           (vector-normalize! s4-1 1228.8)
+           ;; og:preserve-this Pull at 18 m/s, capped at the original 0.3 m per update.
+           (vector-normalize! s4-1 (* 1228.8 (fmin 1.0 (-> *display* time-adjust-ratio))))
            (move-by-vector! (-> self control) s4-1)
            (vector-float*! (-> self control rider-last-move) s4-1 (-> *display* frames-per-second))
            (set-time! (-> self control rider-time))

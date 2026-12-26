@@ -325,3 +325,24 @@ Two other crossings used the same terrain and isolated profiles at 2560×1440 wi
 
 * **Double jump.** From (−35.280, 35.510, −367.914) m, run toward 190° from tick 60. Jump at tick 180 or 220, hold for 90 ticks, release for 30 and hold again for 75. Keep running until 360 ticks after the first press. Both rates recovered from partial footing on the earlier jump and landed directly on solid ground on the later jump.
 * **Uphill roll-jump.** From (−271.180, 17.630, −490.340) m, use the downhill button timing toward 105°, center the stick at tick 500 and jump at 515. Both rates landed and chained into a high jump. Starting farther back at (−272.390, 17.650, −490.020) m, centering at 490 and jumping at 505 clipped the lip before the glide. Both 120 FPS runs accepted the high jump. At 60 FPS one run ended on the edge and another grabbed it after a regular jump. Their approaches already differed by about 2.6 cm at takeoff. This edge case remains open.
+
+### Grabbing and climbing a ledge
+
+At 120 FPS Jak used to pull toward a ledge twice as fast and climb 9 cm farther than at 60 FPS. The [pull](../goal_src/jak1/engine/target/logic-target.gc) now follows elapsed game time, up to the original 30 cm per update. The [climb](../goal_src/jak1/engine/target/target2.gc) stops moving Jak at the same point in the animation as at 60 FPS. The 200 ms wait before jumping up and the input buffer are unchanged.
+
+| Sentinel Beach measurement | 60 FPS | 120 FPS before | 120 FPS corrected |
+| --- | ---: | ---: | ---: |
+| Speed during the pull | 18 m/s | 36 m/s | 18 m/s |
+| Rise during the climb animation | 3.420 m | 3.510 m | 3.420 m |
+| Peak elevation after the earliest climb | 37.098 m | 37.400 m | 37.135 m |
+| Peak elevation after waiting on the ledge | 37.422 m | 37.578 m | 37.481 m |
+
+To repeat the test, use the double-jump checkpoint above. Run toward 190° from tick 60 to 525. Hold Jump from 150 to 240 and again from 270 to 345. This short approach leaves Jak hanging from the far ledge. With the stick centered, hold Jump for 90 ticks on each press.
+
+* **Early climb.** Press at tick 550 and again at 830. Both rates started climbing 60 ticks after the first grab sample and jumped again after landing.
+* **Delayed climb.** Press at 720 and again at 970. Both corrected runs had solid footing at tick 970 and jumped on the next update. Across these two routes, all 496 recorded positions, velocities and movement states at 60 FPS matched the original runs.
+* **Drop.** Press from 530 to 560. This was too early to climb at either rate. Hold the stick away at 10° from 660 to 805 and press Jump from 720 to 750. Both rates let go and landed below.
+
+On that drop, brushing the wall before grabbing the ledge changed how far Jak traveled after letting go. With the first jump at tick 150, only the 60 FPS run touched the wall. Starting at tick 145 at 60 FPS avoided it, while tick 155 at 120 FPS produced contact. Travel from push-off to landing was 4.74–4.77 m with contact and 1.41–1.48 m without it. The friction rules are unchanged.
+
+The checks used scripted inputs and isolated saves. Of 19 muted sessions, 14 passed the input and timing checks. One checkpoint timed out and four runs had timing gaps. The final build repeated the early climb at 120 FPS after a change to account for slow frames. The other corrected runs used the same movement calculations at steady rates. Slow frames were modeled separately. Moving ledges and physical controller feel remain untested.

@@ -826,6 +826,14 @@
           (compute-alignment! (-> self align))
           (when (not (logtest? (-> self align flags) (align-flags disabled)))
             (vector-matrix*! s4-0 (-> self align delta trans) (-> self control c-R-w))
+            ;; og:preserve-this At 60 FPS the loop exits before applying the last
+            ;; animation step. Stop movement at the same point without ending the animation early.
+            (when (< DISPLAY_FPS_RATIO 1.0)
+              (let* ((step-60 (ja-speed 0))
+                     (step (* step-60 (-> *display* time-adjust-ratio)))
+                     (remaining (- (the float (ja-num-frames 0)) (ja-frame-num 0))))
+                (when (and (> step 0.0) (< remaining step-60))
+                  (vector-float*! s4-0 s4-0 (fmax 0.0 (- 1.0 (/ (- step-60 remaining) step)))))))
             (move-by-vector! (-> self control) s4-0))
           (suspend)
           (ja :num! (seek!))))
