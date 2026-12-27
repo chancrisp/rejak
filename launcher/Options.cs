@@ -3,13 +3,14 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 
 namespace ReJak.Launcher;
 
 public partial class MainWindow
 {
-    private readonly List<(Grid Row, MenuText Value)> rows = [];
+    private readonly List<(FrameworkElement Row, MenuText Value)> rows = [];
     private EditionSettings draft = null!;
 
     private void BuildOptions()
@@ -61,6 +62,65 @@ public partial class MainWindow
             rows.Add((grid, value));
             Rows.Children.Add(grid);
         }
+
+        rows.Add((Saturation, SaturationValue));
+        SaturationRow.PreviewMouseLeftButtonDown += (_, _) => Saturation.Focus();
+        Saturation.GotKeyboardFocus += (_, _) => ShowColorPreview(true);
+        Saturation.LostKeyboardFocus += (_, _) => ShowColorPreview(false);
+        Saturation.SizeChanged += (_, _) =>
+        {
+            // Track travel excludes half the thumb at each end, as does the marker canvas.
+            var rail = (Canvas)Ps2Mark.Parent;
+            Canvas.SetLeft(Ps2Mark, (Saturation.ActualWidth - rail.Margin.Left - rail.Margin.Right)
+                * EditionSettings.Ps2Saturation / 100 - Ps2Mark.Width / 2);
+        };
+        AutomationProperties.SetHelpText(Ps2Mark, $"{EditionSettings.Ps2Saturation}%");
+        Saturation.ValueChanged += (_, _) =>
+        {
+            int percent = (int)Math.Round(Saturation.Value);
+            if (percent == draft.Saturation) return;
+            draft = draft with { Saturation = percent };
+            if (!Saturation.IsMouseCaptureWithin || percent == EditionSettings.Ps2Saturation)
+                sounds.Adjust();
+            DisplayValues();
+        };
+    }
+
+    private void StepColor(object sender, RoutedEventArgs e) => AdjustColor(sender == LessColor ? -1 : 1);
+
+    private void ChoosePs2Color(object sender, RoutedEventArgs e) =>
+        Saturation.Value = EditionSettings.Ps2Saturation;
+
+    private void AdjustColor(int step)
+    {
+        // Return to five-point stops after dragging to an intermediate value.
+        int current = draft.Saturation;
+        int next = step < 0 ? ((current + 4) / 5 - 1) * 5 : (current / 5 + 1) * 5;
+        Saturation.Value = Math.Clamp(next, 0, 100);
+    }
+
+    private void ShowColorPreview(bool active)
+    {
+        SaturationLabel.Lit = SaturationValue.Lit = active;
+        Saturation.Foreground = active ? Brushes.GreenYellow : Brushes.Gold;
+        if (active && MutedVillage.Source is null && Village.Source is BitmapSource source)
+        {
+            // Match the game shader once. Dragging only changes the opacity of this layer.
+            var image = new FormatConvertedBitmap(source, PixelFormats.Bgr32, null, 0);
+            int stride = image.PixelWidth * 4;
+            var pixels = new byte[stride * image.PixelHeight];
+            image.CopyPixels(pixels, stride, 0);
+            for (int i = 0; i < pixels.Length; i += 4)
+            {
+                int luma = 114 * pixels[i] + 587 * pixels[i + 1] + 299 * pixels[i + 2];
+                pixels[i] = pixels[i + 1] = pixels[i + 2] = (byte)((luma + 500) / 1000);
+            }
+            var gray = BitmapSource.Create(image.PixelWidth, image.PixelHeight, image.DpiX, image.DpiY,
+                PixelFormats.Bgr32, null, pixels, stride);
+            gray.Freeze();
+            MutedVillage.Source = gray;
+        }
+        MutedVillage.Opacity = active ? 1 - draft.Saturation / 100.0 : 0;
     }
 
     private static int Cycle(int value, int step, params int[] choices)
@@ -72,6 +132,11 @@ public partial class MainWindow
 
     private void Change(int index, int step)
     {
+        if (rows[index].Row == Saturation)
+        {
+            AdjustColor(step);
+            return;
+        }
         var previous = draft;
         draft = index switch
         {
@@ -96,7 +161,10 @@ public partial class MainWindow
                            Toggle(draft.VSync), FormattableString.Invariant($"{draft.Deadzone:0.##%}"),
                            Toggle(draft.SmoothMovement), draft.InvertCameraX ? "Original" : "Modern",
                            draft.CameraDistance switch { 1 => "Far", 2 => "Farther", _ => "Original" },
-                           Toggle(draft.Subtitles)];
+                           Toggle(draft.Subtitles), $"{draft.Saturation}%"];
+        Saturation.Value = draft.Saturation;
+        Ps2Label.Lit = draft.Saturation == EditionSettings.Ps2Saturation;
+        ShowColorPreview(Saturation.IsKeyboardFocusWithin);
         for (int i = 0; i < rows.Count; i++)
         {
             rows[i].Value.Text = values[i];

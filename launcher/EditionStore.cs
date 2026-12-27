@@ -11,7 +11,10 @@ public enum Edition { Faithful, Reimagined }
 
 public sealed record EditionSettings(
     int Fps, int Msaa, float Deadzone, bool Subtitles, bool InvertCameraX, bool VSync,
-    bool SmoothMovement = false, int CameraDistance = 0);
+    bool SmoothMovement = false, int CameraDistance = 0, int Saturation = 100)
+{
+    public const int Ps2Saturation = 75;
+}
 
 /// <summary>
 /// Reads and edits the per-edition game profiles and prepares the game process.
@@ -186,6 +189,7 @@ public sealed class EditionStore(string root)
     private static string? Problem(EditionSettings settings) =>
         settings.Fps is < 50 or > 300 ? "Frame rate must be from 50 to 300."
         : settings.Msaa is not (1 or 2 or 4 or 8 or 16) ? "MSAA must be 1, 2, 4, 8 or 16."
+        : settings.Saturation is < 0 or > 100 ? "Saturation must be from 0% to 100%."
         : settings.CameraDistance is < 0 or > 2 ? "Select Original, Far or Farther for camera distance."
         : !(settings.Deadzone >= 0 && settings.Deadzone <= 1) ? "Stick deadzone must be from 0 to 1."
         : null;
@@ -194,6 +198,7 @@ public sealed class EditionStore(string root)
     [
         ("fps", settings.Fps.ToString(CultureInfo.InvariantCulture)),
         ("msaa", settings.Msaa.ToString(CultureInfo.InvariantCulture)),
+        ("color-saturation", settings.Saturation.ToString(CultureInfo.InvariantCulture)),
         ("vsync", Symbol(settings.VSync)),
         ("stick-deadzone", settings.Deadzone.ToString("F4", CultureInfo.InvariantCulture)),
         ("third-camera-h-inverted?", Symbol(settings.InvertCameraX)),
@@ -209,6 +214,7 @@ public sealed class EditionStore(string root)
     {
         "smooth-movement?" => !settings.SmoothMovement,
         "camera-distance" => settings.CameraDistance == 0,
+        "color-saturation" => settings.Saturation == 100,
         _ => false
     };
 
@@ -447,7 +453,8 @@ public sealed class EditionStore(string root)
                 Value("third-camera-h-inverted?", defaults.InvertCameraX, Boolean),
                 Value("vsync", defaults.VSync, Boolean),
                 Value("smooth-movement?", defaults.SmoothMovement, Boolean),
-                Value("camera-distance", defaults.CameraDistance, Integer));
+                Value("camera-distance", defaults.CameraDistance, Integer),
+                Value("color-saturation", defaults.Saturation, Integer));
             return Problem(settings) is { } problem
                 ? throw new InvalidDataException($"{problem} Correct this file, then try again: {_path}")
                 : settings;

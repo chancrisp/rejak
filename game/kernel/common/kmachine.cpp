@@ -1,5 +1,6 @@
 #include "kmachine.h"
 
+#include <algorithm>
 #include <random>
 
 #include "common/global_profiler/GlobalProfiler.h"
@@ -1035,6 +1036,11 @@ void pc_set_msaa(int samples) {
   Gfx::g_global_settings.msaa_samples = samples;
 }
 
+void pc_set_color_saturation(int percent) {
+  Gfx::g_global_settings.saturation_percent.store(std::clamp(percent, 0, 100),
+                                                  std::memory_order_relaxed);
+}
+
 void pc_set_frame_rate(int rate) {
   Gfx::g_global_settings.target_fps = rate;
 }
@@ -1247,6 +1253,9 @@ void init_common_pc_port_functions(
   // graphics things
   make_func_symbol_func("pc-set-vsync", (void*)pc_set_vsync);
   make_func_symbol_func("pc-set-msaa", (void*)pc_set_msaa);
+  if (g_game_version == GameVersion::Jak1) {
+    make_func_symbol_func("pc-set-color-saturation", (void*)pc_set_color_saturation);
+  }
   make_func_symbol_func("pc-set-frame-rate", (void*)pc_set_frame_rate);
   make_func_symbol_func("pc-set-game-resolution", (void*)pc_set_game_resolution);
   make_func_symbol_func("pc-set-brightness-contrast", (void*)pc_set_brightness_contrast);

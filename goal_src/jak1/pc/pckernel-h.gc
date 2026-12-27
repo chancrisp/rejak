@@ -112,6 +112,7 @@
   ((version                          pckernel-version) ;; version of this settings
    ;; "generic" graphics settings
    (target-fps                       int16) ;; the target framerate of the game
+   (color-saturation                 int16) ;; percent, 100 preserves the original colors
    ;; game resolution?
    (width                            int64)
    (height                           int64)
@@ -349,6 +350,7 @@
                (-> obj height)))))
   (format 0 "[PC Settings]: fullscreen resolution defaulted to ~D x ~D~%" (-> obj width) (-> obj height))
   (set! (-> obj gfx-msaa) PC_DEFAULT_MSAA) ;; default msaa
+  (set! (-> obj color-saturation) 100)
   0)
 
 (defmethod reset-audio ((obj pc-settings) (call-handlers symbol))

@@ -79,6 +79,7 @@ struct GfxGlobalSettings {
   // brightness and contrast values set from GOAL (see jak 3)
   int brightness_contrast_color = 0;
   int brightness_contrast_alpha = 128;
+  std::atomic<int> saturation_percent{100};
 
   // current renderer
   const GfxRendererModule* renderer;

@@ -41,6 +41,41 @@
             </Setter>
         </Style>
         <Style TargetType="Button" BasedOn="{StaticResource Plain}"/>
+        <ControlTemplate x:Key="SaturationRail" TargetType="RepeatButton">
+            <Grid Background="Transparent">
+                <Border Height="8" Background="{TemplateBinding Background}" CornerRadius="3"/>
+            </Grid>
+        </ControlTemplate>
+        <ControlTemplate x:Key="SaturationTrack" TargetType="Slider">
+            <Grid Background="Transparent">
+                <Border Height="14" Margin="2,0" CornerRadius="7" Background="#401909"
+                        BorderBrush="#ECA84E" BorderThickness="1"/>
+                <Track x:Name="PART_Track">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Template="{StaticResource SaturationRail}" Background="#FFC34D"
+                                      Focusable="False" Command="Slider.DecreaseLarge"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb Width="20" Cursor="Hand" Focusable="False">
+                            <Thumb.Template>
+                                <ControlTemplate TargetType="Thumb">
+                                    <Grid Background="Transparent">
+                                        <Path Data="M10,0 20,14 10,28 0,14Z" VerticalAlignment="Center"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}"
+                                              Stroke="#351506" StrokeThickness="2" StrokeLineJoin="Round"/>
+                                        <Path Data="M10,6 14,13 10,18 6,13Z" VerticalAlignment="Center" Fill="#FFFFCE"/>
+                                    </Grid>
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Template="{StaticResource SaturationRail}" Background="Transparent"
+                                      Focusable="False" Command="Slider.IncreaseLarge"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
+        </ControlTemplate>
         <Style TargetType="RadioButton" x:Key="Edition">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="#FFF3DA"/>
@@ -165,7 +200,7 @@
                              HorizontalAlignment="Left" Margin="0,57,0,136" Width="665" Clip="M0,0 L653,0 562,482 0,482 Z"
                              Padding="0,0,93,5" Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
                 <RadioButton x:Name="Reimagined" Style="{StaticResource Edition}" Content="Reimagined"
-                             AutomationProperties.Name="Reimagined" AutomationProperties.HelpText="Preview / Separate saves"
+                             AutomationProperties.Name="Reimagined" AutomationProperties.HelpText="Experimental / Separate saves"
                              HorizontalAlignment="Right" Margin="0,57,0,136" Width="640" Padding="28,0,0,5" Clip="M93,0 L640,0 640,482 2,482 Z"
                              Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,23">
@@ -183,11 +218,62 @@
             </Grid>
             <Grid x:Name="Options" KeyboardNavigation.TabNavigation="Cycle" Background="#B076220F" Visibility="Collapsed">
                 <Image x:Name="Village" Stretch="UniformToFill"/>
-                <Rectangle Fill="#9E7B210A"/>
+                <Image x:Name="MutedVillage" Stretch="UniformToFill" IsHitTestVisible="False" Opacity="0"/>
+                <Rectangle>
+                    <Rectangle.Style>
+                        <Style TargetType="Rectangle">
+                            <Setter Property="Fill" Value="#9E7B210A"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=Saturation}" Value="True">
+                                    <Setter Property="Fill">
+                                        <Setter.Value>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#00140700" Offset=".04"/>
+                                                <GradientStop Color="#A0140700" Offset=".23"/>
+                                                <GradientStop Color="#A0140700" Offset=".77"/>
+                                                <GradientStop Color="#00140700" Offset=".96"/>
+                                            </LinearGradientBrush>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Rectangle.Style>
+                </Rectangle>
                 <StackPanel Width="724" VerticalAlignment="Center" Margin="0,0,0,4">
-                    <local:MenuText x:Name="EditionTitle" Height="50" Margin="0,0,0,28"/>
+                    <local:MenuText x:Name="EditionTitle" Height="50" Margin="0,0,0,20"/>
                     <StackPanel x:Name="Rows"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,23,0,0">
+                    <Grid x:Name="SaturationRow" Height="76" Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="44"/>
+                            <ColumnDefinition Width="280"/>
+                            <ColumnDefinition Width="44"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <local:MenuText x:Name="SaturationLabel" Text="Saturation" AlignLeft="True"
+                                        Height="34" Margin="16,8,0,0" VerticalAlignment="Top"/>
+                        <Button Grid.Column="1" x:Name="LessColor" Content="◀" FontSize="17" Height="48"
+                                VerticalAlignment="Top" Focusable="False" Click="StepColor" AutomationProperties.Name="Less saturation"/>
+                        <Slider x:Name="Saturation" Grid.Column="2" VerticalAlignment="Top" Height="50"
+                                AutomationProperties.Name="Saturation" Minimum="0" Maximum="100" SmallChange="5"
+                                LargeChange="10" IsMoveToPointEnabled="True" IsSnapToTickEnabled="True" TickFrequency="1"
+                                FocusVisualStyle="{x:Null}" Cursor="Hand" Template="{StaticResource SaturationTrack}"/>
+                        <Canvas Grid.Column="2" Margin="10,0" IsHitTestVisible="True">
+                            <Button x:Name="Ps2Mark" Width="66" Height="37" Canvas.Top="37" Focusable="False"
+                                    Click="ChoosePs2Color" AutomationProperties.Name="PS2-inspired saturation">
+                                <StackPanel>
+                                    <Path Data="M0,6 5,0 10,6Z" HorizontalAlignment="Center" Fill="#FFE599"/>
+                                    <local:MenuText x:Name="Ps2Label" Text="PS2" Height="22" Width="55" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </Canvas>
+                        <Button Grid.Column="3" x:Name="MoreColor" Content="▶" FontSize="17" Height="48"
+                                VerticalAlignment="Top" Focusable="False" Click="StepColor" AutomationProperties.Name="More saturation"/>
+                        <local:MenuText x:Name="SaturationValue" Grid.Column="4" Height="34"
+                                        Margin="0,8,0,0" VerticalAlignment="Top"/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
                         <Button x:Name="Cancel" Style="{StaticResource MenuButton}" Content="Cancel"
                                 AutomationProperties.Name="Cancel" Width="143" Height="46" Click="CancelSettings"/>
                         <Button x:Name="Save" Style="{StaticResource MenuButton}" Content="Save"

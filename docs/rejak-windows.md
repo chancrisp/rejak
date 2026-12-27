@@ -3,7 +3,7 @@
 Open `out/build/Release/bin/ReJak.exe` or your local ReJak shortcut. For a fresh checkout, start with [the Windows build](#building-the-windows-launcher). Choose **Faithful** or **Reimagined**, then **Play**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
 
 * **Faithful** keeps the original campaign and your current saves. New profiles start at 120 FPS with VSync off. Existing profiles keep their own settings.
-* **Reimagined** previews a new filter for nearby terrain and scenery. Look at the grass and wooden boards on Geyser Rock. It uses the same campaign, movement and source textures, with independent save slots. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and non-inverted horizontal third-person camera. The [new gameplay ideas](rejak-reimagined-ideas.md) are still on paper.
+* **Reimagined** is an experimental mode for new gameplay mechanics and graphical changes. It currently changes terrain filtering and uses separate saves. The [gameplay ideas](rejak-reimagined-ideas.md) are still proposals. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and a non-inverted horizontal camera.
 
 Click a scene or use Left/Right to choose. Enter starts the selected edition from its name or Play. F1 opens that edition's settings. Use Up/Down to pick a row, Left/Right to change it, and Enter to save or Escape to cancel. XInput controllers use the D-pad or left stick, A to confirm, X for settings and B to cancel. Frame-rate choices follow the game menu. MSAA depends on GPU support.
 
@@ -14,6 +14,8 @@ Click a scene or use Left/Right to choose. Enter starts the selected edition fro
 **Stick deadzone** defaults to 30% in Faithful. At 0%, the game still treats both keyboard and controller center values as neutral. A worn stick may need a higher setting.
 
 **Smooth movement** is off by default. In Settings, turn it on for finer left-stick control when walking. The game scales the range outside the stick deadzone from zero to full speed. With a 30% deadzone, a 65% stick reading gives 50% movement input. The camera, triggers and button bindings stay the same. A 100% deadzone disables movement with this option on. Turn the option off and save before using a profile with an older build.
+
+**Saturation** adjusts color intensity without changing resolution or texture detail. Drag the slider or use Left/Right. The village background previews the change when available. Click **PS2** for a softer, PS2-inspired palette at 75%. At 0% the game is grayscale. At 100% it uses the default colors. Each mode saves its own setting. Before using a profile with an older build, set saturation back to 100% and save.
 
 Once the game opens, press **Enter** to reach its menu, use the arrow keys to choose **New Game**, press **Space**, then select an empty save slot. **Load Game** resumes an existing slot.
 

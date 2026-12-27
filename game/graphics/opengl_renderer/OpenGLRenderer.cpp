@@ -2115,6 +2115,10 @@ void OpenGLRenderer::do_pcrtc_effects(float alp,
   auto& shader = render_state->shaders[ShaderId::POST_PROCESSING];
   shader.activate();
   glUniform1i(glGetUniformLocation(shader.id(), "tex_T0"), 0);
+  if (m_version == GameVersion::Jak1) {
+    const int percent = Gfx::g_global_settings.saturation_percent.load(std::memory_order_relaxed);
+    glUniform1f(glGetUniformLocation(shader.id(), "desaturation"), (100 - percent) / 100.f);
+  }
   if (brightness_contrast_color < 0) {
     // subtractive blend - note that color is already negative
     float color_neg = color * alpha;

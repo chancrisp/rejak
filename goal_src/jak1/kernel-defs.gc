@@ -633,6 +633,8 @@
 
 (define-extern pc-set-msaa (function int none))
 
+(define-extern pc-set-color-saturation (function int none))
+
 (define-extern pc-set-gfx-hack (function pc-gfx-hack symbol none))
 
 (define-extern pc-get-unix-timestamp (function int))

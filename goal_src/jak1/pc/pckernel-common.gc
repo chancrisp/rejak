@@ -131,6 +131,9 @@
       (if (= (-> obj gfx-msaa) (ash 1 i)) (true! valid?)))
     (if (not valid?) (set! (-> obj gfx-msaa) PC_DEFAULT_MSAA))
     (pc-set-msaa (-> obj gfx-msaa)))
+  ;; Older native builds can still boot with these game archives.
+  (when (nonzero? pc-set-color-saturation)
+    (pc-set-color-saturation (-> obj color-saturation)))
   ;; -- end TODO
   (pc-discord-rpc-set (if (-> obj discord-rpc?) 1 0))
   (when #t ;; (not (-> obj ps2-lod-dist?))
@@ -472,6 +475,7 @@
                   (-> obj width)
                   (-> obj height))))))
     (("msaa") (set! (-> obj gfx-msaa) (file-stream-read-int file)))
+    (("color-saturation") (set! (-> obj color-saturation) (minmax (file-stream-read-int file) 0 100)))
     (("aspect-state")
      ;; game aspect
      (set-game-setting! obj 'aspect-ratio (file-stream-read-symbol file))
@@ -562,6 +566,8 @@
   "handle the text writing output for the 'settings' group"
   (format file "  (fps ~D)~%" (-> obj target-fps))
   (format file "  (msaa ~D)~%" (-> obj gfx-msaa))
+  (when (!= (-> obj color-saturation) 100)
+    (format file "  (color-saturation ~D)~%" (-> obj color-saturation)))
   (format file
           "  (aspect-state ~A ~D ~D ~A)~%"
           (get-game-setting obj 'aspect-ratio)

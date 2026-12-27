@@ -23,6 +23,7 @@ internal static class EditionChecks
     {
         "fps",
         "camera-distance",
+        "color-saturation",
         "window-size",
         "smooth-movement?",
         "game-size",
@@ -133,6 +134,7 @@ internal static class EditionChecks
             ("Reimagined_TerrainDetailIsChildOnly", TestTerrainDetailIsolation),
             ("Read_ReadOnlyDefaultsAndReasonableValues", TestReadReadOnlyDefaultsAndReasonableValues),
             ("Camera_Settings", TestCameraSettings),
+            ("Saturation_PerEditionAndReversible", TestSaturation),
             ("SmoothMovement_OptIn", TestSmoothMovement),
             ("SaveAndRead_RoundTripAndGoalSyntax", TestSaveAndReadRoundTripAndGoalSyntax),
             ("SaveAndRead_CultureInvariantFloatFormatting", TestCultureInvariantFloatFormatting),
@@ -269,6 +271,32 @@ internal static class EditionChecks
             }
             store.Save(edition, original);
             AssertEqual(baseline, File.ReadAllText(file), "Reverting camera and movement restores settings");
+        }
+    }
+
+    private static void TestSaturation(string root)
+    {
+        Directory.CreateDirectory(root);
+        var store = new EditionStore(root);
+        foreach (var edition in new[] { Edition.Faithful, Edition.Reimagined })
+        {
+            var original = store.Read(edition);
+            AssertEqual(100, original.Saturation, "Unmodified colors on a new profile");
+            store.Save(edition, original);
+            var file = SettingsFilePath(store, edition);
+            var baseline = File.ReadAllBytes(file);
+            AssertTrue(!File.ReadAllText(file).Contains("color-saturation"), "No extension at 100%");
+            foreach (int percent in new[] { EditionSettings.Ps2Saturation, 0, 43, 99 })
+            {
+                var changed = original with { Saturation = percent };
+                store.Save(edition, changed);
+                AssertSettingsEqual(changed, new EditionStore(root).Read(edition), "Saturation reload");
+                ValidateGoalSettingsFile(file, allowUnknownKeys: false, expectedSettings: changed, requireAllManagedKeysPresent: true);
+                var other = edition == Edition.Faithful ? Edition.Reimagined : Edition.Faithful;
+                AssertEqual(100, store.Read(other).Saturation, "Keep edition colors independent");
+            }
+            store.Save(edition, original);
+            AssertBytesEqual(baseline, File.ReadAllBytes(file), "Reset restores the original settings exactly");
         }
     }
 
@@ -593,6 +621,8 @@ internal static class EditionChecks
         {
             ("Fps = 0", baseline with { Fps = 0 }),
             ("Fps = -60", baseline with { Fps = -60 }),
+            ("Saturation = -1", baseline with { Saturation = -1 }),
+            ("Saturation = 101", baseline with { Saturation = 101 }),
             ("Msaa = 0 (OpenGOAL requires power of 2 >= 1)", baseline with { Msaa = 0 }),
             ("Msaa = -2", baseline with { Msaa = -2 }),
             ("Msaa = 3 (non power of 2)", baseline with { Msaa = 3 }),
@@ -630,6 +660,8 @@ internal static class EditionChecks
         {
             ("EmptyFile", ""),
             ("InvalidCameraDistance", "(settings #x1000a00040000 (camera-distance 3))"),
+            ("InvalidSaturation", "(settings #x1000a00040000 (color-saturation 101))"),
+            ("MalformedSaturation", "(settings #x1000a00040000 (color-saturation 75 50))"),
             ("MalformedCameraDistance", "(settings #x1000a00040000 (camera-distance 1 2))"),
             ("InvalidSmoothMovement", "(settings #x1000a00040000 (smooth-movement? maybe))"),
             ("ExtraSmoothMovementValue", "(settings #x1000a00040000 (smooth-movement? #t #f))"),
@@ -1424,6 +1456,13 @@ internal static class EditionChecks
         bool smooth = entryByKey.TryGetValue("smooth-movement?", out SExpr? smoothEntry)
             && ParseGoalBool(RequireSingleAtomArg(smoothEntry, "smooth-movement?", filePath), "smooth-movement?", filePath);
         AssertEqual(expectedSettings.SmoothMovement, smooth, "pc-settings.gc (smooth-movement? ...)");
+        if (entryByKey.TryGetValue("color-saturation", out SExpr? saturationEntry))
+        {
+            var token = RequireSingleAtomArg(saturationEntry, "color-saturation", filePath);
+            AssertTrue(TryParseGoalInt64(token, out long percent), "Saturation must be an integer");
+            AssertEqual(expectedSettings.Saturation, (int)percent, "Saturation token");
+        }
+        else AssertEqual(100, expectedSettings.Saturation, "Missing non-default saturation");
 
         if (entryByKey.TryGetValue("vsync", out SExpr? vsyncEntry))
         {
@@ -1588,6 +1627,7 @@ internal static class EditionChecks
         AssertEqual(expected.Subtitles, actual.Subtitles, $"{context} Subtitles");
         AssertEqual(expected.InvertCameraX, actual.InvertCameraX, $"{context} InvertCameraX");
         AssertEqual(expected.CameraDistance, actual.CameraDistance, $"{context} CameraDistance");
+        AssertEqual(expected.Saturation, actual.Saturation, $"{context} Saturation");
         AssertEqual(expected.SmoothMovement, actual.SmoothMovement, $"{context} SmoothMovement");
         AssertEqual(expected.VSync, actual.VSync, $"{context} VSync");
     }
