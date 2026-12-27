@@ -1,0 +1,23 @@
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>../../out/launcher-input-checks/obj/</BaseIntermediateOutputPath>
+    <BaseOutputPath>../../out/launcher-input-checks/bin/</BaseOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="LauncherInputChecks.cs" />
+    <ProjectReference Include="../ReJak.Launcher.csproj" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+  <Target Name="BuildTestPad" AfterTargets="Build" Inputs="TestPad.c" Outputs="$(TargetDir)TestPad.dll">
+    <Exec WorkingDirectory="$(TargetDir)" Command="cl /nologo /LD /O1 &quot;$(MSBuildProjectDirectory)\TestPad.c&quot; /link /out:TestPad.dll /export:XInputGetState" />
+  </Target>
+</Project>

@@ -25,11 +25,29 @@ internal sealed class Gamepad
 
     public Gamepad(Window window, Action<Key> press, Func<bool> repeatVertical)
     {
-        window.Activated += (_, _) => { Array.Clear(previous); timer.Start(); };
-        window.Deactivated += (_, _) => timer.Stop();
-        window.Closed += (_, _) => timer.Stop();
         timer.Interval = TimeSpan.FromMilliseconds(50);
-        timer.Tick += (_, _) =>
+        timer.Tick += (_, _) => Poll();
+        window.Activated += (_, _) => Resume();
+        window.Deactivated += (_, _) => timer.Stop();
+        window.IsVisibleChanged += (_, _) =>
+        {
+            if (window.IsVisible) Resume();
+            else timer.Stop();
+        };
+        window.Closed += (_, _) => timer.Stop();
+
+        // Hide/Show need not fire Activated. Sample immediately so a held confirm
+        // stays down and a new press before the next timer tick still counts.
+        void Resume()
+        {
+            if (!window.IsActive || !window.IsVisible) return;
+            Array.Clear(previous);
+            repeatAt = 0;
+            Poll();
+            timer.Start();
+        }
+
+        void Poll()
         {
             if (!window.IsActive || !window.IsVisible) return;
             bool connected = false;
@@ -71,6 +89,6 @@ internal sealed class Gamepad
             else if ((edge & 8) != 0) press(Key.Right);
             else if ((edge & 1) != 0) press(Key.Up);
             else if ((edge & 2) != 0) press(Key.Down);
-        };
+        }
     }
 }

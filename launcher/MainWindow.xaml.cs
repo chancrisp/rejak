@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -206,13 +207,33 @@ public partial class MainWindow : Window
         finally { playing = false; IsEnabled = true; }
     }
 
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var handle = new WindowInteropHelper(this).Handle;
+        ComponentDispatcher.ThreadFilterMessage += FilterConfirm;
+        Closed += (_, _) => ComponentDispatcher.ThreadFilterMessage -= FilterConfirm;
+
+        // WPF misses key transitions while the game owns focus. The first repeat after
+        // Quit can look like a new press, or a fresh press can look like a repeat.
+        void FilterConfirm(ref MSG message, ref bool handled)
+        {
+            const int keyDown = 0x0100, enter = 0x0D, space = 0x20, wasDown = 1 << 30;
+            if (message.hwnd == handle && message.message == keyDown &&
+                message.wParam.ToInt32() is enter or space && (message.lParam.ToInt64() & wasDown) != 0)
+                handled = true;
+        }
+    }
+
     private void OnKey(object sender, KeyEventArgs e)
     {
         if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.F1 or Key.F2 or Key.F3 or Key.Escape or Key.Enter or Key.Space
             || (Collection.IsVisible && e.Key is Key.PageUp or Key.PageDown))
         {
             e.Handled = true;
-            if (!e.IsRepeat || e.Key is Key.Left or Key.Right || (DebugMenu.IsVisible && e.Key is Key.Up or Key.Down)) Navigate(e.Key);
+            if (!e.IsRepeat || e.Key is Key.Enter or Key.Space or Key.Left or Key.Right ||
+                (DebugMenu.IsVisible && e.Key is Key.Up or Key.Down))
+                Navigate(e.Key);
         }
     }
 

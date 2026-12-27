@@ -143,6 +143,12 @@ dotnet run --project launcher/tests/MenuSoundChecks.csproj -c Release -p:NuGetAu
 
 Open `out/build/Release/bin/ReJak.exe` to choose an edition. The launcher works without the optional local artwork.
 
+To check **Quit Game** input handling, run the following in an x64 Developer PowerShell on an active Windows desktop. The test briefly focuses an offscreen launcher window, sends it keyboard messages and simulates a controller. It checks that a held button cannot start another session and that a new press works immediately. It never launches the game or opens your saves.
+
+```powershell
+dotnet run --project launcher/tests/LauncherInputChecks.csproj -c Release -p:NuGetAudit=false
+```
+
 Run `python launcher/prepare_sounds.py` from the project root to regenerate the four launcher effects from your extracted `iso_data/jak1/SBK/COMMON.SBK`. The WAV files stay local in `out/launcher/sounds`. The launcher can run silently without them.
 
 The native executable opens `out/launcher/ReJak.Launcher.exe` when started without arguments. The picker starts the native game with an explicit profile and game arguments. If the picker is absent, the native executable boots Faithful directly. The console script also bypasses the picker. Keep the launcher output and its .NET runtime files together.
