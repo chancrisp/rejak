@@ -145,6 +145,13 @@ Run `python launcher/prepare_sounds.py` from the project root to regenerate the 
 
 The native executable opens `out/launcher/ReJak.Launcher.exe` when started without arguments. The picker starts the native game with an explicit profile and game arguments. If the picker is absent, the native executable boots Faithful directly. The console script also bypasses the picker. Keep the launcher output and its .NET runtime files together.
 
+The developer folder `goal_src/user` is optional. If it is absent, the runtime uses `unknown` for the debug username. To check this behavior in a fresh directory without opening the game, run the following from the project root.
+
+```powershell
+cmake --build out/build/Release --target rejak-startup-test --parallel 2
+& .\out\build\Release\bin\rejak-startup-test.exe "out/startup-check-$([guid]::NewGuid())"
+```
+
 The picker passes `--reimagined-terrain` before `--` only for Reimagined. On Jak 1 this compiles the optional path in [tfrag3.frag](../game/graphics/opengl_renderer/shaders/tfrag3.frag). It reconstructs close texture samples, adds a small amount of texture-aligned grain and contrast, then fades back to the usual filtering with distance. It skips tiny textures and backs off near transparency. Launch Faithful to return to the original filtering. To compare the two editions, match the FPS and MSAA settings first.
 
 The private local scenes and menu textures are under `out/launcher/scenes`. To regenerate with Python 3.14 and Pillow, run `python launcher/prepare_menu.py` after extracting Jak 1, then `python launcher/prepare_scenes.py DAY.png SUNSET.png` with two clean 16:9 Sandover views. This checkout used `out/rejak-launcher-art/sun-88.png` and `out/rejak-launcher-art/sun-880.png`. The original ReJak wordmark can be rebuilt with `python launcher/draw_wordmark.py`. Keep game-derived files private.
