@@ -11,7 +11,15 @@
 ;; As the collision is resolved, shapes are added and removed from the touching list.
 ;; Once collision is done solving, you can send events or inspect what you touched!
 
-(defconstant TOUCHING_LIST_LENGTH 32)
+;; The original limit was 32. Eight Dark Eco crates exploding together in Precursor Basin
+;; make 28 pairs among themselves, which left too few for the player and nearby enemies.
+(defconstant TOUCHING_LIST_LENGTH 64)
+
+;; Two processes for each pair.
+(defconstant TOUCHING_HANDLE_COUNT 128)
+
+;; Primitive contacts shared by every pair. The Zoomer can touch a blast with several at once.
+(defconstant TOUCHING_PRIMS_LENGTH 128)
 
 ;; DECOMP BEGINS
 
@@ -35,10 +43,10 @@
    (get-middle-of-bsphere-overlap (_type_ vector) vector)
    (get-touched-tri (_type_ collide-shape touching-shapes-entry) collide-tri-result)))
 
-;; A pool of up to 64 touching primitives. There is a linked list of freed entries.
+;; A pool of up to TOUCHING_PRIMS_LENGTH touching primitives. There is a linked list of freed entries.
 (deftype touching-prims-entry-pool (structure)
   ((head  touching-prims-entry)
-   (nodes touching-prims-entry 64 :inline))
+   (nodes touching-prims-entry TOUCHING_PRIMS_LENGTH :inline))
   (:methods
    (new (symbol type) _type_)
    (alloc-node (_type_) touching-prims-entry)
@@ -51,7 +59,7 @@
   (let ((prev (the-as touching-prims-entry #f)))
     (let ((current (the-as touching-prims-entry (-> this nodes))))
       (set! (-> this head) current)
-      (countdown (a0-1 64)
+      (countdown (a0-1 TOUCHING_PRIMS_LENGTH)
         (set! (-> current prev) prev)
         (let ((next (&+ current 240)))
           (set! (-> current next) (the-as touching-prims-entry next))

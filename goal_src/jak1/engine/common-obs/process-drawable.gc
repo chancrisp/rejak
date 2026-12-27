@@ -491,24 +491,40 @@
     (set! (-> self skel root-channel v1-6 group-size) arg0))
   arg0)
 
+;; A transition uses one extra stack channel. When several transitions
+;; overlap, finish only the oldest ones needed to make room for the next.
+(defbehavior ja-retire-blends! process-drawable ((channels int))
+  (let* ((skel (-> self skel))
+         (needed (- (+ (-> skel active-channels) channels 1) (-> skel allocated-length))))
+    (dotimes (i (-> skel active-channels))
+      (let ((ch (-> skel channel i)))
+        ;; Reset promotes the group immediately before this stack entry
+        ;; to the base pose, removing its predecessors and the stack entry.
+        (when (and (or (= (-> ch command) 'stack1) (= (-> ch command) 'stack))
+                   (> i (-> ch group-size))
+                   (>= (- (+ i 1) (-> ch group-size)) needed))
+          (joint-control-reset! skel ch)
+          (return #t))))
+    #f))
+
 (defbehavior ja-channel-push! process-drawable ((arg0 int) (arg1 time-frame))
   (cond
-    ((or (zero? (-> self skel active-channels))
-         (zero? arg1)
-         (when (>= (+ (-> self skel active-channels) arg0) (-> self skel allocated-length))
-           (format 0
-                   "WARNING: ~A could not do (ja-channel-push ~D) because it has ~D/~D channels.~%"
-                   self
-                   arg0
-                   (-> self skel active-channels)
-                   (-> self skel allocated-length))
-           #t))
-     (ja-channel-set! arg0))
+    ((or (zero? (-> self skel active-channels)) (zero? arg1)) (ja-channel-set! arg0))
     (else
+     ;; Discard an unfilled group before checking capacity.
      (when (not (-> self skel root-channel 0 frame-group))
        (set! (-> self skel active-channels)
              (/ (&- (the-as pointer (-> self skel root-channel)) (the-as uint (the-as pointer (-> self skel channel)))) 48))
        (if (zero? (-> self skel active-channels)) (return (ja-channel-set! arg0))))
+     (when (and (>= (+ (-> self skel active-channels) arg0) (-> self skel allocated-length))
+                (not (ja-retire-blends! arg0)))
+       (format 0
+               "WARNING: ~A could not do (ja-channel-push ~D) because it has ~D/~D channels.~%"
+               self
+               arg0
+               (-> self skel active-channels)
+               (-> self skel allocated-length))
+       (return (ja-channel-set! arg0)))
      (set! (-> self skel root-channel)
            (the-as (inline-array joint-control-channel) (-> self skel channel (-> self skel active-channels))))
      (set! (-> self skel active-channels) (+ arg0 1 (-> self skel active-channels)))

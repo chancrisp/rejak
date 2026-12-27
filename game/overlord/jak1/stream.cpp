@@ -34,8 +34,6 @@ void* RPC_PLAY(unsigned int fno, void* _cmd, int y);
 
 static constexpr int PLAY_MSG_SIZE = 0x40;
 
-static u32 global_vag_count = 0;
-
 /*!
  * We cache the chunk file headers so we can avoid seeking to the chunk header each time we
  * need to load another chunk, even if we load chunks out of order.
@@ -201,16 +199,7 @@ void* RPC_PLAY([[maybe_unused]] unsigned int fno, void* _cmd, int size) {
     memcpy(namebuf, "VAGWAD  ", 8);
     strcpy(&namebuf[8], gLanguage);
 
-    FileRecord* file = nullptr;
-
-    global_vag_count = (global_vag_count + 1) & 0x3f;
-    if (!cmd->result && global_vag_count == 0) {
-      namebuf[0] -= 3;
-      file = isofs->find_in(namebuf);
-      namebuf[0] += 3;
-    }
-
-    file = isofs->find_in(namebuf);
+    FileRecord* file = isofs->find_in(namebuf);
 
     if (cmd->result == 0) {
       PlayVAGStream(file, vag, cmd->address, 0x400, 1, nullptr);

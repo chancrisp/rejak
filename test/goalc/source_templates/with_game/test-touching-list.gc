@@ -1,0 +1,87 @@
+(start-test "touching-list")
+
+;; Every pair has to survive until the events go out at the end of the frame.
+;; First eight overlapping blasts around the player, as in Precursor Basin.
+;; Then two groups of eight touching each other, which fills the list exactly.
+(defconstant TOUCH_TEST_BLASTS 8)
+
+(defconstant TOUCH_TEST_CROWD 9)
+
+(defconstant TOUCH_TEST_ACTORS 16)
+
+(deftype touch-test-actor (process-drawable)
+  ((root collide-shape :override)
+   (extra collide-shape-prim)
+   (hits int32)))
+
+(define *touch-test-actors* (new 'global 'boxed-array touch-test-actor TOUCH_TEST_ACTORS))
+
+(defun touch-test-prim ((i int))
+  (-> *touch-test-actors* i root root-prim))
+
+(defun touch-test-pair ((i int) (j int))
+  (add-touching-prims *touching-list* (touch-test-prim i) (touch-test-prim j) -1.0
+                      (the-as collide-tri-result #f) (the-as collide-tri-result #f)))
+
+(dotimes (i TOUCH_TEST_ACTORS)
+  (let ((actor (the-as touch-test-actor (get-process *nk-dead-pool* touch-test-actor 4096))))
+    (activate actor *active-pool* 'touch-test *kernel-dram-stack*)
+    (set! (-> *touch-test-actors* i) actor)
+    (with-proc (actor)
+      (let ((shape (new 'process 'collide-shape actor (collide-list-enum hit-by-player))))
+        (set-root-prim! shape (new 'process 'collide-shape-prim-sphere shape (the-as uint 0)))
+        (set! (-> actor extra) (new 'process 'collide-shape-prim-sphere shape (the-as uint 1)))
+        (set! (-> shape event-self) 'touched)
+        (set! (-> actor hits) 0)
+        (set! (-> actor root) shape)
+        (set! (-> actor event-hook)
+              (lambda :behavior touch-test-actor ((proc process) (argc int) (message symbol) (block event-message-block))
+                (when (= message 'touched) (+! (-> self hits) 1))
+                #f))))))
+
+(let ((spare (get-free-node-count *touching-prims-entry-pool*)))
+  (free-all-prim-nodes *touching-list*)
+
+  ;; The blasts find each other first. The player's contacts come last.
+  (dotimes (i TOUCH_TEST_CROWD)
+    (dotimes (j i)
+      (touch-test-pair i j)))
+  (update-from-step-size *touching-list* 1.0)
+  (expect-true (= (-> *touching-list* num-touching-shapes) 36))
+  (expect-true (= (get-free-node-count *touching-prims-entry-pool*) (- spare 36)))
+
+  ;; Asking for a known pair in either order reuses its entry.
+  (let ((player (-> (touch-test-prim TOUCH_TEST_BLASTS) cshape))
+        (blast (-> (touch-test-prim 0) cshape)))
+    (expect-true (= (get-shapes-entry *touching-list* player blast) (get-shapes-entry *touching-list* blast player)))
+    (expect-true (= (-> *touching-list* num-touching-shapes) 36)))
+
+  ;; Everyone hears about the other eight exactly once.
+  (send-events-for-touching-shapes *touching-list*)
+  (dotimes (i TOUCH_TEST_CROWD)
+    (expect-true (= (-> *touch-test-actors* i hits) TOUCH_TEST_BLASTS)))
+
+  (free-all-prim-nodes *touching-list*)
+  (expect-true (zero? (-> *touching-list* num-touching-shapes)))
+  (expect-true (= (get-free-node-count *touching-prims-entry-pool*) spare))
+
+  ;; Fill all 64 entries, with two touching primitives for every pair.
+  (dotimes (i TOUCH_TEST_ACTORS) (set! (-> *touch-test-actors* i hits) 0))
+  (dotimes (i TOUCH_TEST_BLASTS)
+    (dotimes (j TOUCH_TEST_BLASTS)
+      (touch-test-pair i (+ j TOUCH_TEST_BLASTS))
+      (add-touching-prims *touching-list* (touch-test-prim i) (-> *touch-test-actors* (+ j TOUCH_TEST_BLASTS) extra) -1.0
+                          (the-as collide-tri-result #f) (the-as collide-tri-result #f))))
+  (expect-true (= (-> *touching-list* num-touching-shapes) TOUCHING_LIST_LENGTH))
+  (expect-true (= (get-free-node-count *touching-prims-entry-pool*) (- spare 128)))
+  (send-events-for-touching-shapes *touching-list*)
+  (let ((heard 0))
+    (dotimes (i TOUCH_TEST_ACTORS) (if (= (-> *touch-test-actors* i hits) TOUCH_TEST_BLASTS) (+! heard 1)))
+    (expect-true (= heard TOUCH_TEST_ACTORS)))
+  (free-all-prim-nodes *touching-list*)
+  (expect-true (= (get-free-node-count *touching-prims-entry-pool*) spare)))
+
+(dotimes (i TOUCH_TEST_ACTORS)
+  (deactivate (-> *touch-test-actors* i)))
+
+(finish-test)

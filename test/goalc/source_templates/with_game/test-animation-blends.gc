@@ -1,0 +1,73 @@
+(start-test "animation-blends")
+
+;; These channels need distinct poses but no animation data or display.
+(defbehavior test-push-pose! process-drawable ((size int) (pose float))
+  (ja-channel-push! size (seconds 0.1))
+  (dotimes (i size)
+    (let ((ch (-> self skel root-channel i)))
+      (set! (-> ch frame-group) (new 'static 'art-joint-anim))
+      (set! (-> ch frame-num) pose))))
+
+(let ((actor (the-as process-drawable (get-process *nk-dead-pool* process-drawable 4096)))
+      (skel (the-as joint-control #f)))
+  (activate actor *active-pool* 'test *kernel-dram-stack*)
+  (with-proc (actor)
+    (set! skel (new 'process 'joint-control 6))
+    (set! (-> actor skel) skel)
+
+    ;; A fourth pose needs seven channels. Keep the last two and blend in the new one.
+    (dotimes (i 4) (test-push-pose! 1 (the float i)))
+    (expect-true (= (-> skel active-channels) 5))
+    (expect-true (= (-> skel channel 0 command) 'push))
+    (expect-true (= (-> skel channel 0 frame-num) 1.0))
+    (expect-true (= (-> skel channel 1 frame-num) 2.0))
+    (expect-true (= (-> skel root-channel 0 frame-num) 3.0))
+    (expect-true (= (-> skel channel 4 command) 'stack1))
+
+    ;; An unfilled group costs nothing when replaced, even at capacity.
+    (ja-channel-set! 0)
+    (test-push-pose! 3 4.0)
+    (ja-channel-push! 2 (seconds 0.1))
+    (test-push-pose! 2 5.0)
+    (expect-true (= (-> skel active-channels) 6))
+    (expect-true (= (-> skel channel 0 frame-num) 4.0))
+    (expect-true (= (-> skel channel 5 command) 'stack))
+
+    ;; Immediate changes still replace the entire stack.
+    (ja-channel-push! 3 (seconds 0))
+    (expect-true (= (-> skel active-channels) 3))
+    (expect-true (= (-> skel blend-index) -1))
+
+    ;; One old transition alone won't make enough room.
+    (set! skel (new 'process 'joint-control 11))
+    (set! (-> actor skel) skel)
+    (test-push-pose! 1 0.0)
+    (test-push-pose! 1 1.0)
+    (test-push-pose! 2 2.0)
+    (test-push-pose! 3 3.0)
+    (test-push-pose! 4 4.0)
+    (expect-true (= (-> skel active-channels) 11))
+    (expect-true (= (-> skel channel 0 frame-num) 2.0))
+    (expect-true (= (-> skel channel 2 frame-num) 3.0))
+    (expect-true (= (-> skel root-channel 0 frame-num) 4.0))
+    (expect-true (= (-> skel blend-index) 10))
+
+    ;; Normal completion should still discard the history and rebase the root.
+    (when (= (-> skel active-channels) 11)
+      (joint-control-reset! skel (-> skel channel 10)))
+    (expect-true (= (-> skel active-channels) 4))
+    (expect-true (= (-> skel root-channel 0) (-> skel channel 0)))
+    (expect-true (= (-> skel channel 3 frame-num) 4.0))
+
+    ;; Rapid changes between the player's seven-channel movement poses.
+    (set! skel (new 'process 'joint-control 24))
+    (set! (-> actor skel) skel)
+    (dotimes (i 13) (test-push-pose! 7 (the float i)))
+    (expect-true (= (-> skel active-channels) 23))
+    (expect-true (= (-> skel channel 0 frame-num) 10.0))
+    (expect-true (= (-> skel channel 7 frame-num) 11.0))
+    (expect-true (= (-> skel root-channel 0 frame-num) 12.0))
+    (expect-true (= (-> skel channel 22 command) 'stack)))
+  (deactivate actor))
+
+(finish-test)

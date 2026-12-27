@@ -287,8 +287,7 @@
   ;; the touching list will run its logic on it regardless.
   ;; this is fixed here by creating a really large list of 2 handles per collide shape and storing all collided
   ;; process handles there. (process->handle) is then safe to use.
-  ; (* 2 TOUCHING_LIST_LENGTH) -> 64
-  (let ((handles (new 'stack-no-clear 'array 'handle 64)))
+  (let ((handles (new 'stack-no-clear 'array 'handle TOUCHING_HANDLE_COUNT)))
     (let ((entry (the-as touching-shapes-entry (-> this touching-shapes))))
       (countdown (i (-> this num-touching-shapes))
         (let ((c1 (-> entry cshape1)))

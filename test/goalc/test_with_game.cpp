@@ -77,6 +77,16 @@ TEST_F(WithGameTests, StringToFloat) {
   shared_compiler->runner.run_static_test(testCategory, "string-to-float.static.gc", {"250800\n"});
 }
 
+TEST_F(WithGameTests, AnimationBlendCapacity) {
+  shared_compiler->runner.run_static_test(testCategory, "test-animation-blends.gc",
+                                          get_test_pass_string("animation-blends", 24));
+}
+
+TEST_F(WithGameTests, TouchingListCapacity) {
+  shared_compiler->runner.run_static_test(testCategory, "test-touching-list.gc",
+                                          get_test_pass_string("touching-list", 19));
+}
+
 TEST_F(WithGameTests, ReturnConstant) {
   shared_compiler->runner.run_static_test(testCategory, "defun-return-constant.static.gc",
                                           {"12\n"});
