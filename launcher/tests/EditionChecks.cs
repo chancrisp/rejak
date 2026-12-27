@@ -148,6 +148,7 @@ internal static class EditionChecks
             ("Save_KeepsFpsAheadOfEnabledVsync", TestSaveKeepsFpsAheadOfVsync),
             ("Constructor_RelativeRootAndBlankRoot", TestRelativeRootAndBlankRoot),
             ("Debug_CheckpointsMatchTheCampaign", TestDebugCheckpointsMatchTheCampaign),
+            ("Debug_TravelMenuMatchesTheLauncher", TestDebugTravelMenuMatchesTheLauncher),
             ("Debug_LaunchContractAndFirstRun", TestDebugLaunchContractAndFirstRun),
             ("Debug_LeavesEditionProfilesAlone", TestDebugLeavesEditionProfilesAlone),
             ("Debug_RejectsUnknownCheckpointsBeforeWriting", TestDebugRejectsUnknownCheckpoints),
@@ -987,6 +988,89 @@ internal static class EditionChecks
             AssertTrue(level.Spots.Length is > 0 and <= 10, $"{level.Name} must fit the picker.");
             AssertEqual(level.Spots.Length, level.Spots.Select(spot => spot.Name).Distinct().Count(), $"{level.Name} spot names");
         }
+    }
+
+    private static void TestDebugTravelMenuMatchesTheLauncher(string caseDir)
+    {
+        string source = File.ReadAllText(Path.Combine(
+            FindRepoRoot(), "goal_src", "jak1", "pc", "debug", "default-menu-pc.gc"));
+        // Drop comments first so a commented-out row can't count as a destination.
+        // This file uses no character literals or block comments inside the template.
+        source = Regex.Replace(source, @"(""(?:\\.|[^""\\])*"")|;[^\r\n]*", m => m.Groups[1].Value);
+        var roots = Regex.Matches(source, @"\(\s*menu\s+""ReJak""");
+        AssertEqual(1, roots.Count, "ReJak menu count");
+
+        var rows = ReadMenuForms(source, roots[0].Index);
+        AssertEqual(
+            "Health|Orbs|Power Cells|Invincible|Blue Eco|Red Eco|Yellow Eco|Green Eco|Travel|Retry spot",
+            string.Join('|', rows.Select(MenuLabel)),
+            "ReJak menu rows");
+
+        string travel = rows[^2];
+        AssertTrue(Regex.IsMatch(travel, @"\A\(\s*menu\s"), "Travel must be a submenu.");
+        AssertTrue(Regex.IsMatch(rows[^1], @"\A\(\s*function\s+""Retry spot""\s+#f\s+dm-rejak-travel\s*\)\z"),
+            "Retry must use the last selected checkpoint.");
+        var actual = new List<string>();
+        foreach (string area in ReadMenuForms(travel, 0))
+        {
+            AssertTrue(Regex.IsMatch(area, @"\A\(\s*menu\s"), $"{MenuLabel(area)} must be a submenu.");
+            actual.Add(MenuLabel(area));
+            foreach (string spot in ReadMenuForms(area, 0))
+            {
+                var match = Regex.Match(
+                    spot, @"\A\(\s*function\s+""([^""]+)""\s+""([^""]+)""\s+dm-rejak-travel\s*\)\z");
+                AssertTrue(match.Success, $"Unexpected Travel row: {spot}");
+                actual.Add($"  {match.Groups[1].Value} = {match.Groups[2].Value}");
+            }
+        }
+
+        // In the Jak 1 font, ASCII apostrophe displays a kana character.
+        static string GameLabel(string name) => name.Replace("'", @"\c12");
+        var expected = DebugCheckpoints.Levels.SelectMany(level =>
+            level.Spots.Select(spot => $"  {GameLabel(spot.Name)} = {spot.Id}").Prepend(GameLabel(level.Name))).ToArray();
+        for (int i = 0; i < Math.Max(expected.Length, actual.Count); i++)
+        {
+            AssertEqual(
+                expected.ElementAtOrDefault(i) ?? "(end)",
+                actual.ElementAtOrDefault(i) ?? "(end)",
+                $"Travel menu entry {i + 1}");
+        }
+    }
+
+    private static string MenuLabel(string form) =>
+        Regex.Match(form, @"\A\(\s*[^\s()""]+\s+""([^""]*)""").Groups[1].Value;
+
+    /// <summary>Returns the direct child lists of the list that opens at <paramref name="start"/>.</summary>
+    private static List<string> ReadMenuForms(string source, int start)
+    {
+        var forms = new List<string>();
+        int depth = 0;
+        int childStart = 0;
+        bool quoted = false;
+        for (int i = start; i < source.Length; i++)
+        {
+            char c = source[i];
+            if (quoted)
+            {
+                if (c == '\\') i++;
+                else if (c == '"') quoted = false;
+            }
+            else if (c == '"')
+            {
+                quoted = true;
+            }
+            else if (c == '(')
+            {
+                if (++depth == 2) childStart = i;
+            }
+            else if (c == ')')
+            {
+                if (--depth == 1) forms.Add(source[childStart..(i + 1)]);
+                if (depth == 0) return forms;
+            }
+        }
+
+        throw new CheckFailureException("Unclosed menu in default-menu-pc.gc.");
     }
 
     private static string DebugSettings(EditionStore store, string name = "pc-settings.gc") =>

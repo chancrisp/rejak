@@ -739,6 +739,7 @@
      (let ((fact (-> *target* fact)))
        (when (= msg (debug-menu-msg press))
          (set! (-> fact health) (fmin (-> fact health-max) (the float value)))
+         (set! *rejak-edited-health* (the int (-> fact health)))
          (set-time! (-> fact health-pickup-time)))
        (the int (-> fact health))))
     (else 0)))
@@ -769,6 +770,26 @@
         (cheats-sound-play (not active))))
     (logtest? (-> *pc-settings* cheats) eco)))
 
+(defun dm-rejak-travel ((name string))
+  "Travel to a selected checkpoint, or retry the last selection when the item has no ID."
+  (let ((point (get-continue-by-name *game-info* (if name name *rejak-debug-checkpoint*))))
+    (cond
+      (point
+       ;; A warp or a cutscene can replace current-continue on arrival.
+       ;; Remember the player's selection independently for the next Retry.
+       (set! *rejak-debug-checkpoint* (-> point name))
+       (when name
+         ;; Leave the cursor on Travel, one step above Retry spot.
+         (debug-menu-context-close-submenu *debug-menu-context*)
+         (debug-menu-context-close-submenu *debug-menu-context*))
+       ;; A new life resets actors and preserves the live Orb and Cell totals.
+       (set! *rejak-travel-pending* #t)
+       (set! (-> *game-info* mode) 'play)
+       (set-continue! *game-info* point)
+       (initialize! *game-info* 'life (the-as game-save #f) (the-as string #f))
+       #t)
+      (else #f))))
+
 ;; Add this after all of OpenGOAL's index-based menu extensions.
 (when (and *rejak-debug-checkpoint* (-> *debug-menu-context* root-menu))
   ;; Leave build information available under PC Settings without overlaying play.
@@ -790,15 +811,93 @@
                          (flag "Red Eco" (the binteger (pc-cheats eco-red)) dm-rejak-eco)
                          (flag "Yellow Eco" (the binteger (pc-cheats eco-yellow)) dm-rejak-eco)
                          (flag "Green Eco" (the binteger (pc-cheats eco-green)) dm-rejak-eco)
-                         (function "Retry spot" #f
-                                   ,(lambda ()
-                                      (let ((point (get-continue-by-name *game-info* *rejak-debug-checkpoint*)))
-                                        (when point
-                                          ;; Use the normal respawn path to reset actors as well as the player.
-                                          (set! (-> *game-info* mode) 'play)
-                                          (set-continue! *game-info* point)
-                                          (initialize! *game-info* 'life (the-as game-save #f) (the-as string #f))))
-                                      (none)))))))
+                         (menu "Travel"
+                               (menu "Geyser Rock"
+                                     (function "Start" "training-start" dm-rejak-travel)
+                                     (function "Warp gate" "training-warp" dm-rejak-travel))
+                               (menu "Sandover Village"
+                                     (function "Outside the sage\c12s hut" "village1-hut" dm-rejak-travel)
+                                     (function "Warp gate" "village1-warp" dm-rejak-travel))
+                               (menu "Sentinel Beach"
+                                     (function "Beach entrance" "beach-start" dm-rejak-travel))
+                               (menu "Forbidden Jungle"
+                                     (function "Jungle entrance" "jungle-start" dm-rejak-travel)
+                                     (function "Inside the temple" "jungle-tower" dm-rejak-travel))
+                               (menu "Misty Island"
+                                     (function "Boat landing" "misty-start" dm-rejak-travel)
+                                     (function "Silo" "misty-silo" dm-rejak-travel)
+                                     (function "Silo far side" "misty-silo2" dm-rejak-travel)
+                                     (function "Zoomer" "misty-bike" dm-rejak-travel)
+                                     (function "Back of the island" "misty-backside" dm-rejak-travel))
+                               (menu "Fire Canyon"
+                                     (function "Canyon start" "firecanyon-start" dm-rejak-travel)
+                                     (function "Canyon end" "firecanyon-end" dm-rejak-travel))
+                               (menu "Rock Village"
+                                     (function "Village entrance" "village2-start" dm-rejak-travel)
+                                     (function "Warp gate" "village2-warp" dm-rejak-travel)
+                                     (function "Dock" "village2-dock" dm-rejak-travel))
+                               (menu "Precursor Basin"
+                                     (function "Basin entrance" "rolling-start" dm-rejak-travel))
+                               (menu "Lost Precursor City"
+                                     (function "City entrance" "sunken-start" dm-rejak-travel)
+                                     (function "Upper city first room" "sunken1" dm-rejak-travel)
+                                     (function "Upper city second room" "sunken2" dm-rejak-travel)
+                                     (function "Tube" "sunken-tube1" dm-rejak-travel)
+                                     (function "Exit chamber" "sunkenb-start" dm-rejak-travel)
+                                     (function "Helix chamber" "sunkenb-helix" dm-rejak-travel))
+                               (menu "Boggy Swamp"
+                                     (function "Swamp entrance" "swamp-start" dm-rejak-travel)
+                                     (function "First dock" "swamp-dock1" dm-rejak-travel)
+                                     (function "First cave" "swamp-cave1" dm-rejak-travel)
+                                     (function "Second dock" "swamp-dock2" dm-rejak-travel)
+                                     (function "Second cave" "swamp-cave2" dm-rejak-travel)
+                                     (function "Third cave" "swamp-cave3" dm-rejak-travel)
+                                     (function "Rat challenge" "swamp-game" dm-rejak-travel))
+                               (menu "Mountain Pass"
+                                     (function "Pass entrance" "ogre-start" dm-rejak-travel)
+                                     (function "Race start" "ogre-race" dm-rejak-travel)
+                                     (function "Pass end" "ogre-end" dm-rejak-travel))
+                               (menu "Volcanic Crater"
+                                     (function "Crater entrance" "village3-start" dm-rejak-travel)
+                                     (function "Warp gate" "village3-warp" dm-rejak-travel)
+                                     (function "Far side" "village3-farside" dm-rejak-travel))
+                               (menu "Spider Cave"
+                                     (function "Cave entrance" "maincave-start" dm-rejak-travel)
+                                     (function "Path to dark cave" "maincave-to-darkcave" dm-rejak-travel)
+                                     (function "Dark cave" "darkcave-start" dm-rejak-travel)
+                                     (function "Path to robot cave" "maincave-to-robocave" dm-rejak-travel)
+                                     (function "Robot cave" "robocave-start" dm-rejak-travel)
+                                     (function "Robot cave bottom" "robocave-bottom" dm-rejak-travel))
+                               (menu "Snowy Mountain"
+                                     (function "Mountain arrival" "snow-start" dm-rejak-travel)
+                                     (function "Ice lake" "snow-by-ice-lake" dm-rejak-travel)
+                                     (function "Ice lake other side" "snow-by-ice-lake-alt" dm-rejak-travel)
+                                     (function "Flut Flut" "snow-flut-flut" dm-rejak-travel)
+                                     (function "Across from Flut Flut" "snow-across-from-flut" dm-rejak-travel)
+                                     (function "Pass to the fort" "snow-pass-to-fort" dm-rejak-travel)
+                                     (function "Outside the cave" "snow-outside-cave" dm-rejak-travel)
+                                     (function "Outside the fort" "snow-outside-fort" dm-rejak-travel)
+                                     (function "Inside the fort" "snow-fort" dm-rejak-travel))
+                               (menu "Lava Tube"
+                                     (function "Tube start" "lavatube-start" dm-rejak-travel)
+                                     (function "Middle" "lavatube-middle" dm-rejak-travel)
+                                     (function "After the ribbon" "lavatube-after-ribbon" dm-rejak-travel)
+                                     (function "Tube end" "lavatube-end" dm-rejak-travel))
+                               (menu "Gol and Maia\c12s Citadel"
+                                     (function "Warp gate" "citadel-warp" dm-rejak-travel)
+                                     (function "Citadel entrance" "citadel-entrance" dm-rejak-travel)
+                                     (function "Main chamber" "citadel-start" dm-rejak-travel)
+                                     (function "Launcher room start" "citadel-launch-start" dm-rejak-travel)
+                                     (function "Launcher room end" "citadel-launch-end" dm-rejak-travel)
+                                     (function "Platform room start" "citadel-plat-start" dm-rejak-travel)
+                                     (function "Platform room end" "citadel-plat-end" dm-rejak-travel)
+                                     (function "Generator room start" "citadel-generator-start" dm-rejak-travel)
+                                     (function "Generator room end" "citadel-generator-end" dm-rejak-travel)
+                                     (function "Elevator" "citadel-elevator" dm-rejak-travel))
+                               (menu "Final Boss"
+                                     (function "Boss entrance" "finalboss-start" dm-rejak-travel)
+                                     (function "Boss fight" "finalboss-fight" dm-rejak-travel)))
+                         (function "Retry spot" #f dm-rejak-travel)))))
     ;; Stock auto-sizing measures a numeric value without its label. Reserve
     ;; enough room for the longest label and the widest three-digit value.
     (let ((menu (-> (the-as debug-menu-item-submenu entry) submenu)))

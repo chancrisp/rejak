@@ -1173,6 +1173,28 @@
   (buzz-stop! 0)
   self)
 
+;; og:preserve-this Travel and Retry rebuild the player. Keep the last health
+;; edit across trips, but let ordinary deaths restore health as usual.
+(define *rejak-edited-health* 0)
+(define *rejak-travel-pending* #f)
+
+(defun rejak-release-orphaned-streams ()
+  "After reset-actors, release old NPC streams before the level containing their names and art is discarded."
+  (when (and (-> *art-control* active-stream) (not (handle->process (-> *art-control* spool-lock))))
+    (str-play-stop (-> *art-control* active-stream))
+    (set! (-> *art-control* active-stream) #f))
+  ;; Use the loader's cancellation and unlink paths. Don't touch a save
+  ;; reservation or a buffer that still has a live owner.
+  (dotimes (i 2)
+    (let ((buffer (-> *art-control* buffer i)))
+      (when (and (or (-> buffer load-file) (-> buffer pending-load-file))
+                 (!= (-> buffer status) 'reserved)
+                 (not (handle->process (-> buffer load-file-owner)))
+                 (not (handle->process (-> buffer pending-load-file-owner))))
+        (set-pending-file buffer (the-as string #f) -1 (the-as handle #f) SPOOL_PRIORITY_LOWEST)
+        (update buffer))))
+  (none))
+
 (defbehavior init-target target ((arg0 continue-point))
   (set-setting! 'allow-pause #f 0.0 0)
   (set-setting! 'allow-progress #f 0.0 0)
@@ -1256,6 +1278,11 @@
   (set! (-> self neck) (new 'process 'joint-mod (joint-mod-handler-mode look-at) self 7))
   (set! (-> self fact)
         (new 'process 'fact-info-target self (pickup-type eco-pill-random) (-> *FACT-bank* default-pill-inc)))
+  (when (and *rejak-debug-checkpoint* *rejak-travel-pending*)
+    (set! *rejak-travel-pending* #f)
+    (when (> *rejak-edited-health* 0)
+      (set! (-> self fact health) (fmin (-> self fact health-max) (the float *rejak-edited-health*))))
+    (rejak-release-orphaned-streams))
   (set! (-> self sound) (new 'process 'ambient-sound 'none (-> self control trans)))
   (set! (-> self control unknown-soundid00) (new-sound-id))
   (if *debug-segment* (add-connection *debug-engine* self target-print-stats self *stdcon0* #f))

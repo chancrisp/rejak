@@ -34,15 +34,17 @@ To rebuild from a Windows x64 developer shell, run `cmake --build out/build/Rele
 
 ## Debug Mode
 
-Open **Debug Mode** from the launcher with **F3** or **View/Back** on a controller. Choose a level, a checkpoint, then **Launch**. The picker offers 68 spots across 17 areas. Quitting the game returns to the same selection.
+Open **Debug Mode** from the launcher with **F3** or **View/Back** on a controller. Choose a level, a checkpoint, then **Launch**. Quitting the game returns to the launcher's original selection.
 
-In game, press **.** (period) or click the right stick (**R3**) to open or close the developer menu. Select **ReJak** with **Space**, Xbox **A** or PlayStation **×**. Go back one menu with **F**, Xbox **X** or PlayStation **□**.
+Once the checkpoint has loaded, press **.** (period) or click the right stick (**R3**) to open or close the developer menu. Select **ReJak** with **Space**, Xbox **A** or PlayStation **×**. Go back one menu with **F**, Xbox **X** or PlayStation **□**.
 
 * To edit **Health** (1–3), **Orbs** (0–2,000) or **Power Cells** (0–101), hold the confirm button and tap Up/Down for steps of one or Right/Left for steps of ten. Release confirm to move between rows. Changing a total leaves individual mission and pickup records alone.
 * Press confirm to toggle **Invincible** or an Eco color. Pick another color to switch, or select the active color again to turn it off.
-* **Retry spot** respawns you at the checkpoint you launched, resets nearby actors and restores health. Edited Orb and Power Cell counts carry over.
+* Choose **Travel → area → spot** to jump to any of the launcher's 68 checkpoints across 17 areas. Backing out leaves your current destination unchanged.
+* **Retry spot** returns to your last Travel selection, or the launch point if you haven't traveled yet. It works even when a warp gate or cutscene changes the game's own checkpoint. After traveling, reopen the menu and press Down once to reach Retry.
+* Both actions reset nearby actors and keep your current Orbs, Power Cells, Invincible and Eco settings. If you edited Health, each trip starts with the last value you set. Normal deaths still restore health, and Green Eco can heal you after arrival.
 
-Choosing **Sandover Village → Warp gate** skips the Green Sage scene at that gate for the rest of the debug session. To test the arrival again, use **ReJak → Retry spot**.
+Choosing **Sandover Village → Warp gate** skips the Green Sage scene while that gate is your selected debug destination. To test the arrival again, use **ReJak → Retry spot**.
 
 Debug Mode uses its own profile under `.rejak-debug`. It starts at the selected spot without importing campaign progress. Trophies and the compiler listener are disabled for the session. To resume your campaign, quit and select **Play** in your usual edition.
 
@@ -174,6 +176,12 @@ At Sandover, each Eco switch applied the correct charge on the first frame back 
 **Checkpoint follow-up.** All 46 remaining spots passed both launch and **Retry spot** with scripted input at a 120 FPS cap. The [local results](../out/faithful-checkpoint-pass/coverage.csv) record all 68 starts across two builds. The rebuilt game covered 23 spots, including all five warp gates. The tests checked the requested point and its coordinates at each spawn, then checked for visible gameplay and control. A warp or cutscene can change the active continue point after arrival.
 
 In two separate runs, using **Retry spot** during the Sage scene at Sandover's gate left the screen black. The longer run stayed black for over eight seconds. On the corrected build, retrying during the warp and again after walking away returned the player to the gate both times. Jumping worked after each arrival. The nearby hut and normal title startup also passed.
+
+**In-game Travel.** The new launcher check matches all 68 menu entries to their area, name, order and checkpoint ID. Nine completed scripted runs across two builds covered 24 trips to 22 distinct spots in all 17 areas and 11 retries. Every spawn was within 2 cm of its checkpoint. Checks included leaving a warp gate, interrupting the Citadel intro, remounting the Lava Tube Zoomer and backing out of a different area at 4:3. Leaving Sentinel Beach for Spider Cave twice exposed an animation unlink error. Releasing abandoned animation buffers before unloading the level cleared the error on the repeat route.
+
+One [Fire Canyon capture](../out/faithful-travel/runs/first120/scene1282-2560x1440.jpg) showed the ambient sound diagnostic `AS: UNKNOWN ID` at Canyon end after visiting Misty Island. Movement worked. The cause and audible impact remain unverified.
+
+Two earlier runs reached the test time limit. A third crashed after several new trips interrupted unfinished loads. On the final build, all four attempts to open the menu during a spawn were ignored. The same five-stop input sequence then reached Snowy Mountain, though load times differed. At 60 FPS, a second round of edits carried 1 health, 11 Orbs and 20 Power Cells through Travel and Retry. Normal Play entered the title sequence without the debug menu. All 16 protected files matched their original hashes. Testing used muted scripted inputs and isolated profiles. Audio transitions and the remaining 46 in-game destinations still need hands-on checks.
 
 One Spider Cave run hit the time limit and passed on rerun. Interrupting the Citadel intro produced a ground lookup warning at the cutscene position in seven runs. Each returned to the selected spot and accepted a jump. No debug session wrote a trophy marker. All 16 protected profile and save files were unchanged. These checks did not cover physical controller feel or full mission progression.
 

@@ -82,8 +82,14 @@
   "Update pause masks for the given mode, and set *master-mode*"
   ;; og:preserve-this PAL patch here
   (let ((gp-0 *master-mode*))
-    ;; modified for PC port - show speedrun fast reset menu if L1+R1 held
     (cond
+      ;; og:preserve-this The debug menu pauses the player but not level streaming.
+      ;; Let the current spawn finish before Travel or Retry can replace its loads.
+      ((and (= new-mode 'menu) *rejak-debug-checkpoint*
+            (or *rejak-travel-pending*
+                (and *target* (-> *target* next-state) (= (-> *target* next-state name) 'target-continue))))
+       (none))
+      ;; modified for PC port - show speedrun fast reset menu if L1+R1 held
       ((and PC_PORT
             (or (= new-mode 'pause) (= new-mode 'progress)) ;; pausing (as opposed to un-pausing)
             (-> *pc-settings* speedrunner-mode?)
