@@ -29,6 +29,7 @@ extern char** environ;
 
 #include "common/util/FileUtil.h"
 
+#include "game/external/rejak_debug.h"
 #include "game/external/rejak_trophies.h"
 
 namespace trophies = rejak::trophies;
@@ -222,6 +223,10 @@ int session_main(int argc, char** argv) {
       if (!chunk.empty()) {
         result << chunk << ' ';
       }
+    } else if (cmd == "debug") {
+      if (!rejak::debug::start_session("swamp-dock1", fs::path(profile).parent_path(), profile)) {
+        return 5;
+      }
     } else if (cmd == "recover") {
       trophies::recover_platinum();
     } else if (cmd == "mark") {
@@ -242,6 +247,37 @@ int session_main(int argc, char** argv) {
     text.pop_back();
   }
   return write_file(argv[3], text + pending) ? 0 : 3;
+}
+
+void test_debug_session(const fs::path& root) {
+  const auto profile = root / ".rejak-debug";
+  const auto dir = trophy_dir(profile);
+  CHECK_EQ(rejak::debug::start_session("swamp-dock1", root, root / ".rejak-player"), false);
+  CHECK_EQ(rejak::debug::start_session("swamp-dock1", root, root / ".rejak-reimagined"), false);
+  CHECK_EQ(rejak::debug::start_session("", root, profile), false);
+  CHECK_EQ(rejak::debug::start_session("../bad", root, profile), false);
+  CHECK_EQ(rejak::debug::start_session(std::string(64, 'a'), root, profile), false);
+  CHECK_EQ(rejak::debug::checkpoint().empty(), true);
+
+  const auto linked_root = root / "linked profile";
+  const auto linked_profile = linked_root / ".rejak-debug";
+  const auto original = linked_root / ".rejak-player" / "save.bin";
+  const auto linked_save = linked_profile / "OpenGOAL" / "jak1" / "saves" / "save.bin";
+  CHECK_EQ(write_file(original, "protected"), true);
+  fs::create_directories(linked_save.parent_path());
+  fs::create_hard_link(original, linked_save);
+  CHECK_EQ(rejak::debug::start_session("beach-start", linked_root, linked_profile), false);
+  CHECK_EQ(read_file(original), "protected");
+  CHECK_EQ(rejak::debug::checkpoint().empty(), true);
+
+  // No markers or notifications, including an interrupted Platinum recovery.
+  CHECK_EQ(session(profile, "debug " + id_range(1, 38) + " recover pop"), "0");
+  CHECK_EQ(fs::exists(dir), false);
+  write_ordinary_markers(dir, 1, 38);
+  CHECK_EQ(session(profile, "debug recover 1 38 pop"), "0");
+  CHECK_EQ(fs::exists(trophy_file(dir, kPlatinumId)), false);
+  CHECK_EQ(file_count(dir), 38);
+  CHECK_EQ(session(root / "retail after debug", "1 2"), "1 2");
 }
 
 void test_invalid_id_boundaries(const fs::path& root) {
@@ -849,6 +885,7 @@ int main(int argc, char** argv) {
     set_env(name, fake_home);
   }
 
+  test_debug_session(root);
   test_invalid_id_boundaries(root);
   test_sessions_and_editions(root);
   test_simultaneous_and_platinum_ordering(root);

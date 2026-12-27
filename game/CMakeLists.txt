@@ -34,6 +34,7 @@ set(RUNTIME_SOURCE
         external/discord_jak3.cpp
         external/discord_jakx.cpp
         external/discord.cpp
+        external/rejak_debug.cpp
         external/rejak_trophies.cpp
         graphics/display.cpp
         graphics/gfx_test.cpp

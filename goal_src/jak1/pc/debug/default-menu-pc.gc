@@ -731,6 +731,84 @@
                               submenu)
                           (debug-menu-make-music-player-menu *debug-menu-context*)))
 
+;; og:preserve-this Debug-launch controls. These counters are for testing
+;; gates and purchases. Leave mission flags and per-level pickup totals alone.
+(defun dm-rejak-health ((id int) (msg debug-menu-msg) (value int) (old int))
+  (cond
+    ((and *target* (-> *target* fact))
+     (let ((fact (-> *target* fact)))
+       (when (= msg (debug-menu-msg press))
+         (set! (-> fact health) (fmin (-> fact health-max) (the float value)))
+         (set-time! (-> fact health-pickup-time)))
+       (the int (-> fact health))))
+    (else 0)))
+
+(defun dm-rejak-orbs ((id int) (msg debug-menu-msg) (value int) (old int))
+  (when (= msg (debug-menu-msg press))
+    (set! (-> *game-info* money) (the float value))
+    (when (and *target* (-> *target* fact))
+      (set-time! (-> *target* fact money-pickup-time))))
+  (the int (-> *game-info* money)))
+
+(defun dm-rejak-cells ((id int) (msg debug-menu-msg) (value int) (old int))
+  (when (= msg (debug-menu-msg press))
+    (set! (-> *game-info* fuel) (the float value))
+    (when (and *target* (-> *target* fact))
+      (set-time! (-> *target* fact fuel-cell-pickup-time))))
+  (the int (-> *game-info* fuel)))
+
+(defun dm-rejak-eco ((id int) (msg debug-menu-msg))
+  (let ((eco (the pc-cheats (/ id 8))))
+    (when (= msg (debug-menu-msg press))
+      (let ((active (logtest? (-> *pc-settings* cheats) eco)))
+        ;; update-cheats won't refill a different color until the old one expires.
+        (when (and *target* (-> *target* fact))
+          (reset! (-> *target* fact) 'eco))
+        (logclear! (-> *pc-settings* cheats) (pc-cheats eco-blue eco-red eco-yellow eco-green))
+        (unless active (logior! (-> *pc-settings* cheats) eco))
+        (cheats-sound-play (not active))))
+    (logtest? (-> *pc-settings* cheats) eco)))
+
+;; Add this after all of OpenGOAL's index-based menu extensions.
+(when (and *rejak-debug-checkpoint* (-> *debug-menu-context* root-menu))
+  ;; Leave build information available under PC Settings without overlaying play.
+  (set! *display-sha* #f)
+  (let* ((root (-> *debug-menu-context* root-menu))
+         (entry (debug-menu-make-from-template
+                  *debug-menu-context*
+                  '(menu "ReJak"
+                         (int-var "Health" #f dm-rejak-health 6 1 #t 1 3)
+                         (int-var "Orbs" #f dm-rejak-orbs 6 1 #t 0 2000)
+                         (int-var "Power Cells" #f dm-rejak-cells 6 1 #t 0 101)
+                         (flag "Invincible" #f
+                               ,(lambda (arg (msg debug-menu-msg))
+                                  (when (= msg (debug-menu-msg press))
+                                    (when *target* (logclear! (-> *target* state-flags) (state-flags invulnerable)))
+                                    (pc-cheat-toggle-and-tune (-> *pc-settings* cheats) invinc))
+                                  (pc-cheats? (-> *pc-settings* cheats) invinc)))
+                         (flag "Blue Eco" (the binteger (pc-cheats eco-blue)) dm-rejak-eco)
+                         (flag "Red Eco" (the binteger (pc-cheats eco-red)) dm-rejak-eco)
+                         (flag "Yellow Eco" (the binteger (pc-cheats eco-yellow)) dm-rejak-eco)
+                         (flag "Green Eco" (the binteger (pc-cheats eco-green)) dm-rejak-eco)
+                         (function "Retry spot" #f
+                                   ,(lambda ()
+                                      (let ((point (get-continue-by-name *game-info* *rejak-debug-checkpoint*)))
+                                        (when point
+                                          ;; Use the normal respawn path to reset actors as well as the player.
+                                          (set! (-> *game-info* mode) 'play)
+                                          (set-continue! *game-info* point)
+                                          (initialize! *game-info* 'life (the-as game-save #f) (the-as string #f))))
+                                      (none)))))))
+    ;; Stock auto-sizing measures a numeric value without its label. Reserve
+    ;; enough room for the longest label and the widest three-digit value.
+    (let ((menu (-> (the-as debug-menu-item-submenu entry) submenu)))
+      (set! (-> menu pix-width)
+            (max (-> menu pix-width)
+                 (+ 22 (the int (get-string-length "Power Cells:888" (-> menu context font)))))))
+    (set! (-> root items) (dcons entry (-> root items)))
+    (debug-menu-rebuild root)
+    (debug-menu-context-default-selection *debug-menu-context* #f)))
+
 (defun bg-custom ((level-name symbol))
   "Modified version of bg for the PC Port custom levels."
   ;; lookup info

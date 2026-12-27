@@ -3,6 +3,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/offline/CMakeLists.txt)
 
 add_executable(rejak-trophy-test EXCLUDE_FROM_ALL
         ${CMAKE_CURRENT_LIST_DIR}/rejak/test_rejak_trophies.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/../game/external/rejak_debug.cpp
         ${CMAKE_CURRENT_LIST_DIR}/../game/external/rejak_trophies.cpp)
 target_link_libraries(rejak-trophy-test PRIVATE common fmt)
 

@@ -20,7 +20,7 @@ def textures():
         return stream.read(count()).decode()
     stream.read(2)
     name()
-    needed = {"ascii.24lo", "left"}
+    needed = {"ascii.12lo", "ascii.24lo", "left"}
     for _ in range(count()):
         w, h, _ = unpack("<HHI", stream.read(8))
         pixels = stream.read(count() * 4)
@@ -82,10 +82,12 @@ size = (24*SCALE, 32*SCALE)
 shadow = Image.new("RGBA", size, (9,5,3,255))
 inks = [ImageOps.colorize(Image.linear_gradient("L").resize(size), top, bottom).convert("RGBA")
         for top, bottom in [("#fffbe4","#75877a"),("#fff42a","#25892c")]]
+large_glyphs = {}
 for row in range(8):
     for col in range(10):
         x, y = col*24, row*32
         alpha = percent() if row*10+col == 21 else outline(font.crop((x, y, x+24, y+32)))
+        large_glyphs[chr(16 + row*10 + col)] = alpha
         shadow.putalpha(alpha)
         for variant, ink in enumerate(inks):
             ink.putalpha(alpha)
@@ -93,3 +95,39 @@ for row in range(8):
             sheet.alpha_composite(shadow, (left+3*SCALE, top+3*SCALE))
             sheet.alpha_composite(ink, (left, top))
 sheet.save(out / "Lettering.png")
+
+
+def debug_lettering():
+    """Retain the 12x16 debug glyph grid so the game can keep all its normal text commands."""
+    small = assets["ascii.12lo"].getchannel("A")
+    if small.size != (128, 256):
+        raise ValueError("Unexpected Jak 1 debug font dimensions")
+    # Use the original punctuation, accents and menu symbols. The 24-pixel
+    # page has different symbols and kanji in the lowercase slots.
+    mask = small.resize((1024, 2048), Image.Resampling.BICUBIC)
+    mask = mask.filter(ImageFilter.GaussianBlur(2.2))
+    mask = mask.point(lambda v: max(0, min(255, (v - 98) * 5)))
+    # Advances from *font12-table* in engine/gfx/font.gc at 8x coverage.
+    # Bitmap bounds alone let shapes such as H, W and two adjacent Ls touch.
+    advances = [
+        69, 60, 54, 63, 54, 57, 60, 54, 30, 60, 60, 63, 78, 60, 60, 54, 60, 63, 51, 54, 60, 60, 72, 69, 54, 54,
+        57, 54, 48, 54, 51, 51, 69, 54, 36, 54, 57, 39, 74, 57, 48, 54, 60, 48, 42, 48, 51, 54, 72, 54, 66, 48,
+        66, 45, 66, 66, 66, 66, 66, 72, 72, 60,
+    ]
+    for ch, advance in zip("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", advances, strict=True):
+        slot = ord(ch) - 16
+        x, y = slot % 10 * 12, slot // 10 * 16
+        ink = large_glyphs[ch.upper()]
+        if not ink.getbbox():
+            continue
+        # Small capitals preserve the case distinction at the original advances.
+        # Leave a half-texel at the edges for bilinear filtering and the shadow.
+        width = advance - 10
+        height = 81 if ch.islower() else 99
+        letter = ink.crop(ink.getbbox()).resize((width, height), Image.Resampling.LANCZOS)
+        mask.paste(0, (x*8, y*8, (x+12)*8, (y+16)*8))
+        mask.paste(letter, (x*8 + 8, y*8 + 109 - height))
+    return mask
+
+
+debug_lettering().save(out / "DebugLettering.png")

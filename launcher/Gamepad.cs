@@ -23,7 +23,7 @@ internal sealed class Gamepad
     private readonly int?[] previous = new int?[4];
     private long repeatAt;
 
-    public Gamepad(Window window, Action<Key> press)
+    public Gamepad(Window window, Action<Key> press, Func<bool> repeatVertical)
     {
         window.Activated += (_, _) => { Array.Clear(previous); timer.Start(); };
         window.Deactivated += (_, _) => timer.Stop();
@@ -34,7 +34,8 @@ internal sealed class Gamepad
             if (!window.IsActive || !window.IsVisible) return;
             bool connected = false;
             int edge = 0;
-            int horizontal = 0;
+            int repeatable = repeatVertical() ? 15 : 12;
+            int repeating = 0;
             for (uint i = 0; i < 4; i++)
             {
                 if (XInputGetState(i, out var pad) != 0)
@@ -50,21 +51,22 @@ internal sealed class Gamepad
                 if (pad.LeftY > 17500) held |= 1;
                 edge |= held & ~(previous[i] ?? held);
                 previous[i] = held;
-                horizontal |= held & 12;
+                repeating |= held & repeatable;
             }
             timer.Interval = TimeSpan.FromMilliseconds(connected ? 25 : 750);
             long now = Environment.TickCount64;
-            if ((edge & 12) != 0) repeatAt = now + 500;
-            else if (horizontal == 0) repeatAt = 0;
+            if ((edge & repeatable) != 0) repeatAt = now + 500;
+            else if (repeating == 0) repeatAt = 0;
             else if (repeatAt != 0 && now >= repeatAt)
             {
-                edge |= horizontal;
+                edge |= repeating;
                 repeatAt = now + 140;
             }
             if ((edge & 0x2000) != 0) press(Key.Escape);
             else if ((edge & 0x1010) != 0) press(Key.Enter);
             else if ((edge & 0x4000) != 0) press(Key.F1);
             else if ((edge & 0x8000) != 0) press(Key.F2);
+            else if ((edge & 0x20) != 0) press(Key.F3);
             else if ((edge & 4) != 0) press(Key.Left);
             else if ((edge & 8) != 0) press(Key.Right);
             else if ((edge & 1) != 0) press(Key.Up);

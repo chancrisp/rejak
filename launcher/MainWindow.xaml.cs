@@ -44,7 +44,7 @@ public partial class MainWindow : Window
         _ = new Gamepad(this, key =>
         {
             if (key != Key.Escape || !Home.IsVisible) Navigate(key);
-        });
+        }, repeatVertical: () => DebugMenu.IsVisible);
     }
 
     private void LoadScene(Image image, string name, string extension = ".jpg")
@@ -142,13 +142,14 @@ public partial class MainWindow : Window
     private void Report(Exception error) =>
         MessageBox.Show(this, error.Message, "ReJak", MessageBoxButton.OK, MessageBoxImage.Warning);
 
-    private async Task ProtectSaves(Edition edition, bool beforePlay)
+    // Debug Mode has no edition, and nothing to protect.
+    private async Task ProtectSaves(Edition? edition, bool beforePlay)
     {
         if (edition != Edition.Faithful) return;
         try
         {
             CheckIdle();
-            await Task.Run(() => FaithfulBackups.Capture(store.ProfilePath(edition)));
+            await Task.Run(() => FaithfulBackups.Capture(store.ProfilePath(Edition.Faithful)));
         }
         catch (IOException error)
         {
@@ -161,16 +162,22 @@ public partial class MainWindow : Window
     private async void PlayGame(object sender, RoutedEventArgs e)
     {
         if (playing || !Home.IsVisible) return;
+        var edition = Selected;
+        if (await RunGame(() => store.Prepare(edition), edition)) Play.Focus();
+    }
+
+    /// <summary>Hides the launcher while the game runs. Reports any failure and returns false.</summary>
+    private async Task<bool> RunGame(Func<ProcessStartInfo> prepare, Edition? edition)
+    {
         sounds.Confirm();
         playing = true;
         IsEnabled = false;
         try
         {
-            var edition = Selected;
             await ProtectSaves(edition, beforePlay: true);
-            if (!IsLoaded || Dispatcher.HasShutdownStarted) return;
+            if (!IsLoaded || Dispatcher.HasShutdownStarted) return false;
             CheckIdle();
-            using var game = Process.Start(store.Prepare(edition))
+            using var game = Process.Start(prepare())
                 ?? throw new IOException("Windows could not start ReJak. Check the Release build and try again.");
             Hide();
             await game.WaitForExitAsync();
@@ -181,30 +188,31 @@ public partial class MainWindow : Window
             {
                 throw new IOException($"{exitError}\n\n{error.Message}", error);
             }
-            if (!IsLoaded || Dispatcher.HasShutdownStarted) return;
+            if (!IsLoaded || Dispatcher.HasShutdownStarted) return false;
             if (exitError != null) throw new IOException(exitError);
             IsEnabled = true;
             Show();
             Activate();
-            Play.Focus();
+            return true;
         }
         catch (Exception error)
         {
-            if (!IsLoaded || Dispatcher.HasShutdownStarted) return;
+            if (!IsLoaded || Dispatcher.HasShutdownStarted) return false;
             IsEnabled = true;
             if (!IsVisible) Show();
             Report(error);
+            return false;
         }
         finally { playing = false; IsEnabled = true; }
     }
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.F1 or Key.F2 or Key.Escape or Key.Enter or Key.Space
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.F1 or Key.F2 or Key.F3 or Key.Escape or Key.Enter or Key.Space
             || (Collection.IsVisible && e.Key is Key.PageUp or Key.PageDown))
         {
             e.Handled = true;
-            if (!e.IsRepeat || e.Key is Key.Left or Key.Right) Navigate(e.Key);
+            if (!e.IsRepeat || e.Key is Key.Left or Key.Right || (DebugMenu.IsVisible && e.Key is Key.Up or Key.Down)) Navigate(e.Key);
         }
     }
 
@@ -224,6 +232,11 @@ public partial class MainWindow : Window
             NavigateTrophies(key);
             return;
         }
+        if (DebugMenu.IsVisible)
+        {
+            NavigateDebug(key);
+            return;
+        }
         if (key is Key.Enter or Key.Space && Keyboard.FocusedElement is Button button)
         {
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -234,13 +247,15 @@ public partial class MainWindow : Window
             NavigateOptions(key);
             return;
         }
+        Button[] pages = [Settings, Trophies, DebugMode];
+        int page = Array.FindIndex(pages, button => button.IsFocused);
         switch (key)
         {
             case Key.Left:
             case Key.Right:
-                if (Settings.IsFocused || Trophies.IsFocused)
+                if (page >= 0)
                 {
-                    var target = key == Key.Left ? Settings : Trophies;
+                    var target = pages[Math.Clamp(page + (key == Key.Left ? -1 : 1), 0, pages.Length - 1)];
                     if (!target.IsFocused) sounds.Move();
                     target.Focus();
                     break;
@@ -250,16 +265,17 @@ public partial class MainWindow : Window
                 choice.Focus();
                 break;
             case Key.Up:
-                if (Settings.IsFocused || Trophies.IsFocused) Play.Focus();
+                if (page >= 0) Play.Focus();
                 else (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
                 break;
             case Key.Down:
                 if (Play.IsFocused) Settings.Focus();
-                else if (Settings.IsFocused || Trophies.IsFocused) (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
+                else if (page >= 0) (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
                 else Play.Focus();
                 break;
             case Key.F1: OpenSettings(this, new()); break;
             case Key.F2: OpenTrophies(this, new()); break;
+            case Key.F3: OpenDebug(this, new()); break;
             case Key.Escape: Close(); break;
             case Key.Space:
             case Key.Enter: PlayGame(this, new()); break;

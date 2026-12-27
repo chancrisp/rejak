@@ -14,13 +14,15 @@ public sealed class MenuSounds : IDisposable
 {
     private const int SampleRate = 48000;
     private const int OutputChannels = 2;
-    private const int BufferFrames = 480; // 10 ms per buffer @ 48 kHz
+    internal const int BufferFrames = 480; // 10 ms per buffer @ 48 kHz
     private const int BufferSamples = BufferFrames * OutputChannels;
-    private const int BufferCount = 3;
-    private const int MaxVoices = 8;
+    internal const int BufferCount = 8; // 80 ms queue: WinMM completions can arrive 36-50 ms apart
+    private const int MaxActiveVoices = 4; // Superseded voices fade out on top of these
+    private const int MaxVoices = MaxActiveVoices * 2;
     private const int FadeOutFrames = 192; // 4 ms click-free voice replacement ramp
     private const int RepeatDebounceMs = 25;
-    private const int IdleCloseMs = 400;
+    private const int IdleCloseMs = 5000; // Avoids restarting the device for each cue
+    private const int StalledDeviceMs = 1000;
     private const int MaxClipBytes = 8 * 1024 * 1024;
 
     private const uint WaveMapper = unchecked((uint)-1);
@@ -42,7 +44,7 @@ public sealed class MenuSounds : IDisposable
         public short[]? Samples; // Interleaved stereo 48 kHz PCM
         public int FramePos;
         public int FadeRemaining; // > 0 when smoothly fading out a superseded voice
-        public long StartedTick;
+        public long Sequence; // Trigger order; clock ticks are too coarse to order bursts
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -102,6 +104,7 @@ public sealed class MenuSounds : IDisposable
     private readonly AutoResetEvent wake = new(false);
     private readonly AutoResetEvent waveEvent = new(false);
 
+    private long nextSequence;
     private Thread? worker;
     private bool disposed;
 
@@ -157,55 +160,26 @@ public sealed class MenuSounds : IDisposable
             }
             lastCueTick[(int)cue] = nowTick;
 
-            // Gently fade out excess overlapping instances of the same navigation cue.
-            if (cue is Cue.Move or Cue.Adjust)
-            {
-                int sameCount = 0;
-                int oldestSame = -1;
-                long oldestSameTick = long.MaxValue;
-                for (int i = 0; i < voices.Length; i++)
-                {
-                    if (voices[i].Samples is not null && voices[i].Cue == cue && voices[i].FadeRemaining == 0)
-                    {
-                        sameCount++;
-                        if (voices[i].StartedTick < oldestSameTick)
-                        {
-                            oldestSameTick = voices[i].StartedTick;
-                            oldestSame = i;
-                        }
-                    }
-                }
-                if (sameCount >= 2 && oldestSame >= 0)
-                    voices[oldestSame].FadeRemaining = FadeOutFrames;
-            }
-
-            // Pick a free voice slot, or replace the oldest active voice.
+            // Several inputs may arrive while WinMM owns every buffer. Starting the same
+            // clip twice at exactly the same sample would only make it louder.
             int slot = -1;
-            int oldest = 0;
-            long oldestTick = long.MaxValue;
             for (int i = 0; i < voices.Length; i++)
             {
-                if (voices[i].Samples is null)
+                ref readonly var v = ref voices[i];
+                if (v.Samples is null)
                 {
-                    slot = i;
-                    break;
+                    if (slot < 0) slot = i;
                 }
-                if (voices[i].StartedTick < oldestTick)
-                {
-                    oldestTick = voices[i].StartedTick;
-                    oldest = i;
-                }
+                else if (v.Cue == cue && v.FramePos == 0 && v.FadeRemaining == 0)
+                    return true;
             }
-            if (slot < 0) slot = oldest;
+            if (slot < 0) return false;
 
-            voices[slot] = new Voice
-            {
-                Cue = cue,
-                Samples = clip,
-                FramePos = 0,
-                FadeRemaining = 0,
-                StartedTick = nowTick,
-            };
+            // Retire old voices over the next 4 ms instead of cutting off their waveform.
+            if (cue is Cue.Move or Cue.Adjust)
+                FadeOldestAtLimit(cue, 2);
+            FadeOldestAtLimit(null, MaxActiveVoices);
+            voices[slot] = new Voice { Cue = cue, Samples = clip, Sequence = nextSequence++ };
 
             if (startWorker)
             {
@@ -215,6 +189,7 @@ public sealed class MenuSounds : IDisposable
                     {
                         IsBackground = true,
                         Name = "ReJak.MenuSounds",
+                        Priority = ThreadPriority.AboveNormal,
                     };
                     worker.Start();
                 }
@@ -222,6 +197,23 @@ public sealed class MenuSounds : IDisposable
             }
             return true;
         }
+    }
+
+    // Caller holds gate.
+    private void FadeOldestAtLimit(Cue? cue, int limit)
+    {
+        int count = 0;
+        int oldest = -1;
+        for (int i = 0; i < voices.Length; i++)
+        {
+            if (voices[i].Samples is null || voices[i].FadeRemaining > 0) continue;
+            if (cue is not null && voices[i].Cue != cue) continue;
+            count++;
+            if (oldest < 0 || voices[i].Sequence < voices[oldest].Sequence)
+                oldest = i;
+        }
+        if (count >= limit)
+            voices[oldest].FadeRemaining = FadeOutFrames;
     }
 
     internal bool MixBlock(short[] destination)
@@ -294,6 +286,20 @@ public sealed class MenuSounds : IDisposable
         return true;
     }
 
+    // Prepare a whole batch before the first write. The submission order must
+    // match the mixing order, even when several headers finish together.
+    internal int FillFreeBuffers(short[][] buffers, bool[] inFlight, int[] ready)
+    {
+        int count = 0;
+        for (int i = 0; i < BufferCount; i++)
+        {
+            if (inFlight[i]) continue;
+            if (!MixBlock(buffers[i])) break;
+            ready[count++] = i;
+        }
+        return count;
+    }
+
     private bool HasActiveVoices()
     {
         lock (gate)
@@ -322,6 +328,7 @@ public sealed class MenuSounds : IDisposable
         var headers = new WaveHdr[BufferCount];
         var inFlight = new bool[BufferCount];
         var prepared = new bool[BufferCount];
+        var ready = new int[BufferCount];
         GCHandle headersPin = default;
         IntPtr waveOut = IntPtr.Zero;
         uint hdrSize = (uint)Marshal.SizeOf<WaveHdr>();
@@ -443,23 +450,29 @@ public sealed class MenuSounds : IDisposable
                 }
 
                 bool deviceError = false;
+                long lastProgress = Environment.TickCount64;
                 while (!Volatile.Read(ref disposed))
                 {
                     int activeBuffers = 0;
                     for (int i = 0; i < BufferCount; i++)
                     {
                         if (inFlight[i] && (headers[i].Flags & WhdrDone) != 0)
+                        {
                             inFlight[i] = false;
+                            lastProgress = Environment.TickCount64;
+                        }
                         if (inFlight[i])
                             activeBuffers++;
                     }
 
-                    bool submitted = false;
-                    for (int i = 0; i < BufferCount; i++)
+                    // A disconnected endpoint can stop returning buffers entirely.
+                    // Drop the stale cue so the next input can reopen the default device.
+                    if (activeBuffers > 0 && Environment.TickCount64 - lastProgress >= StalledDeviceMs)
+                        deviceError = true;
+                    int count = deviceError ? 0 : FillFreeBuffers(buffers, inFlight, ready);
+                    for (int n = 0; n < count; n++)
                     {
-                        if (inFlight[i]) continue;
-                        if (!MixBlock(buffers[i])) break;
-
+                        int i = ready[n];
                         headers[i].Flags &= ~WhdrDone;
                         IntPtr hdrPtr = IntPtr.Add(headersAddr, i * (int)hdrSize);
                         if (waveOutWrite(waveOut, hdrPtr, hdrSize) != 0)
@@ -469,7 +482,6 @@ public sealed class MenuSounds : IDisposable
                         }
                         inFlight[i] = true;
                         activeBuffers++;
-                        submitted = true;
                     }
 
                     if (deviceError)
@@ -479,7 +491,7 @@ public sealed class MenuSounds : IDisposable
                         break;
                     }
 
-                    if (activeBuffers == 0 && !submitted)
+                    if (activeBuffers == 0)
                         break;
 
                     // Wait for a buffer completion (or disposal/new trigger wakeup).

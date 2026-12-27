@@ -16,6 +16,7 @@
 #include "common/util/string_util.h"
 
 #include "game/external/discord_jak1.h"
+#include "game/external/rejak_debug.h"
 #include "game/external/rejak_trophies.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gfx.h"
@@ -335,7 +336,9 @@ int InitMachine() {
   //   MsgErr("dkernel: !init pad\n");
   // }
 
-  if (MasterDebug) {  // connect to GOAL compiler
+  // The launcher needs the debug heap and menus only. Leave the network
+  // listener for explicit developer sessions with a GOAL compiler.
+  if (MasterDebug && rejak::debug::checkpoint().empty()) {
     InitGoalProto();
   } else {
     // shut down the deci2 stuff, we don't need it.
@@ -548,6 +551,10 @@ void InitMachine_PCPort() {
 
   make_function_symbol_from_c("pc-discord-rpc-update", (void*)update_discord_rpc);
   make_function_symbol_from_c("pc-earn-trophy", (void*)rejak::trophies::earn);
+
+  const auto& checkpoint = rejak::debug::checkpoint();
+  intern_from_c("*rejak-debug-checkpoint*")->value =
+      checkpoint.empty() ? s7.offset : make_string_from_c(checkpoint.c_str());
 
   // setup string constants
   // TODO - these may be able to be moved into `init_common_pc_port_functions` but it's trickier

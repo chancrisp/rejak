@@ -32,6 +32,18 @@ The shortcut opens `ReJak.exe` directly, without a console. You can pin this app
 
 To rebuild from a Windows x64 developer shell, run `cmake --build out/build/Release --target ReJak gk --parallel 4`. The [vector artwork](../game/assets/jak1/rejak.svg) has a [256px PNG](../game/assets/jak1/rejak.png) for SDL and a [multisize ICO](../game/assets/jak1/rejak.ico) embedded in the Windows executable.
 
+## Debug Mode
+
+Open **Debug Mode** from the launcher with **F3** or **View/Back** on a controller. Choose a level, a checkpoint, then **Launch**. The picker offers 68 spots across 17 areas. Quitting the game returns to the same selection.
+
+In game, press **.** (period) or click the right stick (**R3**) to open or close the developer menu. Select **ReJak** with **Space**, Xbox **A** or PlayStation **×**. Go back one menu with **F**, Xbox **X** or PlayStation **□**.
+
+* To edit **Health** (1–3), **Orbs** (0–2,000) or **Power Cells** (0–101), hold the confirm button and tap Up/Down for steps of one or Right/Left for steps of ten. Release confirm to move between rows. Changing a total leaves individual mission and pickup records alone.
+* Press confirm to toggle **Invincible** or an Eco color. Pick another color to switch, or select the active color again to turn it off.
+* **Retry spot** respawns you at the checkpoint you launched, resets nearby actors and restores health. Edited Orb and Power Cell counts carry over.
+
+Debug Mode uses its own profile under `.rejak-debug`. It starts at the selected spot without importing campaign progress. Trophies and the compiler listener are disabled for the session. To resume your campaign, quit and select **Play** in your usual edition.
+
 ## Player data
 
 Profiles live under `.rejak-player/OpenGOAL/jak1/` for Faithful and `.rejak-reimagined/OpenGOAL/jak1/` for Reimagined. The launcher never copies saves between editions. This PC uses keyboard input, Discord Rich Presence off and a 120 FPS target at 2560×1440 for Faithful. For a 60 Hz display or a slower PC, try **Faithful → Settings → 60 FPS**.
@@ -119,6 +131,7 @@ dotnet build launcher/ReJak.Launcher.csproj -c Release -p:NuGetAudit=false
 dotnet run --project launcher/tests/EditionChecks.csproj -c Release -p:NuGetAudit=false
 dotnet run --project launcher/tests/BackupChecks.csproj -c Release -p:NuGetAudit=false
 dotnet run --project launcher/tests/TrophyChecks.csproj -c Release -p:NuGetAudit=false
+dotnet run --project launcher/tests/MenuSoundChecks.csproj -c Release -p:NuGetAudit=false
 & .\out\build\Release\bin\goalc.exe --game jak1 --disable-ansi -c '(mi)'
 ```
 
@@ -134,9 +147,27 @@ The private local scenes and menu textures are under `out/launcher/scenes`. To r
 
 The launcher draws the original 24-pixel font from the extracted game. The menu preparation script reconstructs each glyph at four times its original size and keeps the spacing in game units. The 820×302 ReJak wordmark contains its own painted highlights and hard shadow. The Windows app icon is independent. After changing the wordmark, regenerate the PNG and rebuild the launcher. After changing the font generator, regenerate the private menu images and restart the launcher.
 
+Debug Mode also uses `out/launcher/scenes/DebugLettering.png` from `python launcher/prepare_menu.py`. This 1024×2048 font sheet keeps the original menu layout and uses the larger game lettering for letters and digits. Restart the game after generating it. If the sheet is missing, the game falls back to the original small font. Ordinary play uses the original fonts.
+
 ## Local verification
 
 Screenshots, logs and test saves linked under `out/` are available only in the checkout where the tests ran.
+
+### Launcher menu sounds · December 26, 2026
+
+Windows sometimes returned the launcher's audio buffers in batches more than 30 ms apart. With only three 10 ms buffers, playback could run out in the middle of a single sound. The launcher now queues up to eight blocks, combines identical cues waiting for the same start, and fades old voices when the mix is full. A new sound that overlaps another can wait behind up to 80 ms of queued audio. The device closes after five idle seconds.
+
+The [silent mixer checks](../launcher/tests/MenuSoundChecks.cs) use synthetic samples and a 50 ms delay between completions. Repeating the check with the old queue depth reproduced the failure. On this PC, a separate Windows test sent 42 inputs through the launcher, including quick settings changes and menu navigation. It found 41 mid-sound queue underruns before the change and zero on the repaired run. All four single cues matched their source samples. Idle reopening and recovery from a deliberately paused test stream also passed.
+
+Three runs of the same 42 inputs on the final launcher showed no empty queues or clipping. One run paused for 463 ms between initial writes while Windows still reported two blocks pending. The test inspected each block and sent silence to the device. It did not measure speaker output or guarantee a specific startup latency. The four private WAV files are unchanged.
+
+### Debug Mode · December 26, 2026
+
+The Release launcher passed 25 edition checks, the backup and trophy suites, and 244 window checks with keyboard input, simulated XInput and mouse hit testing. All 68 selectable IDs matched campaign checkpoints. The native trophy suite passed 664 checks, including the debug lock for all 39 trophies and the refusal of hard-linked saves.
+
+The final game archive loaded 22 distinct checkpoints across all 17 areas in muted, instrumented Windows runs. Starting positions matched the game data within 2 cm. At 2560×1440, the [updated developer menu](../out/faithful-debug-mode/runs/beach-hd2/dev-menu-native.png) and [full counters](../out/faithful-debug-mode/runs/fort-width/counters-native.png) stayed inside their panels. Normal Play reached the title without the debug font or menu.
+
+At Sandover, each Eco switch applied the correct charge on the first frame back in play. Turning Eco off cleared the charge. Retry restored the launch point without adding a death or clearing the edited totals. Debug sessions wrote no trophy markers, and all 12 protected profile and save files matched their starting hashes. One launcher test stopped before mute confirmation and passed on rerun. These checks used scripted inputs. Physical controller feel and the other 46 checkpoint starts remain untested on the final archive.
 
 ### Faithful · December 24, 2026
 
@@ -512,7 +543,26 @@ Both rates reached the initial 10 m/s descent limit and landed at ticks 1105 and
 
 Both rates also cleared both gaps with delays at ticks 740 and 1545. At 120 FPS the first crossing shortened to 24.78 m. The [game clock](../goal_src/jak1/engine/draw/drawable.gc) advanced six intervals during the delay, while [physics](../goal_src/jak1/engine/gfx/hw/display.gc) advanced at most four. The second press came after 400 ms on the clock but only 383 ms of movement. The physics limit is unchanged.
 
-Eight of 13 scripted Windows sessions supplied these measurements at 2560×1440 with isolated profiles and muted audio. All eight passed the timing checks outside the planned pauses. One setup run landed back on the mounting pad and four sessions had extra timing gaps. In one of those, a 764 ms gap at 120 FPS interrupted the approach and Flut Flut missed the switch. Boggy Swamp and physical controller feel remain untested.
+Eight of 13 scripted Windows sessions supplied these measurements at 2560×1440 with isolated profiles and muted audio. All eight passed the timing checks outside the planned pauses. One setup run landed back on the mounting pad and four sessions had extra timing gaps. In one of those, a 764 ms gap at 120 FPS interrupted the approach and Flut Flut missed the switch. Physical controller feel on these jumps remains untested.
+
+### Flut Flut attacks in Boggy Swamp
+
+The [attack animations](../goal_src/jak1/levels/flut_common/target-flut.gc) carry Flut Flut forward at the previous speed on their first frame. At 120 FPS that frame lasted half as long as at 60 FPS. The running attack, aerial attack and landing now keep that speed for two updates at a steady 120 FPS. An extra update must fit inside the original 1/60 second, even when a frame runs late. Both editions share the change. These checks used Faithful.
+
+| Horizontal travel from pressing Square | 60 FPS | 120 FPS before | 120 FPS corrected |
+| --- | ---: | ---: | ---: |
+| Running attack to rest | 19.523 m | 19.357 m | 19.521 m |
+| Single jump attack to touchdown | 7.765 m | 7.597 m | 7.765 m |
+| Single jump attack to rest | 12.507 m | 12.129 m | 12.512 m |
+| Double jump attack to touchdown | 8.628 m | 8.244 m | 8.413 m |
+| Double jump attack to rest | 13.116 m | 12.775 m | 13.115 m |
+
+Use a test checkpoint at (559.26, 0.85, −2127.55) m facing −Z with the mount unlocked. Start each route 100 ticks after entering the mounted stance. Count 300 ticks per second and measure headings from +Z toward +X. Use full stick for each run and center it between runs.
+
+* **Running attack and glide.** Run toward 165° from tick 0 to 215. Release the stick and hold Square from 215 to 245. Each attack hit the crate once. At 120 FPS the contact moved from tick 403 to tick 395, matching the 60 FPS run. Run toward 345° from 710 to 1190. Hold Cross from 785 to 875 and again from 905 to 980. Both rates reached the 10 m/s descent limit, landed on the raised pad at tick 1145 and dismounted.
+* **Aerial attacks.** Run toward 202° from tick 0 to 160, then release the stick. Hold Cross from 330 to 420 and Square from 460 to 490. Hold Cross from 975 to 1065 and again from 1095 to 1170, then Square from 1185 to 1215. With the fix, the first attack touched down 150 ticks after Square at both rates. On the higher attack, the first grounded sample at 120 FPS came 3 ticks earlier and 22 cm short of the 60 FPS sample. At 160 ticks after Square, both had traveled 8.628 m and landed on the same surface.
+
+Of 15 muted Windows sessions at 2560×1440 with isolated profiles, eight passed every timing check, including both final 120 FPS replays. Seven had gaps. The original 120 FPS crate run had one gap after dismounting, outside the measurements. The table uses uninterrupted intervals and the original 60 FPS baseline. The earlier 60 FPS replays had timing gaps, so the final two runs focused on 120 FPS. Slow frames and other rates were checked in a timing model. Enemy hits and physical controller feel remain untested on these routes.
 
 ### Swimming, diving and water exits
 

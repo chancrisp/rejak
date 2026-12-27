@@ -93,6 +93,43 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style TargetType="ListBox" x:Key="DebugList">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="False"/>
+            <Setter Property="KeyboardNavigation.TabNavigation" Value="Once"/>
+        </Style>
+        <Style TargetType="ListBoxItem" x:Key="DebugRow">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid Background="Transparent">
+                            <Path x:Name="Pointer" Visibility="Hidden" Fill="#FFCF56" Stroke="#31130A" StrokeThickness="2"
+                                  VerticalAlignment="Center" Data="M2,0 L20,11 2,22 6,11 Z"/>
+                            <local:MenuText x:Name="NameText" Text="{Binding Name}" AlignLeft="True" Margin="32,1,4,1"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NameText" Property="Margin" Value="36,0,0,0"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="NameText" Property="Lit" Value="True"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Pointer" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <Viewbox>
         <Grid x:Name="Stage" Width="1200" Height="675" ClipToBounds="True">
@@ -139,6 +176,8 @@
                                 Content="Settings" Width="228" Height="39" AutomationProperties.Name="Settings"/>
                         <Button x:Name="Trophies" Style="{StaticResource MenuButton}" Click="OpenTrophies"
                                 Content="Trophies" Width="228" Height="39" Margin="32,0,0,0" AutomationProperties.Name="Trophies"/>
+                        <Button x:Name="DebugMode" Style="{StaticResource MenuButton}" Click="OpenDebug"
+                                Content="Debug Mode" Width="286" Height="39" Margin="32,0,0,0" AutomationProperties.Name="Debug Mode"/>
                     </StackPanel>
                 </StackPanel>
             </Grid>
@@ -237,6 +276,44 @@
                             Content="▶" Width="52" Height="46" Focusable="False" FontSize="20"/>
                     <Button x:Name="TrophyBack" Style="{StaticResource MenuButton}" Margin="62,0,0,0"
                             Content="Back" AutomationProperties.Name="Back" Width="152" Height="46" Click="CloseTrophies"/>
+                </StackPanel>
+            </Grid>
+            <Grid x:Name="DebugMenu" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="#60290F">
+                <Image Source="{Binding Source, ElementName=Village}" Stretch="UniformToFill"/>
+                <Rectangle Fill="#AB53180B"/>
+                <local:MenuText Text="Debug Mode" Height="50" Width="900" VerticalAlignment="Top" Margin="0,38,0,0"/>
+                <Grid Margin="130,106,104,98">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="456"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <ListBox x:Name="DebugLevels" Style="{StaticResource DebugList}" AutomationProperties.Name="Levels"
+                             SelectionChanged="ShowDebugLevel">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource DebugRow}">
+                                <Setter Property="Height" Value="27"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                    <ListBox x:Name="DebugSpots" Grid.Column="1" Style="{StaticResource DebugList}" AutomationProperties.Name="Checkpoints"
+                             VerticalAlignment="Top" SelectionChanged="ShowDebugSpot">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource DebugRow}">
+                                <Setter Property="Height" Value="35"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="32,0,0,6" IsHitTestVisible="False">
+                        <local:MenuText Text="R3 or period opens the menu" AlignLeft="True" Height="26"/>
+                        <local:MenuText Text="Hold A or Space and tap arrows" AlignLeft="True" Height="26" Margin="0,6,0,0"/>
+                        <local:MenuText Text="Separate saves / Trophies off" AlignLeft="True" Height="26" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Grid>
+                <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Center" Orientation="Horizontal" Margin="0,0,0,36">
+                    <Button x:Name="DebugBack" Style="{StaticResource MenuButton}" Content="Back"
+                            AutomationProperties.Name="Back" Width="152" Height="48" Click="CloseDebug"/>
+                    <Button x:Name="DebugLaunch" Style="{StaticResource MenuButton}" Content="Launch"
+                            Width="214" Height="48" Margin="62,0,0,0" Click="LaunchDebug"/>
                 </StackPanel>
             </Grid>
             <Image x:Name="Corners" Stretch="Fill" IsHitTestVisible="False"/>

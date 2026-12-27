@@ -101,6 +101,7 @@ _new-all-types.gc
 # Local native player settings and memory cards
 /.rejak-player/
 /.rejak-reimagined/
+/.rejak-debug/
 /launcher/**/obj/
 /launcher/**/bin/
 /ReJak.lnk

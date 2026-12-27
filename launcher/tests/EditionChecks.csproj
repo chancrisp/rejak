@@ -9,5 +9,6 @@
   <ItemGroup>
     <Compile Include="EditionChecks.cs" />
     <Compile Include="../EditionStore.cs" Link="EditionStore.cs" />
+    <Compile Include="../DebugCheckpoints.cs" Link="DebugCheckpoints.cs" />
   </ItemGroup>
 </Project>

@@ -1,17 +1,53 @@
 #include "Loader.h"
 
+#include <fstream>
 #include <ranges>
 
 #include "common/global_profiler/GlobalProfiler.h"
+#include "common/log/log.h"
 #include "common/util/FileUtil.h"
 #include "common/util/Timer.h"
 #include "common/util/compress.h"
 
+#include "game/external/rejak_debug.h"
 #include "game/graphics/opengl_renderer/loader/LoaderStages.h"
 
 #include "third-party/imgui/imgui.h"
+#include "third-party/stb_image/stb_image.h"
 
 namespace {
+// Optional local 8x coverage map from launcher/prepare_menu.py. The original
+// glyph UVs, text layout, shadow pass and GS alpha convention stay intact.
+void load_debug_font(tfrag3::Texture& texture) {
+  const auto path = file_util::get_jak_project_dir() / "out/launcher/scenes/DebugLettering.png";
+  std::error_code ec;
+  const auto size = fs::file_size(path, ec);
+  if (ec || !size || size > 4 * 1024 * 1024) {
+    return;
+  }
+  std::ifstream file(path, std::ios::binary);
+  std::vector<u8> bytes(size);
+  int w, h, channels;
+  if (!file.read(reinterpret_cast<char*>(bytes.data()), size) ||
+      !stbi_info_from_memory(bytes.data(), size, &w, &h, &channels) || w != 1024 || h != 2048 ||
+      channels != 1) {
+    return;
+  }
+  std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> alpha(
+      stbi_load_from_memory(bytes.data(), size, &w, &h, &channels, STBI_grey), stbi_image_free);
+  if (!alpha) {
+    return;
+  }
+  texture.w = w;
+  texture.h = h;
+  texture.data.resize(w * h);
+  for (size_t i = 0; i < texture.data.size(); ++i) {
+    const u32 coverage = (u32(alpha.get()[i]) + 1) / 2;
+    texture.data[i] = 0x00ffffff | (coverage << 24);
+  }
+  lg::info("ReJak Debug Mode: loaded high-resolution menu lettering");
+}
+
 // Deferred eviction and immediate reload must release the same set of level buffers.
 void for_each_level_buffer(const LevelData& lev, const auto& visit) {
   for (const auto& geo : lev.tie_data) {
@@ -355,6 +391,10 @@ const tfrag3::Level& Loader::load_common(TexturePool& tex_pool, const std::strin
   m_common_level.level = std::make_unique<tfrag3::Level>();
   m_common_level.level->serialize(ser);
   for (auto& tex : m_common_level.level->textures) {
+    if (!rejak::debug::checkpoint().empty() && tex.debug_tpage_name == "gamefontnew" &&
+        tex.debug_name == "ascii.12lo" && tex.w == 128 && tex.h == 256) {
+      load_debug_font(tex);
+    }
     m_common_level.textures.push_back(add_texture(tex_pool, tex, true));
   }
 

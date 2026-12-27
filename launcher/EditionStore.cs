@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 
@@ -14,8 +15,9 @@ public sealed record EditionSettings(
 
 /// <summary>
 /// Reads and edits the per-edition game profiles and prepares the game process.
+/// Debug Mode has its own profile and is deliberately not an <see cref="Edition"/>.
 /// Expected failures are IOException, InvalidDataException or ArgumentException, with messages meant for the player.
-/// Only <see cref="Save"/> and <see cref="Prepare"/> write anything.
+/// Only <see cref="Save"/>, <see cref="Prepare"/> and <see cref="PrepareDebug"/> write anything.
 /// </summary>
 public sealed class EditionStore(string root)
 {
@@ -65,6 +67,18 @@ public sealed class EditionStore(string root)
 
     private readonly string _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
 
+    /// <summary>A profile folder, and the values its missing settings keys stand for.</summary>
+    private sealed record Profile(string Name, string Folder, EditionSettings Defaults, bool EngineDefaults, bool Strict = false);
+
+    private Profile ProfileOf(Edition edition) =>
+        new(edition.ToString(), ProfilePath(edition), Defaults(edition), edition == Edition.Faithful);
+
+    public string DebugProfilePath => Path.Combine(_root, ".rejak-debug");
+
+    // Strict because this profile must never reach a player's saves, even through a link the player made.
+    private Profile DebugProfile =>
+        new("Debug Mode", DebugProfilePath, Defaults(Edition.Faithful), EngineDefaults: true, Strict: true);
+
     public string ProfilePath(Edition edition) => Path.Combine(_root, edition switch
     {
         Edition.Faithful => ".rejak-player",
@@ -72,22 +86,26 @@ public sealed class EditionStore(string root)
         _ => throw new ArgumentException("Unknown edition."),
     });
 
-    public EditionSettings Read(Edition edition) => Guard(() =>
+    public EditionSettings Read(Edition edition) => Read(ProfileOf(edition));
+
+    private EditionSettings Read(Profile profile) => Guard(() =>
     {
-        CheckProfile(edition);
-        var path = SettingsFile(edition, "pc-settings.gc");
-        var defaults = Defaults(edition);
+        CheckProfile(profile);
+        var path = SettingsFile(profile, "pc-settings.gc");
+        var defaults = profile.Defaults;
         if (Exists(path)) return Document.Parse(path, File.ReadAllBytes(path)).Read(defaults);
         // Only seed the high-rate preset for a new profile. Missing keys in
         // existing Faithful files must keep their engine defaults.
-        return edition == Edition.Faithful ? defaults with { Fps = 120, VSync = false, InvertCameraX = false } : defaults;
+        return profile.EngineDefaults ? defaults with { Fps = 120, VSync = false, InvertCameraX = false } : defaults;
     });
 
-    public void Save(Edition edition, EditionSettings settings) => Guard(() =>
+    public void Save(Edition edition, EditionSettings settings) => Save(ProfileOf(edition), settings);
+
+    private void Save(Profile profile, EditionSettings settings) => Guard(() =>
     {
         Validate(settings);
-        CheckProfile(edition);
-        var path = SettingsFile(edition, "pc-settings.gc");
+        CheckProfile(profile);
+        var path = SettingsFile(profile, "pc-settings.gc");
         if (!Exists(path))
         {
             WriteFile(path, NewSettingsFile(settings), null);
@@ -95,14 +113,26 @@ public sealed class EditionStore(string root)
         }
         var original = File.ReadAllBytes(path);
         var document = Document.Parse(path, original);
-        document.Read(Defaults(edition)); // Refuse to edit a file we cannot fully interpret.
+        document.Read(profile.Defaults); // Refuse to edit a file we cannot fully interpret.
         var updated = document.Update(settings);
         if (!updated.AsSpan().SequenceEqual(original))
             WriteFile(path, updated, original);
         return true;
     });
 
-    public ProcessStartInfo Prepare(Edition edition) => Guard(() =>
+    public ProcessStartInfo Prepare(Edition edition) =>
+        // Opt in per launch. No system-wide or persistent game settings change.
+        Prepare(ProfileOf(edition), edition == Edition.Reimagined ? ["--reimagined-terrain"] : [], [], ["-boot", "-fakeiso"]);
+
+    /// <summary>Starts at one campaign checkpoint with the game's debug tools, in a profile of its own.</summary>
+    public ProcessStartInfo PrepareDebug(string checkpoint)
+    {
+        if (!DebugCheckpoints.Contains(checkpoint))
+            throw new ArgumentException("Unknown debug checkpoint.");
+        return Prepare(DebugProfile, [], ["--rejak-debug", checkpoint], ["-boot", "-debug", "-fakeiso"]);
+    }
+
+    private ProcessStartInfo Prepare(Profile profile, string[] first, string[] last, string[] game) => Guard(() =>
     {
         // Every check runs before the first write.
         var missing = RequiredFiles.Where(file => !HasContent(FromRoot(file))).ToArray();
@@ -114,15 +144,15 @@ public sealed class EditionStore(string root)
                 "Build the Release game and extract the Jak 1 data, then try again.");
         }
 
-        var settings = Read(edition);
-        var input = SettingsFile(edition, "input-settings.json");
+        var settings = Read(profile);
+        var input = SettingsFile(profile, "input-settings.json");
         CheckJson(input);
-        CheckJson(SettingsFile(edition, "display-settings.json"));
+        CheckJson(SettingsFile(profile, "display-settings.json"));
 
         // An existing Faithful file is left as it is: its missing keys already mean the engine
         // defaults. The preview's defaults differ, so they have to be written out.
-        if (edition != Edition.Faithful || !Exists(SettingsFile(edition, "pc-settings.gc")))
-            Save(edition, settings);
+        if (!profile.EngineDefaults || !Exists(SettingsFile(profile, "pc-settings.gc")))
+            Save(profile, settings);
         if (!Exists(input))
             WriteFile(input, "{\n  \"keyboard_enabled\": true\n}\n"u8.ToArray(), null);
 
@@ -132,14 +162,11 @@ public sealed class EditionStore(string root)
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        // Opt in per launch. No system-wide or persistent game settings change.
-        if (edition == Edition.Reimagined)
-            start.ArgumentList.Add("--reimagined-terrain");
-        foreach (var argument in new[]
-                 {
-                     "--game", "jak1", "--proj-path", _root, "--config-path", ProfilePath(edition),
-                     "--", "-boot", "-fakeiso",
-                 })
+        string[] arguments =
+        [
+            .. first, "--game", "jak1", "--proj-path", _root, "--config-path", profile.Folder, .. last, "--", .. game,
+        ];
+        foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
         return start;
     });
@@ -200,14 +227,14 @@ public sealed class EditionStore(string root)
         return folder.Exists && folder.EnumerateFiles(Path.GetFileName(path)).Any(file => file.Length > 0);
     }
 
-    private string SettingsFile(Edition edition, string name) =>
-        Path.Combine(ProfilePath(edition), "OpenGOAL", "jak1", "settings", name);
+    private static string SettingsFile(Profile profile, string name) =>
+        Path.Combine(profile.Folder, "OpenGOAL", "jak1", "settings", name);
 
-    private void CheckProfile(Edition edition)
+    private void CheckProfile(Profile owner)
     {
         if (!Directory.Exists(_root))
             throw new DirectoryNotFoundException($"The ReJak folder was not found: {_root}");
-        var profile = ProfilePath(edition);
+        var profile = owner.Folder;
         var game = Path.Combine(profile, "OpenGOAL", "jak1");
         foreach (var folder in new[]
                  {
@@ -219,7 +246,63 @@ public sealed class EditionStore(string root)
                 throw new IOException($"A file is blocking a player folder. Move or rename it: {folder}");
             // A link in either direction could merge the two profiles.
             if (new DirectoryInfo(folder).LinkTarget is not null)
-                throw new IOException($"The {edition} profile requires its own local folder. Check the link at {folder}");
+                throw new IOException($"The {owner.Name} profile requires its own local folder. Check the link at {folder}");
+        }
+        if (owner.Strict)
+            CheckForLinks(owner);
+    }
+
+    // Hard links have no reparse point. Match the native guard before creating any settings
+    // so the launcher can name the exact file rather than reporting a generic process failure.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileStandardInfo
+    {
+        public long AllocationSize;
+        public long EndOfFile;
+        public uint NumberOfLinks;
+        public byte DeletePending;
+        public byte Directory;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetFileInformationByHandleEx(Microsoft.Win32.SafeHandles.SafeFileHandle handle,
+        int infoClass, out FileStandardInfo info, uint size);
+
+    private static bool HasMultipleLinks(FileInfo file)
+    {
+        const int fileStandardInfo = 1;
+        using var handle = File.OpenHandle(file.FullName, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        if (!GetFileInformationByHandleEx(handle, fileStandardInfo, out var info, (uint)Marshal.SizeOf<FileStandardInfo>()))
+            throw new IOException($"Windows could not check this Debug Mode file for links: {file.FullName}",
+                new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()));
+        return info.NumberOfLinks != 1;
+    }
+
+    // Also inspect nested files and refuse all redirects, including junctions.
+    private static void CheckForLinks(Profile owner)
+    {
+        var folder = new DirectoryInfo(owner.Folder);
+        if (!folder.Exists)
+            return;
+        var everything = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false };
+        var pending = new Stack<DirectoryInfo>([folder]);
+        while (pending.TryPop(out var current))
+        {
+            Refuse(current);
+            foreach (var item in current.EnumerateFileSystemInfos("*", everything))
+            {
+                Refuse(item);
+                if (item is DirectoryInfo child)
+                    pending.Push(child);
+            }
+        }
+
+        void Refuse(FileSystemInfo item)
+        {
+            if ((item.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                (item is FileInfo file && OperatingSystem.IsWindows() && HasMultipleLinks(file)))
+                throw new IOException($"The {owner.Name} profile cannot contain links. Check the link at {item.FullName}");
         }
     }
 

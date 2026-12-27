@@ -743,6 +743,18 @@
         (ja :chan 1 :num! (chan 0) :frame-interp (-> self control unknown-float122))))
   :post target-flut-post)
 
+;; og:preserve-this Frame zero has no root motion. Keep the incoming
+;; velocity for up to one 60 Hz interval. Check the next physics step
+;; after resuming so a stall cannot add an extra frame of coasting.
+(defmacro flut-attack-suspend ()
+  `(let ((coast-time (if (ja-min? 0) (-> *display* time-adjust-ratio) 1.0)))
+     (suspend)
+     (while (and (< coast-time 1.0)
+                 (> (-> *display* time-adjust-ratio) 0.0)
+                 (<= (+ coast-time (-> *display* time-adjust-ratio)) 1.0))
+       (+! coast-time (-> *display* time-adjust-ratio))
+       (suspend))))
+
 (defstate target-flut-running-attack (target)
   :event
     (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
@@ -874,7 +886,7 @@
             (vector-matrix*! gp-2 (-> self control transv) (-> self control w-R-c))
             (set! (-> gp-2 y) 0.0)
             (vector-matrix*! (-> self control unknown-vector120) gp-2 (-> self control c-R-w)))
-          (suspend)
+          (flut-attack-suspend)
           (ja :num! (seek! max (-> self control current-surface align-speed)))
           (if (time-elapsed? (-> self state-time) (seconds 0.1)) (set! (-> *flut-run-attack-mods* turnvv) 0.0))
           (if (time-elapsed? (-> self state-time) (seconds 0.1))
@@ -973,7 +985,7 @@
                 (the-as float 1.0)
                 (the-as float 1.0)
                 (the-as float 1.0))
-        (suspend)
+        (flut-attack-suspend)
         (ja :num! (seek! (ja-aframe (the-as float 8.0) 0))))
       (ja-no-eval :group! eichar-flut-air-attack-ja :num! (seek!) :frame-num (ja-aframe (the-as float 8.0) 0))
       (until (ja-done? 0)
@@ -1022,7 +1034,7 @@
       (until (ja-done? 0)
         (compute-alignment! (-> self align))
         (align! (-> self align) (align-opts adjust-xz-vel) (the-as float 1.0) (the-as float 1.0) (the-as float 1.0))
-        (suspend)
+        (flut-attack-suspend)
         (ja :num! (seek! (ja-aframe (the-as float 22.0) 0))))
       (target-danger-set! 'harmless #f)
       (ja-no-eval :group! eichar-flut-air-attack-land-ja :num! (seek!) :frame-num (ja-aframe (the-as float 22.0) 0))

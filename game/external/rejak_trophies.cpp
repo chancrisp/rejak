@@ -9,6 +9,8 @@
 #include "common/log/log.h"
 #include "common/util/FileUtil.h"
 
+#include "game/external/rejak_debug.h"
+
 namespace rejak::trophies {
 namespace {
 
@@ -105,6 +107,9 @@ bool collection_complete() {
 }  // namespace
 
 void recover_platinum() noexcept {
+  if (!debug::checkpoint().empty()) {
+    return;
+  }
   try {
     std::lock_guard<std::mutex> lock(g_earn_mutex);
     // An interruption between the final two writes must not require replaying a mission.
@@ -119,7 +124,7 @@ void recover_platinum() noexcept {
 }
 
 void earn(int id) noexcept {
-  if (id < FIRST_ID || id >= PLATINUM) {
+  if (id < FIRST_ID || id >= PLATINUM || !debug::checkpoint().empty()) {
     return;
   }
 
@@ -144,7 +149,7 @@ void earn(int id) noexcept {
 
 std::optional<Id> next_notification() noexcept {
   const auto pending = g_notifications.load(std::memory_order_acquire);
-  if (!pending) {
+  if (!pending || !debug::checkpoint().empty()) {
     return std::nullopt;
   }
   for (int id = FIRST_ID; id <= LAST_ID; id++) {

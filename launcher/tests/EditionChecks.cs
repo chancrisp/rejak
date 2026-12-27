@@ -147,6 +147,13 @@ internal static class EditionChecks
             ("Prepare_RejectsMalformedJsonBeforeWriting", TestPrepareRejectsMalformedJson),
             ("Save_KeepsFpsAheadOfEnabledVsync", TestSaveKeepsFpsAheadOfVsync),
             ("Constructor_RelativeRootAndBlankRoot", TestRelativeRootAndBlankRoot),
+            ("Debug_CheckpointsMatchTheCampaign", TestDebugCheckpointsMatchTheCampaign),
+            ("Debug_LaunchContractAndFirstRun", TestDebugLaunchContractAndFirstRun),
+            ("Debug_LeavesEditionProfilesAlone", TestDebugLeavesEditionProfilesAlone),
+            ("Debug_RejectsUnknownCheckpointsBeforeWriting", TestDebugRejectsUnknownCheckpoints),
+            ("Debug_RejectsBlockedOrDamagedProfile", TestDebugRejectsBlockedOrDamagedProfile),
+            ("Debug_RejectsLinksAnywhereInTheProfile", TestDebugRejectsLinks),
+            ("Debug_RejectsHardLinkedSaves", TestDebugRejectsHardLinkedSaves),
         };
 
         int passed = 0;
@@ -953,6 +960,221 @@ internal static class EditionChecks
         AssertTrue(Path.IsPathFullyQualified(psi.FileName), "Prepare.FileName from relative root must be absolute.");
         AssertTrue(Path.IsPathFullyQualified(psi.WorkingDirectory), "Prepare.WorkingDirectory from relative root must be absolute.");
         ValidateLaunchArguments(psi.ArgumentList, absRoot, store.ProfilePath(Edition.Reimagined), Edition.Reimagined);
+    }
+
+    private static void TestDebugCheckpointsMatchTheCampaign(string caseDir)
+    {
+        string source = File.ReadAllText(Path.Combine(
+            FindRepoRoot(), "goal_src", "jak1", "engine", "level", "level-info.gc"));
+        string[] special =
+        [
+            "game-start", "village1-intro", "village1-demo-convo", "intro-start", "demo-start", "title-start",
+            "halfpipe", "test-zone-start",
+        ];
+        var defined = Regex.Matches(source, @"'continue-point\s+:name ""([^""]+)""").Select(m => m.Groups[1].Value).ToArray();
+        AssertTrue(special.All(defined.Contains), "Every excluded entry must exist in level-info.gc.");
+
+        var spots = DebugCheckpoints.Levels.SelectMany(level => level.Spots).ToArray();
+        var expected = defined.Except(special).Order(StringComparer.Ordinal).ToArray();
+        var listed = spots.Select(spot => spot.Id).Order(StringComparer.Ordinal).ToArray();
+        AssertEqual(string.Join(' ', expected), string.Join(' ', listed), "Debug checkpoints");
+        AssertTrue(listed.All(id => Regex.IsMatch(id, @"\A[a-z0-9-]+\z")), "IDs are lowercase ASCII.");
+        AssertTrue(listed.All(DebugCheckpoints.Contains), "Every listed ID must be accepted.");
+
+        AssertEqual(DebugCheckpoints.Levels.Count, DebugCheckpoints.Levels.Select(l => l.Name).Distinct().Count(), "Level names");
+        foreach (var level in DebugCheckpoints.Levels)
+        {
+            AssertTrue(level.Spots.Length is > 0 and <= 10, $"{level.Name} must fit the picker.");
+            AssertEqual(level.Spots.Length, level.Spots.Select(spot => spot.Name).Distinct().Count(), $"{level.Name} spot names");
+        }
+    }
+
+    private static string DebugSettings(EditionStore store, string name = "pc-settings.gc") =>
+        Path.Combine(store.DebugProfilePath, "OpenGOAL", "jak1", "settings", name);
+
+    private static void TestDebugLaunchContractAndFirstRun(string caseDir)
+    {
+        string root = Path.Combine(caseDir, "ReJak Debug Root");
+        CreateValidSyntheticRoot(root);
+        var store = new EditionStore(root);
+        AssertPathsEqual(Path.Combine(root, ".rejak-debug"), store.DebugProfilePath, "Debug profile");
+        AssertTrue(!Directory.Exists(store.DebugProfilePath), "Reading the path must not create it.");
+
+        foreach (var spot in DebugCheckpoints.Levels.SelectMany(level => level.Spots))
+        {
+            var start = store.PrepareDebug(spot.Id);
+            string[] expected =
+            [
+                "--game", "jak1", "--proj-path", root, "--config-path", Path.Combine(root, ".rejak-debug"),
+                "--rejak-debug", spot.Id, "--", "-boot", "-debug", "-fakeiso",
+            ];
+            AssertEqual(string.Join('\n', expected), string.Join('\n', start.ArgumentList), $"Arguments for {spot.Id}");
+            AssertPathsEqual(Path.Combine(root, "out", "build", "Release", "bin", "ReJak.exe"), start.FileName, "Executable");
+            AssertPathsEqual(root, start.WorkingDirectory, "Working directory");
+            AssertTrue(!start.UseShellExecute && start.CreateNoWindow && start.Arguments.Length == 0, "Process options");
+        }
+
+        var entries = ValidateGoalSettingsFile(DebugSettings(store), allowUnknownKeys: false,
+            new EditionSettings(120, 1, 0.3f, false, false, false), requireAllManagedKeysPresent: true);
+        AssertHasEntry(entries, "discord-rpc?", ["#f"]);
+        using (var json = JsonDocument.Parse(File.ReadAllBytes(DebugSettings(store, "input-settings.json"))))
+            AssertTrue(json.RootElement.GetProperty("keyboard_enabled").GetBoolean(), "The keyboard must be on.");
+
+        // Whatever is changed in the debug game stays as it was left.
+        WriteUtf8NoBom(DebugSettings(store), "(settings #x1000A00040000\n  (fps 60)\n)\n");
+        WriteUtf8NoBom(DebugSettings(store, "input-settings.json"), "{\"keyboard_enabled\": false}");
+        var before = Snapshot(store.DebugProfilePath);
+        _ = store.PrepareDebug("beach-start");
+        AssertEqual(before, Snapshot(store.DebugProfilePath), "Existing debug profile");
+    }
+
+    private static string Snapshot(string folder) => string.Join('\n',
+        Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+            .Select(path => Directory.Exists(path) ? path
+                : $"{path} {File.GetLastWriteTimeUtc(path).Ticks} {Convert.ToHexString(File.ReadAllBytes(path))}"));
+
+    private static void TestDebugLeavesEditionProfilesAlone(string caseDir)
+    {
+        string root = Path.Combine(caseDir, "proj");
+        CreateValidSyntheticRoot(root);
+        var store = new EditionStore(root);
+        _ = store.PrepareDebug("ogre-race");
+        foreach (var edition in new[] { Edition.Faithful, Edition.Reimagined })
+            AssertTrue(!Directory.Exists(store.ProfilePath(edition)), $"Debug Mode must not create the {edition} profile.");
+        AssertEqual(2, Enum.GetValues<Edition>().Length, "Debug Mode is not an edition; count");
+
+        foreach (var edition in new[] { Edition.Faithful, Edition.Reimagined })
+        {
+            _ = store.Prepare(edition);
+            WriteUtf8NoBom(Path.Combine(store.ProfilePath(edition), "OpenGOAL", "jak1", "saves", "save.bin"), "synthetic save");
+        }
+        string Editions() => Snapshot(store.ProfilePath(Edition.Faithful)) + Snapshot(store.ProfilePath(Edition.Reimagined));
+        var before = Editions();
+        _ = store.PrepareDebug("finalboss-fight");
+        AssertEqual(before, Editions(), "Edition profiles after a debug launch");
+
+        var debug = Snapshot(store.DebugProfilePath);
+        foreach (var edition in new[] { Edition.Faithful, Edition.Reimagined })
+        {
+            var args = store.Prepare(edition).ArgumentList;
+            AssertTrue(!args.Contains("--rejak-debug") && !args.Contains("-debug"), $"{edition} must start the normal game.");
+            ValidateLaunchArguments(args, root, store.ProfilePath(edition), edition);
+        }
+        AssertEqual(debug, Snapshot(store.DebugProfilePath), "Debug profile after normal launches");
+    }
+
+    private static void TestDebugRejectsUnknownCheckpoints(string caseDir)
+    {
+        string root = Path.Combine(caseDir, "proj");
+        CreateValidSyntheticRoot(root);
+        var store = new EditionStore(root);
+        foreach (string? id in new[]
+                 {
+                     null, "", " ", "beach", "Beach-Start", "BEACH-START", " beach-start", "beach-start ", "beach-start\n",
+                     "beach-start\0", "--", "-boot", "../beach-start", "be\u0430ch-start", "game-start", "village1-intro",
+                     "village1-demo-convo", "intro-start", "demo-start", "title-start", "halfpipe", "test-zone-start",
+                 })
+            AssertThrows<ArgumentException>(() => store.PrepareDebug(id!), $"Checkpoint '{id}'");
+        AssertTrue(!Directory.Exists(store.DebugProfilePath), "A rejected checkpoint must not create the profile.");
+    }
+
+    private static void TestDebugRejectsBlockedOrDamagedProfile(string caseDir)
+    {
+        AssertThrows<IOException>(() => new EditionStore(Path.Combine(caseDir, "missing")).PrepareDebug("beach-start"), "Missing root");
+
+        int index = 0;
+        EditionStore Fresh(string? omit = null)
+        {
+            string root = Path.Combine(caseDir, $"root-{++index}");
+            CreateValidSyntheticRoot(root, omit);
+            return new EditionStore(root);
+        }
+
+        var incomplete = Fresh(Path.Combine("out", "jak1", "iso", "GAME.CGO"));
+        AssertThrows<FileNotFoundException>(() => incomplete.PrepareDebug("beach-start"), "Missing GAME.CGO");
+        AssertTrue(!Directory.Exists(incomplete.DebugProfilePath), "Missing game files must not create the profile.");
+
+        foreach (string blocked in new[]
+                 {
+                     "", "OpenGOAL", "OpenGOAL/jak1", "OpenGOAL/jak1/settings", "OpenGOAL/jak1/saves",
+                 })
+        {
+            var store = Fresh();
+            WriteUtf8NoBom(Path.TrimEndingDirectorySeparator(Path.Combine(store.DebugProfilePath, blocked)), "blocker");
+            AssertThrows<IOException>(() => store.PrepareDebug("beach-start"), $"File blocking '{blocked}'");
+        }
+
+        foreach (var (name, content) in new[]
+                 {
+                     ("pc-settings.gc", "(settings"), ("input-settings.json", "{"), ("display-settings.json", "[]"),
+                 })
+        {
+            var store = Fresh();
+            WriteUtf8NoBom(DebugSettings(store, name), content);
+            var before = Snapshot(store.DebugProfilePath);
+            AssertThrows<InvalidDataException>(() => store.PrepareDebug("beach-start"), $"Damaged {name}");
+            AssertEqual(before, Snapshot(store.DebugProfilePath), $"Profile with damaged {name}");
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool CreateHardLink(string link, string target, IntPtr reserved);
+
+    private static void TestDebugRejectsHardLinkedSaves(string caseDir)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        CreateValidSyntheticRoot(caseDir);
+        var store = new EditionStore(caseDir);
+        string original = Path.Combine(store.ProfilePath(Edition.Faithful), "save.bin");
+        WriteUtf8NoBom(original, "keep");
+        string link = Path.Combine(store.DebugProfilePath, "OpenGOAL/jak1/saves/slot.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        AssertTrue(CreateHardLink(link, original, IntPtr.Zero), "Create synthetic hard link");
+
+        AssertThrows<IOException>(() => store.PrepareDebug("darkcave-start"), "Hard-linked debug save");
+        AssertTrue(!File.Exists(DebugSettings(store)), "Check hard links before seeding a profile.");
+        AssertEqual("keep", File.ReadAllText(original), "Original save");
+    }
+
+    private static void TestDebugRejectsLinks(string caseDir)
+    {
+        int index = 0;
+        foreach (string linked in new[]
+                 {
+                     "", "OpenGOAL", "OpenGOAL/jak1", "OpenGOAL/jak1/settings", "OpenGOAL/jak1/saves",
+                     "OpenGOAL/jak1/saves/nested", "OpenGOAL/jak1/other",
+                 })
+        foreach (bool dangling in new[] { false, true })
+        {
+            string root = Path.Combine(caseDir, $"root-{++index}");
+            CreateValidSyntheticRoot(root);
+            var store = new EditionStore(root);
+            string target = Path.Combine(root, ".rejak-player");
+            if (!dangling) WriteUtf8NoBom(Path.Combine(target, "keep.bin"), "synthetic save");
+            string link = Path.TrimEndingDirectorySeparator(Path.Combine(store.DebugProfilePath, linked));
+            Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+            CreateJunction(link, target);
+
+            AssertThrows<IOException>(() => store.PrepareDebug("beach-start"), $"Junction at '{linked}', dangling {dangling}");
+            AssertEqual(dangling ? 0 : 1, Directory.Exists(target) ? Directory.GetFileSystemEntries(target).Length : 0,
+                $"Entries behind the junction at '{linked}'");
+            AssertTrue(!File.Exists(DebugSettings(store)), "Nothing may be written through a junction.");
+        }
+    }
+
+    // Junctions need no special Windows rights, unlike symbolic links.
+    private static void CreateJunction(string link, string target)
+    {
+        var start = new ProcessStartInfo("cmd.exe")
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+        };
+        foreach (string argument in new[] { "/d", "/c", "mklink", "/J", Path.GetFullPath(link), Path.GetFullPath(target) })
+            start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        process.WaitForExit();
+        AssertTrue(process.ExitCode == 0 && new DirectoryInfo(link).Attributes.HasFlag(FileAttributes.ReparsePoint),
+            $"Could not create the test junction at '{link}'.");
     }
 
     private static void ValidateLaunchArguments(

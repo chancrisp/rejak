@@ -27,6 +27,7 @@
 #include "common/versions/versions.h"
 
 #include "game/common/game_common_types.h"
+#include "game/external/rejak_debug.h"
 #include "graphics/gfx.h"
 #include "graphics/gfx_test.h"
 
@@ -114,6 +115,7 @@ int main(int argc, char** argv) {
   bool enable_profiling = false;
   bool enable_portable = false;
   bool disable_save_location_override = false;
+  std::string debug_checkpoint;
   std::string profile_until_event = "";
   std::string gpu_test = "";
   std::string gpu_test_out_path = "";
@@ -132,6 +134,8 @@ int main(int argc, char** argv) {
   app.add_flag("--no-display", disable_display, "Disable video display");
   app.add_flag("--reimagined-terrain", Gfx::g_global_settings.reimagined_terrain,
                "Enable the Reimagined terrain detail prototype for Jak 1");
+  auto* debug_mode = app.add_option("--rejak-debug", debug_checkpoint,
+                                    "Start a Jak 1 checkpoint in the dedicated debug profile");
   app.add_flag("--profile", enable_profiling, "Enables profiling immediately from startup");
   app.add_flag("--portable", enable_portable,
                "Save settings and saves relative to the game's executable, takes precedence over "
@@ -196,6 +200,17 @@ int main(int argc, char** argv) {
 
   // Log the version the game is compiled against so we don't have to guess
   lg::info("Compiled Version: {}", build_revision());
+
+  if (debug_mode->count()) {
+    if (game_name != "jak1" || enable_portable || disable_save_location_override ||
+        game_args != std::vector<std::string>{"-boot", "-debug", "-fakeiso"} ||
+        !rejak::debug::start_session(debug_checkpoint, project_path_override,
+                                     user_config_dir_override)) {
+      lg::error("Debug Mode requires a checkpoint and an isolated .rejak-debug profile.");
+      return 1;
+    }
+    lg::info("ReJak Debug Mode: {} (trophies disabled)", debug_checkpoint);
+  }
 
   // Override the user's config dir, potentially (either because it was explicitly provided
   // or because it's portable mode)
