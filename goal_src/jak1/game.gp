@@ -1292,6 +1292,7 @@
   "levels/training/"
   :deps ("$OUT/obj/ticky.o") ;; makes us depend on the whole engine
 
+  "rejak-relay.gc"
   "training-obs.gc"
   "training-part.gc"
   )

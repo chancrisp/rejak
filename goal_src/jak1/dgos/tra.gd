@@ -1,5 +1,6 @@
 ("TRA.DGO"
- ("training-obs.o"
+ ("rejak-relay.o"
+  "training-obs.o"
   "training-part.o"
   "tpage-1309.go"
   "tpage-1311.go"

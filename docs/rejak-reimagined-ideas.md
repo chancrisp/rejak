@@ -1,12 +1,14 @@
 # Reimagined gameplay ideas
 
-These are proposals for the experimental mode. The current build uses the original campaign.
+## Geyser Rock
 
-## Mechanics
+The Blue Eco platforms work in Reimagined, which is [locked in the launcher](rejak-windows.md#building-the-windows-launcher) for now. At the first Blue Eco trail, look over the edge toward the beach. Pick up Blue Eco and land near the center of the platform beside the ledge. Follow the blue sparks across to the rising platform or stay aboard for a ride down to the beach.
 
-### Blue Eco switches
+To climb back up, walk away until the platforms reset. Collect Blue Eco on the beach and jump onto the lower platform. At the top, jump back to the main path. You can also follow the original path the whole way. The route adds no collectibles or save requirements.
 
-Stepping on a copper plate with Blue Eco powers a second plate through a cable. The first plate sinks. Jumping early reaches the upper path, while riding the plate down reveals a tunnel. Reset both plates when the player leaves. Use a local trigger to keep the existing Eco timers and movement.
+## Other ideas
+
+The following ideas are proposals.
 
 ### Daxter’s reaction to a hidden path
 

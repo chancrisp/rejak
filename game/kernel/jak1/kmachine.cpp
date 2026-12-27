@@ -50,6 +50,10 @@ using namespace ee;
 
 namespace jak1 {
 
+namespace {
+bool reimagined = false;
+}
+
 /*!
  * Initialize global variables based on command line parameters. Not called in retail versions,
  * but it is present in the ELF.
@@ -58,6 +62,7 @@ namespace jak1 {
  */
 void InitParms(int argc, const char* const* argv) {
   // Modified default settings:
+  reimagined = false;
   if (argc == 1) {
     DiskBoot = 1;
     isodrv = fakeiso;
@@ -118,6 +123,10 @@ void InitParms(int argc, const char* const* argv) {
 
     // GOAL Settings
     // ----------------------------
+
+    if (arg == "-reimagined") {
+      reimagined = true;
+    }
 
     // the "demo" mode is used to pass the message "demo" to the gkernel in the DebugBootMessage
     // (instead of play)
@@ -555,6 +564,8 @@ void InitMachine_PCPort() {
   const auto& checkpoint = rejak::debug::checkpoint();
   intern_from_c("*rejak-debug-checkpoint*")->value =
       checkpoint.empty() ? s7.offset : make_string_from_c(checkpoint.c_str());
+  intern_from_c("*rejak-reimagined*")->value =
+      reimagined ? s7.offset + jak1_symbols::FIX_SYM_TRUE : s7.offset;
 
   // setup string constants
   // TODO - these may be able to be moved into `init_common_pc_port_functions` but it's trickier

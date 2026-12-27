@@ -1,0 +1,124 @@
+;;-*-Lisp-*-
+(in-package goal)
+(bundles "TRA.DGO")
+(require "engine/common-obs/plat-eco.gc")
+
+(define-extern *rejak-reimagined* symbol)
+
+;; Geyser Rock. Either landing can start the ride. Jump across while the
+;; second plate rises, or stay aboard to reach the beach by the Eco trail.
+;; The pair belongs to the level and doesn't consume a save slot or task bit.
+(deftype rejak-relay (process)
+  ((powered symbol)
+   (progress float)
+   (next-spark float)))
+
+(deftype rejak-relay-plate (plat-eco)
+  ((rising symbol)
+   (lit symbol)
+   (destination vector :inline)))
+
+(defun rejak-relay-ease ((phase float))
+  (let ((u (fmin 1.0 (fmax 0.0 phase))))
+    (* u u (- 3.0 (* 2.0 u)))))
+
+;; One trail points at the rising platform. Space the sparks by distance,
+;; so the trail has the same density at different frame rates.
+(defun rejak-relay-trail ((relay rejak-relay))
+  (let ((a (new 'static 'vector :x (meters -1176.5) :y (meters 16.8) :z (meters 927.5) :w 1.0))
+        (b (new 'static 'vector :x (meters -1178.2) :y (meters 17.8) :z (meters 917.5) :w 1.0))
+        (point (new 'stack-no-clear 'vector)))
+    (while (and (< (-> relay next-spark) 1.0) (<= (-> relay next-spark) (* 3.2 (-> relay progress))))
+      (let ((t (-> relay next-spark)))
+        (vector-lerp! point a b t)
+        (+! (-> point y) (* (meters 8) t (- 1.0 t)))
+        (eco-blue-glow point))
+      (+! (-> relay next-spark) 0.04)))
+  (none))
+
+(defstate rejak-relay-ride (rejak-relay-plate)
+  :event
+    (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+      ;; The sticky collision mesh also reports contact with the rim.
+      ;; Wait for the player's feet to reach the top before moving it.
+      (when (and (= message 'ridden) *target* (not (-> self lit))
+                 (>= (-> *target* control trans y) (- (-> self root trans y) (meters 0.2)))
+                 (< (vector-vector-distance (-> *target* control trans) (-> self root trans)) (meters 2.85))
+                 (send-event *target* 'query 'powerup (pickup-type eco-blue)))
+        (let ((relay (the-as rejak-relay (ppointer->process (-> self parent)))))
+          (unless (-> relay powered)
+            (set! (-> relay powered) #t)
+            (set! (-> relay next-spark) 0.0)
+            (sound-play "blue-eco-on" :position (the-as symbol (-> self root trans))))))
+      #f)
+  :trans rider-trans
+  :code
+    (behavior ()
+      (loop
+        (let* ((relay (the-as rejak-relay (ppointer->process (-> self parent))))
+               (u (-> relay progress))
+               (pos (-> self root trans)))
+          (when (!= (-> self lit) (-> relay powered))
+            (set! (-> self lit) (-> relay powered))
+            (lods-assign! (-> self draw) (if (-> self lit) (-> self lit-look) (-> self unlit-look)))
+            (when (-> self lit) (eco-blue-glow pos)))
+          (cond
+            ((-> self rising)
+             (vector-lerp! pos (-> self basetrans) (-> self destination) (rejak-relay-ease (* 3.2 u))))
+            (else
+             ;; Wait for takeoff, then clear the lip before descending.
+             (vector-lerp! pos (-> self basetrans) (-> self destination)
+                           (rejak-relay-ease (/ (- u 0.34) 0.47)))
+             (set! (-> pos y)
+                   (lerp (-> self basetrans y) (-> self destination y)
+                         (rejak-relay-ease (/ (- u 0.625) 0.375)))))))
+        (ja :num! (loop!))
+        (suspend)))
+  :post rider-post)
+
+(defbehavior rejak-relay-plate-init-by-other rejak-relay-plate ((owner entity-actor) (rising symbol))
+  (set! (-> self lit) #f)
+  (set! (-> self rising) rising)
+  (logior! (-> self mask) (process-mask platform))
+  (baseplat-method-24 self)
+  (set! (-> self root root-prim prim-core collide-as) (collide-kind ground-object))
+  (backup-collide-with-as (-> self root))
+  (vector-identity! (-> self root scale))
+  (quaternion-identity! (-> self root quat))
+  (cond
+    (rising
+     (set-vector! (-> self root trans) (meters -1176.5) (meters 5.8) (meters 917.5) 1.0)
+     (set-vector! (-> self destination) (meters -1178.2) (meters 17.6) (meters 917.5) 1.0))
+    (else
+     (set-vector! (-> self root trans) (meters -1176.5) (meters 16.6) (meters 927.5) 1.0)
+     (set-vector! (-> self destination) (meters -1156.5) (meters 6.6) (meters 926) 1.0)))
+  ;; Resolve the existing art in TRA without claiming the parent entity.
+  (set! (-> self entity) owner)
+  (initialize-skeleton self *plat-eco-unlit-sg* '())
+  (setup-lods! (-> self unlit-look) *plat-eco-unlit-sg* (-> self draw art-group) owner)
+  (setup-lods! (-> self lit-look) *plat-eco-lit-sg* (-> self draw art-group) owner)
+  (set! (-> self entity) #f)
+  (baseplat-method-21 self)
+  (logclear! (-> self mask) (process-mask actor-pause))
+  (go rejak-relay-ride))
+
+(defstate rejak-relay-cycle (rejak-relay)
+  :code
+    (behavior ()
+      (let ((center (new 'static 'vector :x (meters -1171) :y (meters 11) :z (meters 923) :w 1.0)))
+        (loop
+          (when (or (not *target*) (> (vector-vector-distance (-> *target* control trans) center) (meters 24)))
+            (set! (-> self powered) #f))
+          (seek! (-> self progress) (if (-> self powered) 1.0 0.0) (* 0.25 (seconds-per-frame)))
+          (when (and (-> self powered) (< (-> self next-spark) 1.0))
+            (rejak-relay-trail self))
+          (suspend)))))
+
+(defbehavior rejak-relay-init-by-other rejak-relay ((owner entity-actor))
+  (set! (-> self powered) #f)
+  (set! (-> self progress) 0.0)
+  (set! (-> self next-spark) 0.0)
+  (unless (and (process-spawn rejak-relay-plate owner #f :to self)
+               (process-spawn rejak-relay-plate owner #t :to self))
+    (deactivate self))
+  (go rejak-relay-cycle))
