@@ -42,6 +42,8 @@ In game, press **.** (period) or click the right stick (**R3**) to open or close
 * Press confirm to toggle **Invincible** or an Eco color. Pick another color to switch, or select the active color again to turn it off.
 * **Retry spot** respawns you at the checkpoint you launched, resets nearby actors and restores health. Edited Orb and Power Cell counts carry over.
 
+Choosing **Sandover Village → Warp gate** skips the Green Sage scene at that gate for the rest of the debug session. To test the arrival again, use **ReJak → Retry spot**.
+
 Debug Mode uses its own profile under `.rejak-debug`. It starts at the selected spot without importing campaign progress. Trophies and the compiler listener are disabled for the session. To resume your campaign, quit and select **Play** in your usual edition.
 
 ## Player data
@@ -165,9 +167,15 @@ Three runs of the same 42 inputs on the final launcher showed no empty queues or
 
 The Release launcher passed 25 edition checks, the backup and trophy suites, and 244 window checks with keyboard input, simulated XInput and mouse hit testing. All 68 selectable IDs matched campaign checkpoints. The native trophy suite passed 664 checks, including the debug lock for all 39 trophies and the refusal of hard-linked saves.
 
-The final game archive loaded 22 distinct checkpoints across all 17 areas in muted, instrumented Windows runs. Starting positions matched the game data within 2 cm. At 2560×1440, the [updated developer menu](../out/faithful-debug-mode/runs/beach-hd2/dev-menu-native.png) and [full counters](../out/faithful-debug-mode/runs/fort-width/counters-native.png) stayed inside their panels. Normal Play reached the title without the debug font or menu.
+The first round of muted Windows tests loaded 22 distinct checkpoints across all 17 areas. Starting positions matched the game data within 2 cm. At 2560×1440, the [updated developer menu](../out/faithful-debug-mode/runs/beach-hd2/dev-menu-native.png) and [full counters](../out/faithful-debug-mode/runs/fort-width/counters-native.png) stayed inside their panels. Normal Play reached the title without the debug font or menu.
 
-At Sandover, each Eco switch applied the correct charge on the first frame back in play. Turning Eco off cleared the charge. Retry restored the launch point without adding a death or clearing the edited totals. Debug sessions wrote no trophy markers, and all 12 protected profile and save files matched their starting hashes. One launcher test stopped before mute confirmation and passed on rerun. These checks used scripted inputs. Physical controller feel and the other 46 checkpoint starts remain untested on the final archive.
+At Sandover, each Eco switch applied the correct charge on the first frame back in play. Turning Eco off cleared the charge. Retry restored the launch point without adding a death or clearing the edited totals. Debug sessions wrote no trophy markers, and all 12 protected profile and save files matched their starting hashes. One launcher test stopped before mute confirmation and passed on rerun.
+
+**Checkpoint follow-up.** All 46 remaining spots passed both launch and **Retry spot** with scripted input at a 120 FPS cap. The [local results](../out/faithful-checkpoint-pass/coverage.csv) record all 68 starts across two builds. The rebuilt game covered 23 spots, including all five warp gates. The tests checked the requested point and its coordinates at each spawn, then checked for visible gameplay and control. A warp or cutscene can change the active continue point after arrival.
+
+In two separate runs, using **Retry spot** during the Sage scene at Sandover's gate left the screen black. The longer run stayed black for over eight seconds. On the corrected build, retrying during the warp and again after walking away returned the player to the gate both times. Jumping worked after each arrival. The nearby hut and normal title startup also passed.
+
+One Spider Cave run hit the time limit and passed on rerun. Interrupting the Citadel intro produced a ground lookup warning at the cutscene position in seven runs. Each returned to the selected spot and accepted a jump. No debug session wrote a trophy marker. All 16 protected profile and save files were unchanged. These checks did not cover physical controller feel or full mission progression.
 
 ### Faithful · December 24, 2026
 

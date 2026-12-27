@@ -157,9 +157,13 @@
         ((and (logtest? (-> arg0 flags) (continue-flags sage-ecorocks))
               (or (= (get-task-status (game-task beach-ecorocks)) (task-status need-hint))
                   (= (get-task-status (game-task beach-ecorocks)) (task-status need-introduction)))
+              ;; og:preserve-this Skip the Green Sage scene for the Sandover IL
+              ;; and direct Debug Mode visits to this gate. Retrying mid-scene
+              ;; otherwise re-enters the movie with the screen blacked out.
               (#when PC_PORT
-                (not (is-speedrun-category? 'il-village1))) ;; og:preserve-this skip green sage cutscene in Sandover IL speedrun
-              )
+                (not (or (is-speedrun-category? 'il-village1)
+                         (and *debug-segment* *rejak-debug-checkpoint*
+                              (string= *rejak-debug-checkpoint* (-> arg0 name)))))))
          (let ((s5-4 (entity-by-name "sage-23")))
            (when s5-4
              (set-blackout-frames (seconds 100))
