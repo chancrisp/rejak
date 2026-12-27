@@ -10,7 +10,8 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="tests/**/*.cs" />
-    <Resource Include="Art/ReJak.png" />
+    <Compile Remove="tests/**/*.cs;obj/**/*.cs" />
+    <Resource Include="Art/Faithful.jpg;Art/Reimagined.jpg;Art/Menu.jpg;Art/ReJak.png" />
+    <EmbeddedResource Include="../game/sound/common/interp_table.inc" LogicalName="interp_table.inc" />
   </ItemGroup>
 </Project>

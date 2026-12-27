@@ -17,6 +17,7 @@
     <Compile Include="TrophyChecks.cs" />
     <Compile Include="../EditionStore.cs" Link="EditionStore.cs" />
     <Compile Include="../DebugCheckpoints.cs" Link="DebugCheckpoints.cs" />
+    <Compile Include="../Installation.cs" Link="Installation.cs" />
     <Compile Include="../TrophyStore.cs" Link="TrophyStore.cs" />
     <Compile Include="../TrophyArtwork.cs" Link="TrophyArtwork.cs" />
   </ItemGroup>

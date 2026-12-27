@@ -163,16 +163,26 @@ int main(int argc, char** argv) {
 #ifdef REJAK_DESKTOP
   // Explorer and taskbar pins can start the desktop executable without a shortcut.
   if (argc == 1) {
+    // Opening it from inside the zip unpacks this file alone.
+    std::error_code error;
+    const auto folder = fs::path(file_util::get_current_executable_path()).parent_path();
+    const bool in_checkout = folder.filename() == "bin" && !fs::is_directory(folder / "data", error);
+    if (!in_checkout && !fs::is_regular_file(folder / "launcher" / "ReJak.Launcher.exe", error)) {
+      MessageBoxW(nullptr,
+                  L"Unzip the whole ReJak download first, then open ReJak.exe in the new folder.",
+                  L"ReJak", MB_OK | MB_ICONINFORMATION);
+      return 1;
+    }
     if (!file_util::setup_project_path({})) {
       MessageBoxW(nullptr, L"Keep ReJak.exe in the project's Release bin folder.", L"ReJak",
                   MB_OK | MB_ICONERROR);
       return 1;
     }
     const auto& root = file_util::get_jak_project_dir();
-    const auto launcher = root / "out" / "launcher" / "ReJak.Launcher.exe";
+    const auto launcher = (in_checkout ? root / "out" : folder) / "launcher" / "ReJak.Launcher.exe";
     // The launcher supplies explicit game arguments. Standalone native builds
     // still boot directly when the optional edition picker isn't installed.
-    std::error_code error;
+    error.clear();
     const bool has_launcher = fs::is_regular_file(launcher, error);
     if (error && error != std::errc::no_such_file_or_directory) {
       MessageBoxW(nullptr, L"Cannot access the ReJak launcher. Check the out folder permissions.",

@@ -144,9 +144,14 @@ internal static class LauncherInputChecks
                     await WaitForPad();
                 }
 
+                await KeyMessage(Key.Right);
+                await KeyMessage(Key.Right, release: true);
+                if (((RadioButton)window.FindName("Reimagined")).IsChecked == true)
+                    throw new InvalidOperationException("A mode that is coming soon can't be selected.");
+                ((Button)window.FindName("Settings")).Focus();
                 await KeyMessage(Key.Right, held: true);
                 await KeyMessage(Key.Right, release: true);
-                if (((RadioButton)window.FindName("Reimagined")).IsChecked != true)
+                if (!((Button)window.FindName("Trophies")).IsFocused)
                     throw new InvalidOperationException("Arrow key repeat should still change the selection.");
                 Check(0, "Arrow navigation");
             }

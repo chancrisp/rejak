@@ -22,33 +22,17 @@ public sealed record EditionSettings(
 /// Expected failures are IOException, InvalidDataException or ArgumentException, with messages meant for the player.
 /// Only <see cref="Save"/>, <see cref="Prepare"/> and <see cref="PrepareDebug"/> write anything.
 /// </summary>
-public sealed class EditionStore(string root)
+public sealed class EditionStore(Installation installation)
 {
+    public EditionStore(string root) : this(Installation.Checkout(root)) { }
+
     // High half of PC_KERNEL_VERSION (1.10) in goal_src/jak1/pc/pckernel-impl.gc. The game discards
     // a settings file whose major or minor version differs.
     private const ulong SettingsVersion = 0x1000A;
 
-    // The game's direct DLL imports, plus the data needed to start. A * in a file name matches any
-    // version, because FFmpeg puts its major version in the name.
-    private static readonly string[] RequiredFiles =
+    // The data needed to start, under the project folder.
+    private static readonly string[] GameData =
     [
-        "out/build/Release/bin/ReJak.exe",
-        "out/build/Release/bin/SDL3.dll",
-        "out/build/Release/bin/avcodec-*.dll",
-        "out/build/Release/bin/avformat-*.dll",
-        "out/build/Release/bin/avutil-*.dll",
-        "out/build/Release/bin/common.dll",
-        "out/build/Release/bin/discord-rpc.dll",
-        "out/build/Release/bin/fmt.dll",
-        "out/build/Release/bin/imgui.dll",
-        "out/build/Release/bin/libcurl.dll",
-        "out/build/Release/bin/libtinyfiledialogs.dll",
-        "out/build/Release/bin/lzokay.dll",
-        "out/build/Release/bin/mman.dll",
-        "out/build/Release/bin/replxx.dll",
-        "out/build/Release/bin/sqlite3.dll",
-        "out/build/Release/bin/stb_image.dll",
-        "out/build/Release/bin/tree-sitter.dll",
         "out/jak1/iso/KERNEL.CGO",
         "out/jak1/iso/GAME.CGO",
         "out/jak1/iso/TIT.DGO",
@@ -68,7 +52,10 @@ public sealed class EditionStore(string root)
         "game/graphics/opengl_renderer/shaders/collision.frag",
     ];
 
-    private readonly string _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+    private readonly string _root = installation.Project;
+
+    /// <summary>True when a finished import left everything the game needs to start.</summary>
+    public static bool HasGameData(string project) => GameData.All(file => HasContent(Path.GetFullPath(file, project)));
 
     /// <summary>A profile folder, and the values its missing settings keys stand for.</summary>
     private sealed record Profile(string Name, string Folder, EditionSettings Defaults, bool EngineDefaults, bool Strict = false);
@@ -82,7 +69,7 @@ public sealed class EditionStore(string root)
     private Profile DebugProfile =>
         new("Debug Mode", DebugProfilePath, Defaults(Edition.Faithful), EngineDefaults: true, Strict: true);
 
-    public string ProfilePath(Edition edition) => Path.Combine(_root, edition switch
+    public string ProfilePath(Edition edition) => Path.Combine(installation.Profiles, edition switch
     {
         Edition.Faithful => ".rejak-player",
         Edition.Reimagined => ".rejak-reimagined",
@@ -125,7 +112,9 @@ public sealed class EditionStore(string root)
 
     public ProcessStartInfo Prepare(Edition edition) =>
         // Opt in per launch. No system-wide or persistent game settings change.
-        Prepare(ProfileOf(edition), edition == Edition.Reimagined ? ["--reimagined-terrain"] : [], [], ["-boot", "-fakeiso"]);
+        edition == Edition.Reimagined
+            ? Prepare(ProfileOf(edition), ["--reimagined-terrain"], [], ["-boot", "-fakeiso", "-reimagined"])
+            : Prepare(ProfileOf(edition), [], [], ["-boot", "-fakeiso"]);
 
     /// <summary>Starts at one campaign checkpoint with the game's debug tools, in a profile of its own.</summary>
     public ProcessStartInfo PrepareDebug(string checkpoint)
@@ -138,13 +127,16 @@ public sealed class EditionStore(string root)
     private ProcessStartInfo Prepare(Profile profile, string[] first, string[] last, string[] game) => Guard(() =>
     {
         // Every check runs before the first write.
-        var missing = RequiredFiles.Where(file => !HasContent(FromRoot(file))).ToArray();
+        var missing = installation.Programs.Concat(GameData.Select(FromRoot)).Where(file => !HasContent(file))
+            .Select(file => Path.GetRelativePath(installation.Home, file).Replace('\\', '/')).ToArray();
         if (missing.Length > 0)
         {
             var more = missing.Length > 3 ? $"\nand {missing.Length - 3} more" : "";
             throw new FileNotFoundException(
                 $"Missing or empty game files:\n{string.Join('\n', missing.Take(3))}{more}\n" +
-                "Build the Release game and extract the Jak 1 data, then try again.");
+                (installation.IsDownload
+                    ? "Unzip the ReJak download again, then restart ReJak."
+                    : "Build the Release game and extract the Jak 1 data, then try again."));
         }
 
         var settings = Read(profile);
@@ -159,7 +151,7 @@ public sealed class EditionStore(string root)
         if (!Exists(input))
             WriteFile(input, "{\n  \"keyboard_enabled\": true\n}\n"u8.ToArray(), null);
 
-        var start = new ProcessStartInfo(FromRoot(RequiredFiles[0]))
+        var start = new ProcessStartInfo(installation.Game)
         {
             WorkingDirectory = _root,
             UseShellExecute = false,

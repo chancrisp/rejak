@@ -1,11 +1,11 @@
 # Play Jak 1 on Windows
 
-Open `out/build/Release/bin/ReJak.exe` or your local ReJak shortcut. For a fresh checkout, start with [the Windows build](#building-the-windows-launcher). Choose **Faithful** or **Reimagined**, then **Play**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
+Open `out/build/Release/bin/ReJak.exe` or your local ReJak shortcut. For a fresh checkout, start with [the Windows build](#building-the-windows-launcher). Select **Play** to start **Faithful**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
 
 * **Faithful** keeps the original campaign and your current saves. New profiles start at 120 FPS with VSync off. Existing profiles keep their own settings.
-* **Reimagined** is an experimental mode for new gameplay mechanics and graphical changes. It currently changes terrain filtering and uses separate saves. The [gameplay ideas](rejak-reimagined-ideas.md) are still proposals. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and a non-inverted horizontal camera.
+* **Reimagined** is coming soon and can't be selected yet. So far it has [two Blue Eco platforms on Geyser Rock](rejak-reimagined-ideas.md#geyser-rock) and sharper terrain textures. It uses separate saves. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and a non-inverted horizontal camera.
 
-Click a scene or use Left/Right to choose. Enter starts the selected edition from its name or Play. F1 opens that edition's settings. Use Up/Down to pick a row, Left/Right to change it, and Enter to save or Escape to cancel. XInput controllers use the D-pad or left stick, A to confirm, X for settings and B to cancel. Frame-rate choices follow the game menu. MSAA depends on GPU support.
+Enter starts the game from **Faithful** or **Play**. F1 opens the settings. Use Up/Down to pick a row, Left/Right to change it, and Enter to save or Escape to cancel. XInput controllers use the D-pad or left stick, A to confirm, X for settings and B to cancel. Frame-rate choices follow the game menu. MSAA depends on GPU support.
 
 **Camera X** defaults to **Modern** for new profiles. Push the right stick right to look right. Select **Original** for the reversed direction. This also changes horizontal third-person mouse and keyboard camera input. Vertical input stays the same.
 
@@ -15,7 +15,7 @@ Click a scene or use Left/Right to choose. Enter starts the selected edition fro
 
 **Smooth movement** is off by default. In Settings, turn it on for finer left-stick control when walking. The game scales the range outside the stick deadzone from zero to full speed. With a 30% deadzone, a 65% stick reading gives 50% movement input. The camera, triggers and button bindings stay the same. A 100% deadzone disables movement with this option on. Turn the option off and save before using a profile with an older build.
 
-**Saturation** adjusts color intensity without changing resolution or texture detail. Drag the slider or use Left/Right. The village background previews the change when available. Click **PS2** for a softer, PS2-inspired palette at 75%. At 0% the game is grayscale. At 100% it uses the default colors. Each mode saves its own setting. Before using a profile with an older build, set saturation back to 100% and save.
+**Saturation** adjusts color intensity without changing resolution or texture detail. Drag the slider or use Left/Right. The background previews the change. Click **PS2** for a softer, PS2-inspired palette at 75%. At 0% the game is grayscale. At 100% it uses the default colors. Each mode saves its own setting. Before using a profile with an older build, set saturation back to 100% and save.
 
 Once the game opens, press **Enter** to reach its menu, use the arrow keys to choose **New Game**, press **Space**, then select an empty save slot. **Load Game** resumes an existing slot.
 
@@ -56,7 +56,7 @@ Profiles live under `.rejak-player/OpenGOAL/jak1/` for Faithful and `.rejak-reim
 
 ### Local trophies
 
-Choose **Faithful** or **Reimagined** in the launcher, then select **Trophies** (F2 or controller Y). Click a trophy or use Up/Down to see its illustration, tier and unlock requirement. A cup marks an earned trophy and a padlock marks a locked one. Change pages with Left/Right, Page Up/Page Down, the on-screen arrows or the mouse wheel. Select **Back**, press Escape or use controller B to return. Reopen the list to refresh it.
+Select **Trophies** in the launcher (F2 or controller Y). Click a trophy or use Up/Down to see its illustration, tier and unlock requirement. A cup marks an earned trophy and a padlock marks a locked one. Change pages with Left/Right, Page Up/Page Down, the on-screen arrows or the mouse wheel. Select **Back**, press Escape or use controller B to return. Reopen the list to refresh it.
 
 Each edition has all 39 trophies from the [Jak 1 PS3 list](https://www.truetrophies.com/game/jak-and-daxter-the-precursor-legacy-v3/trophies), with 22 bronze, 12 silver, four gold and one platinum. Unlocks appear one at a time for four seconds in the upper right. The original ReJak sound effect follows the game's effects volume.
 
@@ -130,7 +130,7 @@ task build-release
 cmake --build out/build/Release --target ReJak --parallel 4
 ```
 
-Follow [Extract Assets](../OPENGOAL.md#extract-assets) with your own Jak 1 PS2 disc dump. Choose the configuration that matches your disc. Once extraction finishes, build the launcher, check its settings and backup logic, and compile the game.
+Build the launcher and run its checks.
 
 ```powershell
 dotnet build launcher/ReJak.Launcher.csproj -c Release -p:NuGetAudit=false
@@ -138,10 +138,16 @@ dotnet run --project launcher/tests/EditionChecks.csproj -c Release -p:NuGetAudi
 dotnet run --project launcher/tests/BackupChecks.csproj -c Release -p:NuGetAudit=false
 dotnet run --project launcher/tests/TrophyChecks.csproj -c Release -p:NuGetAudit=false
 dotnet run --project launcher/tests/MenuSoundChecks.csproj -c Release -p:NuGetAudit=false
-& .\out\build\Release\bin\goalc.exe --game jak1 --disable-ansi -c '(mi)'
+dotnet run --project launcher/tests/SetupChecks.csproj -c Release -p:NuGetAudit=false
 ```
 
-Open `out/build/Release/bin/ReJak.exe` to choose an edition. The launcher works without the optional local artwork.
+Open `out/build/Release/bin/ReJak.exe`. The first time, choose **Browse** and pick an ISO of your own Jak 1 disc. The launcher checks the disc, copies it and builds the game. This needs 4 GB of free space. You can also [extract the disc by hand](../OPENGOAL.md#extract-assets).
+
+After changing the GOAL code, compile the game again.
+
+```powershell
+& .\out\build\Release\bin\goalc.exe --game jak1 --disable-ansi -c '(mi)'
+```
 
 To check **Quit Game** input handling, run the following in an x64 Developer PowerShell on an active Windows desktop. The test briefly focuses an offscreen launcher window, sends it keyboard messages and simulates a controller. It checks that a held button cannot start another session and that a new press works immediately. It never launches the game or opens your saves.
 
@@ -160,17 +166,55 @@ cmake --build out/build/Release --target rejak-startup-test --parallel 2
 & .\out\build\Release\bin\rejak-startup-test.exe "out/startup-check-$([guid]::NewGuid())"
 ```
 
-The picker passes `--reimagined-terrain` before `--` only for Reimagined. On Jak 1 this compiles the optional path in [tfrag3.frag](../game/graphics/opengl_renderer/shaders/tfrag3.frag). It reconstructs close texture samples, adds a small amount of texture-aligned grain and contrast, then fades back to the usual filtering with distance. It skips tiny textures and backs off near transparency. Launch Faithful to return to the original filtering. To compare the two editions, match the FPS and MSAA settings first.
+Reimagined is locked in the launcher. To work on it, remove `IsEnabled="False"` from its button in [MainWindow.xaml](../launcher/MainWindow.xaml) and rebuild the launcher. It passes `-reimagined` after `--` to enable the [Geyser Rock platforms](../goal_src/jak1/levels/training/rejak-relay.gc). Rebuild the launcher, runtime and `TRA.DGO` together. Faithful and the debug checkpoint picker leave the platforms off.
 
-The private local scenes and menu textures are under `out/launcher/scenes`. To regenerate with Python 3.14 and Pillow, run `python launcher/prepare_menu.py` after extracting Jak 1, then `python launcher/prepare_scenes.py DAY.png SUNSET.png` with two clean 16:9 Sandover views. This checkout used `out/rejak-launcher-art/sun-88.png` and `out/rejak-launcher-art/sun-880.png`. The original ReJak wordmark can be rebuilt with `python launcher/draw_wordmark.py`. Keep game-derived files private.
+The separate `--reimagined-terrain` option before `--` enables the optional path in [tfrag3.frag](../game/graphics/opengl_renderer/shaders/tfrag3.frag). It reconstructs close texture samples, adds a small amount of texture-aligned grain and contrast, then fades back to the usual filtering with distance. It skips tiny textures and backs off near transparency. Launch Faithful to return to the original filtering. To compare the two editions, match the FPS and MSAA settings first.
+
+The launcher pictures in [launcher/Art](../launcher/Art) and the README cover come from in-game screenshots. To replace them, run `python launcher/prepare_scenes.py FAITHFUL.png REIMAGINED.png MENU.png` with three clean 16:9 captures and rebuild the launcher. The script makes the Reimagined picture gray. It needs Python 3.14, Pillow and the game lettering. The ReJak wordmark can be rebuilt with `python launcher/draw_wordmark.py`.
+
+The lettering and frame come from your own disc and stay local in `out/launcher/scenes`. The launcher makes them during setup. To regenerate them, run `python launcher/prepare_menu.py` after extracting Jak 1.
 
 The launcher draws the original 24-pixel font from the extracted game. The menu preparation script reconstructs each glyph at four times its original size and keeps the spacing in game units. The 820×302 ReJak wordmark contains its own painted highlights and hard shadow. The Windows app icon is independent. After changing the wordmark, regenerate the PNG and rebuild the launcher. After changing the font generator, regenerate the private menu images and restart the launcher.
 
 Debug Mode also uses `out/launcher/scenes/DebugLettering.png` from `python launcher/prepare_menu.py`. This 1024×2048 font sheet keeps the original menu layout and uses the larger game lettering for letters and digits. Restart the game after generating it. If the sheet is missing, the game falls back to the original small font. Ordinary play uses the original fonts.
 
+### Making the download
+
+Run `launcher/package.ps1` in an x64 Developer PowerShell. It builds a copy of the game that needs no other software and writes `ReJak.zip` to a new folder under `out/package`. Nothing is uploaded.
+
+The zip holds the game program, the launcher with .NET, the Jak 1 project files and the licenses. The script stops if it finds disc files, saves, your Windows or Git name, or a program that won't start by itself.
+
+A downloaded copy keeps its profiles in `%APPDATA%\ReJak`, so deleting or replacing its folder leaves the saves alone. Debug Mode's profile stays in `data/.rejak-debug`. To update a copy, unzip the new version over it. The launcher then rebuilds the game from the disc data already there. A copy in a new folder asks for the ISO again.
+
 ## Local verification
 
 Screenshots, logs and test saves linked under `out/` are available only in the checkout where the tests ran.
+
+### First-time setup and download · December 27, 2026
+
+The [setup checks](../launcher/tests/SetupChecks.cs) use small made-up discs and a stand-in importer. All 18 passed. They cover wrong and damaged discs, cancelling, interrupted rebuilds, protected folders and updates.
+
+A scripted run then used the finished zip in a hidden, muted window. It unzipped ReJak to a folder with spaces and accents in its name, picked a USA disc image through the file window and waited for the import. Faithful started, reached the title logo and closed normally. The next start went straight to the menu. The import took 34 to 66 seconds, depending on how busy the PC was. The finished copy uses about 3.7 GB.
+
+Other runs started Debug Mode, confirmed that Reimagined can't be selected and replaced a copy with a newer version. Closing the launcher halfway through that rebuild was safe. The next start finished the job. Discs from other regions, other PCs and the warning Windows may show for an unsigned download remain untested.
+
+### Crowded collisions · December 27, 2026
+
+Precursor Basin has a group of eight Dark Eco crates that can explode together. The blasts overlap each other, which filled most of the game's 32 contact slots and dropped some of the contacts with Jak. The list now holds 64.
+
+The [collision test](../test/goalc/source_templates/with_game/test-touching-list.gc) puts eight blasts around one actor and counts what each one receives. The old limit passed 7 of the first 15 checks. Every pair also needs contact points from a shared pool, so four more checks fill the list with 64 pairs of two-part objects. The pool ran out on one of them and now holds 128 points instead of 64. All 19 checks pass. Two isolated Zoomer runs then drove the same route from the same save. The first dropped 116 contacts. The second peaked at 35 pairs and dropped none, and damage and respawning still worked.
+
+### Animation transitions · December 27, 2026
+
+During the Boggy Swamp ambush, enemies could run out of animation channels as they turned and jumped. The game now finishes the oldest transitions first to leave room for the next pose. It keeps the existing channel limits.
+
+The [animation test](../test/goalc/source_templates/with_game/test-animation-blends.gc) covers single and grouped poses, replacing an unused group and rapid movement changes. All 24 checks passed. Two isolated runs from the same save cleared the ambush and collected its Power Cell. The original run logged ten failed blends. The second run made room for nine transitions and logged no failures.
+
+### Geyser Rock and voice playback · December 27, 2026
+
+Scripted controller checks in a hidden, muted Windows build covered the [Blue Eco platforms](rejak-reimagined-ideas.md#geyser-rock) at 60, 120 and 150 FPS. Landing without Blue Eco left both platforms still. With a charge, each ride, the jump across and the walk-away reset worked. The rise took about 1.25 seconds and the descent took 1.5 seconds. Faithful kept the original ground, including with terrain detail enabled separately and with the previous runtime. All seven launches ended through Quit Game with unchanged save banks.
+
+The voice player used to look for `SAGWAD` before opening `VAGWAD` on some requests. The unused lookup produced misleading missing-file errors. A test with simulated file access and playback sent 768 requests across six languages. The fix removed all 12 extra lookups and preserved the play, queue and stop calls. The test did not play sound through the speakers.
 
 ### Launcher menu sounds · December 26, 2026
 

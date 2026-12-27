@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 namespace ReJak.Launcher;
 
 // Quiet, low-latency Windows playback for locally generated Jak 1 menu cues.
-// Loads PCM WAV clips into memory from out/launcher/sounds and software-mixes overlapping cues
+// Loads PCM WAV clips into memory from the sounds folder and software-mixes overlapping cues
 // through an on-demand winmm waveOut stream that closes automatically when idle.
 // Never modifies Windows system/app volume or mute state, and degrades to silent no-ops if
 // assets are missing, invalid, or no audio output device is available.
@@ -108,13 +108,13 @@ public sealed class MenuSounds : IDisposable
     private Thread? worker;
     private bool disposed;
 
-    public MenuSounds(string root)
+    public MenuSounds(string art)
     {
-        if (string.IsNullOrWhiteSpace(root)) return;
+        if (string.IsNullOrWhiteSpace(art)) return;
         string dir;
         try
         {
-            dir = Path.Combine(root, "out", "launcher", "sounds");
+            dir = Path.Combine(art, "sounds");
         }
         catch (ArgumentException ex)
         {

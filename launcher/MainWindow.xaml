@@ -5,6 +5,9 @@
         Title="ReJak" Background="#170F0D" Foreground="#FFEED0" FontFamily="Candara, Segoe UI"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanMinimize"
         PreviewKeyDown="OnKey" Width="1120" Height="630">
+    <Window.TaskbarItemInfo>
+        <TaskbarItemInfo x:Name="TaskbarStatus"/>
+    </Window.TaskbarItemInfo>
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0"/>
     </WindowChrome.WindowChrome>
@@ -76,6 +79,27 @@
                 </Track>
             </Grid>
         </ControlTemplate>
+        <Style TargetType="ProgressBar" x:Key="SetupBar">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Border Background="#401909" BorderBrush="#ECA84E" BorderThickness="2" CornerRadius="11" Padding="3">
+                            <Grid x:Name="PART_Track">
+                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="6">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Offset="0" Color="#FFF0A0"/>
+                                            <GradientStop Offset=".45" Color="#FFC34D"/>
+                                            <GradientStop Offset="1" Color="#E2791F"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style TargetType="RadioButton" x:Key="Edition">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="#FFF3DA"/>
@@ -169,28 +193,40 @@
     <Viewbox>
         <Grid x:Name="Stage" Width="1200" Height="675" ClipToBounds="True">
             <Grid Clip="M0,0 L664,0 536,675 0,675Z" Background="#407F78">
-                <Image x:Name="Day" HorizontalAlignment="Left" Width="720" Stretch="UniformToFill"/>
-                <Rectangle x:Name="DayShade" Fill="#201C1C"/>
+                <Image Source="Art/Faithful.jpg" HorizontalAlignment="Left" Width="720" Stretch="UniformToFill"/>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset="0" Color="#6C100910"/>
+                            <GradientStop Offset=".22" Color="#00100910"/>
+                            <GradientStop Offset=".46" Color="#00100910"/>
+                            <GradientStop Offset=".70" Color="#B12D0E08"/>
+                            <GradientStop Offset=".81" Color="#E61C0B09"/>
+                            <GradientStop Offset="1" Color="#F323100A"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle x:Name="FaithfulShade" Fill="#201C1C"/>
             </Grid>
-            <Grid Clip="M664,0 L1200,0 1200,675 536,675Z" Background="#8D4D40">
-                <Image x:Name="Sunset" HorizontalAlignment="Right" Width="720" Stretch="UniformToFill"/>
-                <Rectangle x:Name="SunsetShade" Fill="#201C1C"/>
+            <Grid Clip="M664,0 L1200,0 1200,675 536,675Z" Background="#3A3A3A">
+                <Image Source="Art/Reimagined.jpg" HorizontalAlignment="Right" Width="720" Stretch="UniformToFill"/>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset="0" Color="#6C0C0C0C"/>
+                            <GradientStop Offset=".22" Color="#000C0C0C"/>
+                            <GradientStop Offset=".46" Color="#000C0C0C"/>
+                            <GradientStop Offset=".70" Color="#B1121212"/>
+                            <GradientStop Offset=".81" Color="#E60E0E0E"/>
+                            <GradientStop Offset="1" Color="#F3101010"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle x:Name="ReimaginedShade" Fill="#1C1C1C"/>
             </Grid>
             <Path Stroke="#471E0C" StrokeThickness="10" Data="M664,0 L536,675"/>
             <Path Stroke="#DA8B40" StrokeThickness="5" Data="M664,0 L536,675"/>
             <Path Stroke="#FEE59D" StrokeThickness="2" Data="M662,0 L534,675"/>
-            <Rectangle>
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Offset="0" Color="#6C100910"/>
-                        <GradientStop Offset=".22" Color="#00100910"/>
-                        <GradientStop Offset=".46" Color="#00100910"/>
-                        <GradientStop Offset=".70" Color="#B12D0E08"/>
-                        <GradientStop Offset=".81" Color="#E61C0B09"/>
-                        <GradientStop Offset="1" Color="#F323100A"/>
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
             <Grid x:Name="Home">
                 <Canvas x:Name="Embers" IsHitTestVisible="False"/>
                 <Image Source="Art/ReJak.png" Width="440" VerticalAlignment="Top" Margin="0,37,0,0"
@@ -199,8 +235,9 @@
                              AutomationProperties.Name="Faithful" AutomationProperties.HelpText="Classic / Current saves"
                              HorizontalAlignment="Left" Margin="0,57,0,136" Width="665" Clip="M0,0 L653,0 562,482 0,482 Z"
                              Padding="0,0,93,5" Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
-                <RadioButton x:Name="Reimagined" Style="{StaticResource Edition}" Content="Reimagined"
-                             AutomationProperties.Name="Reimagined" AutomationProperties.HelpText="Experimental / Separate saves"
+                <!-- When the mode is ready, remove IsEnabled and give it a color picture. -->
+                <RadioButton x:Name="Reimagined" Style="{StaticResource Edition}" Content="Reimagined" IsEnabled="False"
+                             AutomationProperties.Name="Reimagined" AutomationProperties.HelpText="Coming soon"
                              HorizontalAlignment="Right" Margin="0,57,0,136" Width="640" Padding="28,0,0,5" Clip="M93,0 L640,0 640,482 2,482 Z"
                              Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,23">
@@ -217,8 +254,8 @@
                 </StackPanel>
             </Grid>
             <Grid x:Name="Options" KeyboardNavigation.TabNavigation="Cycle" Background="#B076220F" Visibility="Collapsed">
-                <Image x:Name="Village" Stretch="UniformToFill"/>
-                <Image x:Name="MutedVillage" Stretch="UniformToFill" IsHitTestVisible="False" Opacity="0"/>
+                <Image x:Name="Scenery" Source="Art/Menu.jpg" Stretch="UniformToFill"/>
+                <Image x:Name="MutedScenery" Stretch="UniformToFill" IsHitTestVisible="False" Opacity="0"/>
                 <Rectangle>
                     <Rectangle.Style>
                         <Style TargetType="Rectangle">
@@ -283,7 +320,7 @@
             </Grid>
             <Grid x:Name="Collection" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle"
                   PreviewMouseWheel="TrophyWheel" Background="#60290F">
-                <Image Source="{Binding Source, ElementName=Village}" Stretch="UniformToFill"/>
+                <Image Source="Art/Menu.jpg" Stretch="UniformToFill"/>
                 <Rectangle Fill="#AB53180B"/>
                 <StackPanel VerticalAlignment="Top" Margin="0,50,0,0" Width="900">
                     <local:MenuText x:Name="CollectionTitle" Height="52"/>
@@ -365,7 +402,7 @@
                 </StackPanel>
             </Grid>
             <Grid x:Name="DebugMenu" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="#60290F">
-                <Image Source="{Binding Source, ElementName=Village}" Stretch="UniformToFill"/>
+                <Image Source="Art/Menu.jpg" Stretch="UniformToFill"/>
                 <Rectangle Fill="#AB53180B"/>
                 <local:MenuText Text="Debug Mode" Height="50" Width="900" VerticalAlignment="Top" Margin="0,38,0,0"/>
                 <Grid Margin="130,106,104,98">
@@ -400,6 +437,42 @@
                             AutomationProperties.Name="Back" Width="152" Height="48" Click="CloseDebug"/>
                     <Button x:Name="DebugLaunch" Style="{StaticResource MenuButton}" Content="Launch"
                             Width="214" Height="48" Margin="62,0,0,0" Click="LaunchDebug"/>
+                </StackPanel>
+            </Grid>
+            <Grid x:Name="Setup" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="#60290F">
+                <Image Source="Art/Menu.jpg" Stretch="UniformToFill"/>
+                <Rectangle IsHitTestVisible="False">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset=".40" Color="#00240E07"/>
+                            <GradientStop Offset=".67" Color="#C6240E07"/>
+                            <GradientStop Offset="1" Color="#F2180A08"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Image Source="Art/ReJak.png" Width="560" VerticalAlignment="Top" Margin="0,52,0,0"
+                       RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False"/>
+                <StackPanel VerticalAlignment="Top" Margin="0,428,0,0" Width="960">
+                    <local:MenuText x:Name="SetupTitle" Height="54"/>
+                    <local:MenuText x:Name="SetupAdvice" Height="31" Margin="0,10,0,0"/>
+                    <Grid x:Name="SetupMeter" Width="840" Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="104"/>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="104"/>
+                        </Grid.ColumnDefinitions>
+                        <ProgressBar x:Name="SetupBar" Grid.Column="1" Style="{StaticResource SetupBar}" Height="26" Maximum="1"
+                                     AutomationProperties.Name="Setup progress"/>
+                        <local:MenuText x:Name="SetupPercent" Grid.Column="2" Height="34"/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,0">
+                        <Button x:Name="SetupRetry" Style="{StaticResource MenuButton}" Content="Try again" Width="250" Height="52"
+                                AutomationProperties.Name="Try again" Click="RetrySetup"/>
+                        <Button x:Name="SetupBrowse" Style="{StaticResource MenuButton}" Content="Browse" Width="220" Height="52"
+                                Margin="24,0" AutomationProperties.Name="Browse for your Jak 1 ISO" Click="BrowseForDisc"/>
+                        <Button x:Name="SetupCancel" Style="{StaticResource MenuButton}" Content="Cancel" Width="200" Height="48"
+                                AutomationProperties.Name="Cancel setup" Click="CancelSetup"/>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
             <Image x:Name="Corners" Stretch="Fill" IsHitTestVisible="False"/>

@@ -131,7 +131,7 @@ internal static class EditionChecks
         var tests = new (string Name, Action<string> Body)[]
         {
             ("ProfilePaths_AbsoluteDistinctAndReadOnly", TestProfilePathsAbsoluteDistinctAndReadOnly),
-            ("Reimagined_TerrainDetailIsChildOnly", TestTerrainDetailIsolation),
+            ("Reimagined_OptionsAreChildOnly", TestReimaginedOptions),
             ("Read_ReadOnlyDefaultsAndReasonableValues", TestReadReadOnlyDefaultsAndReasonableValues),
             ("Camera_Settings", TestCameraSettings),
             ("Saturation_PerEditionAndReversible", TestSaturation),
@@ -721,9 +721,10 @@ internal static class EditionChecks
         }
     }
 
-    private static void TestTerrainDetailIsolation(string caseDir)
+    private static void TestReimaginedOptions(string caseDir)
     {
         const string flag = "--reimagined-terrain";
+        const string gameplay = "-reimagined";
         var root = Path.Combine(caseDir, "Separate terrain settings");
         CreateValidSyntheticRoot(root);
         var store = new EditionStore(root);
@@ -733,6 +734,10 @@ internal static class EditionChecks
             AssertEqual(edition == Edition.Reimagined ? 1 : 0, args.Count(arg => arg == flag),
                 $"Terrain flag count for {edition}");
             AssertTrue(args.IndexOf(flag) < args.IndexOf("--"), "Terrain is a runtime option");
+            AssertEqual(edition == Edition.Reimagined ? 1 : 0, args.Count(arg => arg == gameplay),
+                $"Gameplay flag count for {edition}");
+            if (edition == Edition.Reimagined)
+                AssertTrue(args.IndexOf(gameplay) > args.IndexOf("--"), "Gameplay is a Jak 1 boot option");
         }
     }
 
@@ -1340,10 +1345,11 @@ internal static class EditionChecks
             $"'--config-path' must be absolute, got '{configVal}'.");
         AssertPathsEqual(expectedProfile, configVal!, $"Prepare({edition}) --config-path");
 
-        // After '--': must pass exactly -boot and -fakeiso (neither -debug nor extra overrides).
-        AssertEqual(2, after.Count, $"Expected 2 game args (-boot, -fakeiso) after '--', got [{string.Join(", ", after)}]");
-        AssertTrue(after.Contains("-boot") && after.Contains("-fakeiso"),
-            $"Expected '-boot' and '-fakeiso' after '--', got [{string.Join(", ", after)}].");
+        string[] expectedGame = edition == Edition.Reimagined
+            ? ["-boot", "-fakeiso", "-reimagined"]
+            : ["-boot", "-fakeiso"];
+        AssertTrue(after.SequenceEqual(expectedGame),
+            $"Unexpected {edition} game arguments after '--' [{string.Join(", ", after)}].");
     }
 
     private static List<SExpr> ValidateGoalSettingsFile(

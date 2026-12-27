@@ -29,7 +29,7 @@ public partial class MainWindow
             var profile = store.ProfilePath(Selected);
             var trophies = TrophyStore.Read(profile);
             var local = Path.Combine(profile, "OpenGOAL", "jak1", "trophies");
-            var bundled = Path.Combine(root, "game", "assets", "jak1", "trophies");
+            var bundled = Path.Combine(installation.Project, "game", "assets", "jak1", "trophies");
             BitmapSource? Art(string file) => TrophyArtwork.Load(local, bundled, file);
             var cups = trophies.Select(t => t.Tier).Distinct()
                 .ToDictionary(tier => tier, tier => Art(tier.ToLowerInvariant() + ".png"));

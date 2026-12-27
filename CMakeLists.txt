@@ -301,7 +301,11 @@ include_directories(third-party/glad/include)
 include_directories(third-party/SDL/include)
 build_third_party_lib(imgui imgui)
 
-add_subdirectory(third-party/ffmpeg)
+# only Jak X has video files, so the Jak 1 download leaves this out
+option(VIDEO_PLAYBACK "Play videos with the prebuilt FFmpeg libraries" ON)
+if(VIDEO_PLAYBACK)
+    add_subdirectory(third-party/ffmpeg)
+endif()
 
 # build the game code in C++
 add_subdirectory(game)

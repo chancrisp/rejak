@@ -103,7 +103,7 @@ public partial class MainWindow
     {
         SaturationLabel.Lit = SaturationValue.Lit = active;
         Saturation.Foreground = active ? Brushes.GreenYellow : Brushes.Gold;
-        if (active && MutedVillage.Source is null && Village.Source is BitmapSource source)
+        if (active && MutedScenery.Source is null && Scenery.Source is BitmapSource source)
         {
             // Match the game shader once. Dragging only changes the opacity of this layer.
             var image = new FormatConvertedBitmap(source, PixelFormats.Bgr32, null, 0);
@@ -118,9 +118,9 @@ public partial class MainWindow
             var gray = BitmapSource.Create(image.PixelWidth, image.PixelHeight, image.DpiX, image.DpiY,
                 PixelFormats.Bgr32, null, pixels, stride);
             gray.Freeze();
-            MutedVillage.Source = gray;
+            MutedScenery.Source = gray;
         }
-        MutedVillage.Opacity = active ? 1 - draft.Saturation / 100.0 : 0;
+        MutedScenery.Opacity = active ? 1 - draft.Saturation / 100.0 : 0;
     }
 
     private static int Cycle(int value, int step, params int[] choices)

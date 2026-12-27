@@ -7,8 +7,8 @@ using System.Windows.Media.Imaging;
 namespace ReJak.Launcher;
 
 // Draw the player's menu atlas at its native spacing. The atlas may hold several
-// pixels per spacing unit, so it is filtered down to the screen size. Fall back to system text
-// on checkouts without the optional, locally generated artwork.
+// pixels per spacing unit, so it is filtered down to the screen size. Before the player's disc
+// has been imported there is no atlas, so a system font gets the same colours and shadow.
 public sealed class MenuText : FrameworkElement
 {
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(
@@ -28,9 +28,9 @@ public sealed class MenuText : FrameworkElement
 
     public MenuText() => RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
 
-    internal static void Load(string root)
+    internal static void Load(string art)
     {
-        string file = Path.Combine(root, "out/launcher/scenes/Lettering.png");
+        string file = Path.Combine(art, "scenes", "Lettering.png");
         if (!File.Exists(file)) return;
         try
         {
@@ -64,18 +64,41 @@ public sealed class MenuText : FrameworkElement
         ' ' => 12, '.' => 9, '\'' => 11, '1' => 13, '%' => 24, _ => 21
     };
 
+    private static readonly Typeface PlainFont = new(new FontFamily("Segoe Print, Trebuchet MS"), FontStyles.Normal,
+        FontWeights.Bold, FontStretches.Normal);
+    private static readonly Brush PlainShadow = Frozen(new SolidColorBrush(Color.FromRgb(9, 5, 3)));
+    private static readonly Brush PlainInk = Frozen(new LinearGradientBrush(
+        Color.FromRgb(0xff, 0xfb, 0xe4), Color.FromRgb(0xb9, 0xc0, 0xa8), 90));
+    private static readonly Brush PlainLit = Frozen(new LinearGradientBrush(
+        Color.FromRgb(0xff, 0xf4, 0x2a), Color.FromRgb(0x4f, 0xb0, 0x34), 90));
+
+    private static Brush Frozen(Brush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
+
+    private void DrawPlain(DrawingContext context, string text)
+    {
+        var label = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, PlainFont,
+            ActualHeight * .72, Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        if (label.Width > ActualWidth) label.SetFontSize(ActualHeight * .72 * ActualWidth / label.Width);
+        var place = new Point(AlignLeft ? 0 : (ActualWidth - label.Width) / 2, (ActualHeight - label.Height) / 2);
+        var letters = label.BuildGeometry(place);
+        double drop = ActualHeight * .055;
+        context.PushTransform(new TranslateTransform(drop, drop));
+        context.DrawGeometry(PlainShadow, new Pen(PlainShadow, drop) { LineJoin = PenLineJoin.Round }, letters);
+        context.Pop();
+        context.DrawGeometry(Lit ? PlainLit : PlainInk, null, letters);
+    }
+
     protected override void OnRender(DrawingContext context)
     {
         string text = (Text ?? "").ToUpperInvariant();
         if (text.Length == 0 || ActualWidth == 0 || ActualHeight == 0) return;
         if (Glyphs[0,0] is null || text.Any(c => c is < ' ' or > 'Z'))
         {
-            var label = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                new Typeface("Trebuchet MS"), ActualHeight * .73, Lit ? Brushes.GreenYellow : Brushes.Ivory,
-                VisualTreeHelper.GetDpi(this).PixelsPerDip);
-            label.SetFontWeight(FontWeights.Bold);
-            if (label.Width > ActualWidth) label.SetFontSize(ActualHeight * .73 * ActualWidth / label.Width);
-            context.DrawText(label, new Point(AlignLeft ? 0 : (ActualWidth - label.Width)/2, 0));
+            DrawPlain(context, text);
             return;
         }
 

@@ -16,42 +16,43 @@ namespace ReJak.Launcher;
 
 public partial class MainWindow : Window
 {
+    private readonly Installation installation;
     private readonly EditionStore store;
-    private readonly MenuSounds sounds;
-    private readonly string root;
+    private MenuSounds sounds;
     private bool playing;
     private Edition Selected => Reimagined.IsChecked == true ? Edition.Reimagined : Edition.Faithful;
 
-    public MainWindow(string root)
+    public MainWindow(string root) : this(Installation.Checkout(root)) { }
+
+    public MainWindow(Installation installation)
     {
-        MenuText.Load(root);
+        MenuText.Load(installation.Art);
         InitializeComponent();
-        this.root = root;
-        store = new(root);
-        sounds = new(root);
+        this.installation = installation;
+        store = new(installation);
+        setup = new(installation);
+        sounds = new(installation.Art);
         Closed += (_, _) => sounds.Dispose();
+        Closing += FinishSetup;
         var area = SystemParameters.WorkArea;
         Width = Math.Min(1120, Math.Min(area.Width * .95, area.Height * .95 * 16 / 9));
         Height = Width * 9 / 16;
-        LoadScene(Day, "Day");
-        LoadScene(Sunset, "Sunset");
-        LoadScene(Corners, "Corners", ".png");
-        LoadScene(Village, "Village");
+        LoadFrame();
         BuildOptions();
         Faithful.IsChecked = true;
         if (SystemParameters.ClientAreaAnimation)
             AddFireflies();
-        Loaded += (_, _) => Play.Focus();
+        Loaded += (_, _) => StartSetup();
         _ = new Gamepad(this, key =>
         {
-            if (key != Key.Escape || !Home.IsVisible) Navigate(key);
+            if (key != Key.Escape || !(Home.IsVisible || Setup.IsVisible && importing is null)) Navigate(key);
         }, repeatVertical: () => DebugMenu.IsVisible);
     }
 
-    private void LoadScene(Image image, string name, string extension = ".jpg")
+    // The menu frame comes from the player's own disc, so it isn't there before the import.
+    private void LoadFrame()
     {
-        // Scenery is private to this installation. The picker works without these captures.
-        var file = Path.Combine(root, "out", "launcher", "scenes", name + extension);
+        var file = Path.Combine(installation.Art, "scenes", "Corners.png");
         if (!File.Exists(file)) return;
         try
         {
@@ -61,7 +62,7 @@ public partial class MainWindow : Window
             bitmap.UriSource = new Uri(file);
             bitmap.EndInit();
             bitmap.Freeze();
-            image.Source = bitmap;
+            Corners.Source = bitmap;
         }
         catch (Exception ex) when (ex is IOException or NotSupportedException or FileFormatException or UnauthorizedAccessException)
         {
@@ -72,7 +73,7 @@ public partial class MainWindow : Window
     private void AddFireflies()
     {
         var random = new Random(47);
-        for (int i = 0; i < 20; i++)
+        for (int i = 0; i < 12; i++) // Only over Faithful, so the gray side stays gray.
         {
             int size = random.Next(3, 8);
             var speck = new Ellipse
@@ -80,7 +81,7 @@ public partial class MainWindow : Window
                 Width = size, Height = size, Opacity = 0,
                 Fill = new RadialGradientBrush(Colors.LightYellow, Color.FromArgb(0, 255, 180, 26))
             };
-            Canvas.SetLeft(speck, random.Next(25, 1175));
+            Canvas.SetLeft(speck, random.Next(25, 540));
             Canvas.SetTop(speck, random.Next(262, 579));
             Embers.Children.Add(speck);
             var duration = TimeSpan.FromSeconds(random.Next(4, 9));
@@ -101,8 +102,8 @@ public partial class MainWindow : Window
     {
         if (IsLoaded) sounds.Adjust();
         bool faithful = Selected == Edition.Faithful;
-        Shade(DayShade, !faithful);
-        Shade(SunsetShade, faithful);
+        Shade(FaithfulShade, !faithful);
+        Shade(ReimaginedShade, faithful);
         AutomationProperties.SetName(Play, $"Play {Selected}");
         AutomationProperties.SetName(Settings, $"{Selected} settings");
         AutomationProperties.SetName(Trophies, $"{Selected} trophies");
@@ -120,6 +121,7 @@ public partial class MainWindow : Window
 
     private void CheckIdle()
     {
+        var folder = Path.GetDirectoryName(installation.Game)!;
         foreach (var name in new[] { "ReJak", "gk" })
         foreach (var process in Process.GetProcessesByName(name))
         {
@@ -132,9 +134,7 @@ public partial class MainWindow : Window
                 {
                     throw new IOException("Windows couldn't check for a running game. Close any ReJak game windows and try again.");
                 }
-                if (string.Equals(filename,
-                        Path.Combine(root, "out", "build", "Release", "bin", name + ".exe"),
-                        StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(filename, Path.Combine(folder, name + ".exe"), StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Close the running game before playing or changing settings.");
             }
         }
@@ -183,7 +183,7 @@ public partial class MainWindow : Window
             Hide();
             await game.WaitForExitAsync();
             var exitError = game.ExitCode == 0 ? null :
-                $"ReJak exited with code {game.ExitCode}. Check the newest Jak 1 log in the log folder.";
+                $"ReJak exited with code {game.ExitCode}. Check the newest Jak 1 log in {Path.Combine(installation.Project, "log")}.";
             try { await ProtectSaves(edition, beforePlay: false); }
             catch (IOException error) when (exitError != null)
             {
@@ -248,6 +248,11 @@ public partial class MainWindow : Window
 
     private void NavigateCore(Key key)
     {
+        if (Setup.IsVisible)
+        {
+            NavigateSetup(key);
+            return;
+        }
         if (Collection.IsVisible)
         {
             NavigateTrophies(key);
@@ -282,6 +287,7 @@ public partial class MainWindow : Window
                     break;
                 }
                 var choice = key == Key.Left ? Faithful : Reimagined;
+                if (!choice.IsEnabled) break;
                 choice.IsChecked = true;
                 choice.Focus();
                 break;

@@ -15,7 +15,7 @@ void Check(bool condition, string message)
     checks++;
 }
 
-using (var missing = new MenuSounds(root))
+using (var missing = new MenuSounds(Path.Combine(root, "out", "launcher")))
 {
     Check(!missing.EnqueueVoice(Cue.Move, 100, false), "Missing clips must be silent.");
     Array.Fill(output, (short)123);
@@ -31,7 +31,7 @@ foreach (var cue in Enum.GetValues<Cue>())
 
 // WinMM returned headers in batches up to 50 ms apart on the affected PC. Exercise
 // the launcher's actual fill path with a simulated delay, without changing system audio.
-using (var sound = new MenuSounds(root))
+using (var sound = new MenuSounds(Path.Combine(root, "out", "launcher")))
 {
     var buffers = Enumerable.Range(0, MenuSounds.BufferCount).Select(_ => new short[Frames * 2]).ToArray();
     var inFlight = new bool[buffers.Length];
@@ -58,7 +58,7 @@ using (var sound = new MenuSounds(root))
 
 foreach (var cue in Enum.GetValues<Cue>())
 {
-    using var sound = new MenuSounds(root);
+    using var sound = new MenuSounds(Path.Combine(root, "out", "launcher"));
     Check(sound.ClipFrameCount(cue) == samples.Length, $"Unexpected {cue} length.");
     // A busy UI can deliver multiple triggers before the worker has mixed its first block.
     // They must sound like one cue, even if their timestamps are further apart than debounce.
@@ -77,7 +77,7 @@ foreach (var cue in Enum.GetValues<Cue>())
     Check(!sound.MixBlock(output) && output.All(s => s == 0), $"Stale {cue} after end.");
 }
 
-using (var sound = new MenuSounds(root))
+using (var sound = new MenuSounds(Path.Combine(root, "out", "launcher")))
 {
     Check(sound.EnqueueVoice(Cue.Move, 100, false), "First move dropped.");
     Check(!sound.EnqueueVoice(Cue.Move, 110, false), "Debounce missed.");

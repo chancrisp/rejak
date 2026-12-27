@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Runtime.InteropServices;
 
@@ -36,13 +35,12 @@ internal static class Program
         }
 
         var app = new Application();
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", ".."));
-        if (!File.Exists(Path.Combine(root, "CMakeLists.txt")))
+        if (Installation.Find(AppContext.BaseDirectory) is not { } installation)
         {
-            MessageBox.Show("Keep the launcher in the project's out\\launcher folder.", "ReJak",
+            MessageBox.Show("Some of ReJak's files are missing. Unzip the whole download again.", "ReJak",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        app.Run(new MainWindow(root));
+        app.Run(new MainWindow(installation));
     }
 }

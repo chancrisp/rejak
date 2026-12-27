@@ -306,7 +306,7 @@ void log_potential_new_db_entry(ExtractorErrorCode error_code,
 std::tuple<bool, ExtractorErrorCode> is_iso_file(fs::path path_to_supposed_iso) {
   // it's a file, normalize extension case and verify it's an ISO file
   std::string ext = path_to_supposed_iso.extension().string();
-  if (!std::regex_match(ext, std::regex("\\.(iso|ISO)"))) {
+  if (!std::regex_match(ext, std::regex("\\.iso", std::regex::icase))) {
     lg::error("Provided game data path contains a file that isn't a .ISO!");
     return {false, ExtractorErrorCode::EXTRACTION_INVALID_ISO_PATH};
   }

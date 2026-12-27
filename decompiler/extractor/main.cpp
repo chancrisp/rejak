@@ -1,6 +1,9 @@
+#include "common/custom_data/Tfrag3Data.h"
 #include "common/log/log.h"
 #include "common/util/Assert.h"
 #include "common/util/FileUtil.h"
+#include "common/util/Serializer.h"
+#include "common/util/compress.h"
 #include "common/util/read_iso_file.h"
 #include "common/util/term_util.h"
 #include "common/util/unicode_util.h"
@@ -172,6 +175,23 @@ ExtractorErrorCode compile(const fs::path& iso_data_path,
   return ExtractorErrorCode::SUCCESS;
 }
 
+/// The ReJak launcher makes its lettering, frame and Debug Mode font from the player's own disc.
+void save_menu_textures(const fs::path& folder) {
+  const auto file = file_util::read_binary_file(file_util::get_jak_project_dir() / "out" / "jak1" /
+                                                "fr3" / "GAME.fr3");
+  const auto data = compression::decompress_zstd(file.data(), file.size());
+  Serializer ser(data.data(), data.size());
+  tfrag3::Level level;
+  level.serialize(ser);
+  std::set<std::string> needed = {"ascii.12lo", "ascii.24lo", "left"};
+  for (auto& texture : level.textures) {
+    if (needed.erase(texture.debug_name)) {
+      file_util::write_rgba_png(folder / (texture.debug_name + ".png"), texture.data.data(),
+                                texture.w, texture.h);
+    }
+  }
+}
+
 void launch_game(const std::string& game_version) {
   system(fmt::format("\"{}\" -g {}", (file_util::get_jak_project_dir() / "../gk").string(),
                      game_version)
@@ -184,6 +204,7 @@ int main(int argc, char** argv) {
   fs::path input_file_path;
   fs::path project_path_override;
   fs::path extraction_path;
+  fs::path menu_texture_path;
   bool flag_runall = false;
   bool flag_extract = false;
   bool flag_fail_on_validation = false;
@@ -209,6 +230,8 @@ int main(int argc, char** argv) {
                  "Explicitly set the location of the 'data/' folder");
   app.add_option("--extract-path", extraction_path,
                  "Explicitly set the location for where the ISO should be extracted");
+  app.add_option("--menu-textures", menu_texture_path,
+                 "Save the Jak 1 font and menu frame textures in this folder after decompiling");
   app.add_option("-g,--game", game_name, "Specify the game name, defaults to 'jak1'");
   app.add_option(
       "--decomp-config-override", decomp_config_override,
@@ -407,6 +430,14 @@ int main(int argc, char** argv) {
     } catch (std::exception& e) {
       lg::error("Error during decompile: {}", e.what());
       return static_cast<int>(ExtractorErrorCode::DECOMPILATION_GENERIC_ERROR);
+    }
+    if (!menu_texture_path.empty() && game_name == "jak1") {
+      try {
+        save_menu_textures(menu_texture_path);
+      } catch (std::exception& e) {
+        // The game doesn't need these.
+        lg::warn("Couldn't save the menu textures: {}", e.what());
+      }
     }
   }
 
