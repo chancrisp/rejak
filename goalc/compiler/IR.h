@@ -49,7 +49,6 @@ class IR_Return : public IR {
 class IR_LoadConstant64 : public IR {
  public:
   IR_LoadConstant64(const RegVal* dest, u64 value);
-  u64 value() const { return m_value; }
   std::string print() override;
   RegAllocInstr to_rai() override;
   void do_codegen_x86(emitter::ObjectGenerator* gen,
@@ -67,7 +66,6 @@ class IR_LoadConstant64 : public IR {
 class IR_LoadSymbolPointer : public IR {
  public:
   IR_LoadSymbolPointer(const RegVal* dest, std::string name);
-  const std::string& symbol() const { return m_name; }
   std::string print() override;
   RegAllocInstr to_rai() override;
   void do_codegen_x86(emitter::ObjectGenerator* gen,
@@ -85,7 +83,6 @@ class IR_LoadSymbolPointer : public IR {
 class IR_SetSymbolValue : public IR {
  public:
   IR_SetSymbolValue(const SymbolVal* dest, const RegVal* src);
-  const std::string& symbol() const { return m_dest->name(); }
   std::string print() override;
   RegAllocInstr to_rai() override;
   void do_codegen_x86(emitter::ObjectGenerator* gen,
@@ -103,8 +100,6 @@ class IR_SetSymbolValue : public IR {
 class IR_GetSymbolValue : public IR {
  public:
   IR_GetSymbolValue(const RegVal* dest, const SymbolVal* src, bool sext);
-  const std::string& symbol() const { return m_src->name(); }
-  bool sign_extend() const { return m_sext; }
   std::string print() override;
   RegAllocInstr to_rai() override;
   void do_codegen_x86(emitter::ObjectGenerator* gen,
@@ -182,7 +177,6 @@ class IR_RegValAddr : public IR {
 class IR_StaticVarAddr : public IR {
  public:
   IR_StaticVarAddr(const RegVal* dest, const StaticObject* src);
-  const StaticObject* object() const { return m_src; }
   std::string print() override;
   RegAllocInstr to_rai() override;
   void do_codegen_x86(emitter::ObjectGenerator* gen,
@@ -200,7 +194,6 @@ class IR_StaticVarAddr : public IR {
 class IR_StaticVarLoad : public IR {
  public:
   IR_StaticVarLoad(const RegVal* dest, const StaticObject* src);
-  const StaticObject* object() const { return m_src; }
   std::string print() override;
   RegAllocInstr to_rai() override;
   void do_codegen_x86(emitter::ObjectGenerator* gen,
@@ -217,7 +210,6 @@ class IR_StaticVarLoad : public IR {
 
 class IR_FunctionAddr : public IR {
  public:
-  const FunctionEnv* function() const { return m_src; }
   IR_FunctionAddr(const RegVal* dest, FunctionEnv* src);
   std::string print() override;
   RegAllocInstr to_rai() override;
@@ -273,7 +265,6 @@ class IR_IntegerMath : public IR {
                         const AllocationResult& allocs,
                         emitter::IR_Record irec) override;
   IntegerMathKind get_kind() const { return m_kind; }
-  u8 shift_amount() const { return m_shift_amount; }
 
  protected:
   IntegerMathKind m_kind;
@@ -421,7 +412,6 @@ class IR_IntToFloat : public IR {
 class IR_GetStackAddr : public IR {
  public:
   IR_GetStackAddr(const RegVal* dest, int slot);
-  int slot() const { return m_slot; }
   std::string print() override;
   RegAllocInstr to_rai() override;
   void do_codegen_x86(emitter::ObjectGenerator* gen,
@@ -460,8 +450,6 @@ class IR_Asm : public IR {
 
 class IR_LoadConstOffset : public IR_Asm {
  public:
-  int offset() const { return m_offset; }
-  const MemLoadInfo& info() const { return m_info; }
   IR_LoadConstOffset(const RegVal* dest,
                      int offset,
                      const RegVal* base,
@@ -485,8 +473,6 @@ class IR_LoadConstOffset : public IR_Asm {
 
 class IR_StoreConstOffset : public IR_Asm {
  public:
-  int offset() const { return m_offset; }
-  int size() const { return m_size; }
   IR_StoreConstOffset(const RegVal* value,
                       int offset,
                       const RegVal* base,
@@ -680,7 +666,6 @@ class IR_RegSetAsm : public IR_Asm {
 class IR_VFMath3Asm : public IR_Asm {
  public:
   enum class Kind { XOR, SUB, ADD, MUL, MAX, MIN, DIV };
-  Kind get_kind() const { return m_kind; }
   IR_VFMath3Asm(bool use_color,
                 const RegVal* dst,
                 const RegVal* src1,
@@ -732,7 +717,6 @@ class IR_Int128Math3Asm : public IR_Asm {
                     const RegVal* src1,
                     const RegVal* src2,
                     Kind kind);
-  Kind get_kind() const { return m_kind; }
   std::string print() override;
   RegAllocInstr to_rai() override;
   void do_codegen_x86(emitter::ObjectGenerator* gen,
