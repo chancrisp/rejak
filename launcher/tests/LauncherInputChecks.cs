@@ -151,7 +151,7 @@ internal static class LauncherInputChecks
                 ((Button)window.FindName("Settings")).Focus();
                 await KeyMessage(Key.Right, held: true);
                 await KeyMessage(Key.Right, release: true);
-                if (!((Button)window.FindName("Trophies")).IsFocused)
+                if (!((Button)window.FindName("ControlsButton")).IsFocused)
                     throw new InvalidOperationException("Arrow key repeat should still change the selection.");
                 Check(0, "Arrow navigation");
             }

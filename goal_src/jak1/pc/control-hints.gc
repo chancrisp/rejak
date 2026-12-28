@@ -1,0 +1,110 @@
+;;-*-Lisp-*-
+(in-package goal)
+(bundles "ENGINE.CGO" "GAME.CGO")
+(require "engine/ui/text.gc")
+(require "pc/subtitle.gc")
+
+#| Names the basic controls at the start of a new game, one at a time, with the key or button the player
+   is using. The voices on Geyser Rock explain the moves but never say what to press. |#
+
+;; the last two are the controls that move jak and the camera, see pc-prompt-label!
+(defconstant CONTROL_HINT_COUNT 6)
+
+(deftype control-hints (process)
+  ((done     int32)   ;; bit for each hint
+   (current  int32)
+   (progress float)   ;; seconds of moving or looking so far
+   (shown    float)   ;; seconds the current hint has been up
+   (font     font-context)
+   (label    string)
+   (text     string))
+  (:states
+    control-hints-active))
+
+(define *control-hint-texts*
+  (new 'static 'array uint32 6
+       (text-id control-hint-move)
+       (text-id control-hint-look)
+       (text-id control-hint-jump)
+       (text-id control-hint-spin)
+       (text-id control-hint-punch)
+       (text-id control-hint-crouch)))
+
+;; the pad index of each button
+(define *control-hint-labels* (new 'static 'array int32 6 16 17 14 13 15 10))
+
+(defun control-hints-wanted? ()
+  "Only on Geyser Rock, until the first power cell."
+  (and *target*
+       (= (-> *target* current-level name) 'training)
+       (< (-> *game-info* fuel) 1.0)
+       (-> *setting-control* current play-hints)))
+
+(defbehavior control-hints-watch! control-hints ()
+  "Tick off anything the player does, whichever hint is up."
+  (let ((time (seconds-per-frame))
+        (moving? (< 0.3 (-> *cpad-list* cpads 0 stick0-speed)))
+        (looking? (or (< 40 (abs (+ (the-as int (-> *cpad-list* cpads 0 rightx)) -128)))
+                      (< 40 (abs (+ (the-as int (-> *cpad-list* cpads 0 righty)) -128)))
+                      (< (degrees 0.5) (fabs (-> *mouse-look* x))))))
+    (+! (-> self shown) time)
+    (when (or (and (= (-> self current) 0) moving?) (and (= (-> self current) 1) looking?)) (+! (-> self progress) time))
+    ;; these two are easily done by accident, so they count only while they're shown
+    (if (and (< (-> self current) 2) (< 0.6 (-> self progress))) (logior! (-> self done) (ash 1 (-> self current))))
+    (if (cpad-pressed? 0 x) (logior! (-> self done) 4))
+    (if (cpad-pressed? 0 circle) (logior! (-> self done) 8))
+    (if (cpad-pressed? 0 square) (logior! (-> self done) 16))
+    (if (cpad-pressed? 0 l1 r1) (logior! (-> self done) 32))
+    ;; don't insist
+    (if (< 20.0 (-> self shown)) (logior! (-> self done) (ash 1 (-> self current))))
+    (when (and (< (-> self current) CONTROL_HINT_COUNT) (logtest? (-> self done) (ash 1 (-> self current))) (< 1.0 (-> self shown)))
+      (+! (-> self current) 1)
+      (set! (-> self progress) 0.0)
+      (set! (-> self shown) 0.0)))
+  (none))
+
+(defbehavior control-hints-draw control-hints ()
+  (let ((subtitle? (and *subtitle* (-> *pc-settings* subtitles?) (-> *subtitle* 0 want-subtitle)))
+        (font (-> self font)))
+    (set-origin! font 6 (if subtitle? 146 172))
+    (set-width! font 500)
+    (set-height! font 24)
+    (set-scale! font 0.8)
+    (set! (-> font flags) (font-flags shadow kerning middle middle-vert large))
+    (when (pc-prompt-label! (-> self label) (-> *control-hint-labels* (-> self current)))
+      (format (clear (-> self text))
+              "~S~S~S"
+              (-> self label)
+              "~+8H"
+              (lookup-text! *common-text* (the-as text-id (-> *control-hint-texts* (-> self current))) #f))
+      ;; ease in and out of view
+      (print-game-text (-> self text) font #f (the int (* 128.0 (fmin 1.0 (* 4.0 (-> self shown))))) 22)))
+  (none))
+
+(defstate control-hints-active (control-hints)
+  :code
+    (behavior ()
+      (loop
+        (cond
+          ((not (control-hints-wanted?)) (set! (-> self done) 0) (set! (-> self current) 0) (set! (-> self progress) 0.0) (set! (-> self shown) 0.0))
+          ((>= (-> self current) CONTROL_HINT_COUNT))
+          ((and (= *master-mode* 'game)
+                (not (paused?))
+                (not (movie?))
+                (not *progress-process*)
+                (not (logtest? (-> *target* state-flags) (state-flags grabbed)))
+                *common-text*)
+           (control-hints-watch!)
+           (if (< (-> self current) CONTROL_HINT_COUNT) (control-hints-draw))))
+        (suspend))))
+
+(defbehavior control-hints-init control-hints ()
+  (set! (-> self font) (new 'process 'font-context *font-default-matrix* 0 0 0.0 (font-color default) (font-flags shadow kerning)))
+  (set! (-> self label) (new 'process 'string 767 (the string '#f)))
+  (set! (-> self text) (new 'process 'string 1023 (the string '#f)))
+  (go control-hints-active)
+  (none))
+
+(kill-by-type control-hints *display-pool*)
+
+(process-spawn control-hints :init control-hints-init :from *pc-dead-pool* :to *display-pool*)

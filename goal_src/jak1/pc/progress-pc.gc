@@ -511,8 +511,8 @@
             :option-type (game-option-type slider)
             :name (text-id input-opts-mouse-horizontal-sens)
             :scale #t
-            :param1 -30.0
-            :param2 30.0
+            :param1 1.0
+            :param2 45.0
             :slider-step-size 0.25
             :slider-show-decimal? #t
             :on-confirm
@@ -2194,9 +2194,121 @@
   (progress-scroll-reset)
   (none))
 
+(defun menu-dismissable? ((screen progress-screen))
+  "Only offer Back if dismissing the prompt cannot start a game or change a setting."
+  (case screen
+    (((progress-screen quit)
+      (progress-screen quit-title)
+      (progress-screen memcard-disable-auto-save)
+      (progress-screen memcard-data-exists)
+      (progress-screen memcard-insert)
+      (progress-screen memcard-error-loading)
+      (progress-screen memcard-error-saving)
+      (progress-screen memcard-error-formatting)
+      (progress-screen memcard-error-creating)
+      (progress-screen memcard-auto-save-error)
+      (progress-screen memcard-removed)
+      (progress-screen auto-save)
+      (progress-screen memcard-auto-save-disabled))
+     #t)
+    (else #f)))
+
+(defun menu-file-list? ((screen progress-screen))
+  (or (= screen (progress-screen load-game))
+      (= screen (progress-screen save-game))
+      (= screen (progress-screen save-game-title))))
+
+;; Rectangles from the last stable frame, in menu coordinates. Each vector
+;; holds the center and half extents. A hidden control has zero width.
+(deftype menu-layout (structure)
+  ((rows vector 7 :inline)
+   (prompts vector 3 :inline)
+   (screen progress-screen)
+   (first int32)
+   (count int32)
+   (choice-split float)))
+
+(define *menu-layout* (new 'static 'menu-layout))
+
+(defun menu-hit? ((rect vector))
+  (and (< (fabs (- (-> *menu-pointer* x) (-> rect x))) (-> rect z))
+       (< (fabs (- (-> *menu-pointer* y) (-> rect y))) (-> rect w))))
+
+(defun menu-click-row! ((obj progress) (index int) (rect vector))
+  (let* ((options (-> *options-remap* (-> obj display-state)))
+         (kind (-> options index option-type))
+         (x (-> *menu-pointer* x))
+         (click? (> (-> *menu-pointer* z) 0.0)))
+    (cond
+      ((or (= kind (game-option-type yes-no))
+           (and (-> obj selected-option) (= kind (game-option-type confirmation))))
+       ;; Hover must never arm a destructive action for the next Enter press.
+       (when click?
+         (let ((yes? (< x (-> *menu-layout* choice-split))))
+           (if (= kind (game-option-type yes-no))
+             (set! (-> *progress-state* yes-no-choice) yes?)
+             (set! (-> *progress-state* on-off-backup) yes?)))
+         (logior! (cpad-pressed 0) (pad-buttons circle))))
+      ((not (-> obj selected-option))
+       (when (!= index (-> obj option-index))
+         (set! (-> obj option-index) index)
+         (set! (-> obj last-option-index-change) (-> *display* real-frame-counter)))
+       (when click? (logior! (cpad-pressed 0) (pad-buttons circle))))
+      ((and click? (= index (-> obj option-index)))
+       (case kind
+         (((game-option-type slider))
+          ;; Same 255 unit track as draw-percent-bar. Keep the existing
+          ;; backup intact so Cancel can restore the previous value.
+          (let* ((fraction (fmin 1.0 (fmax 0.0 (/ (- x (the float (- 75 (-> obj left-x-offset)))) 255.0))))
+                 (value (lerp-scale (-> options index param1) (-> options index param2) fraction 0.0 1.0)))
+            (set! (-> (the-as (pointer float) (-> options index value-to-modify))) value)
+            (when (nonzero? (-> options index on-change))
+              ((-> options index on-change) value))))
+         (else
+          (logior! (cpad-pressed 0) (if (< x (-> rect x)) (pad-buttons left) (pad-buttons right))))))))
+  (none))
+
+(defun menu-pointer-input! ((obj progress))
+  (let* ((screen (-> obj display-state))
+         (overview? (or (= screen (progress-screen fuel-cell)) (= screen (progress-screen money)) (= screen (progress-screen buzzer))))
+         (click? (> (-> *menu-pointer* z) 0.0))
+         (options (-> *options-remap* screen)))
+    (when (and (= (-> *menu-layout* screen) screen) (= screen (-> obj next-display-state))
+               (not (-> obj in-transition)) (not (progress-scrolling?)) (not (pc-waiting-for-bind?)))
+      (cond
+        ((or (< (-> *menu-pointer* z) 0.0) (and click? (menu-hit? (-> *menu-layout* prompts 2))))
+         (cond
+           (overview?
+            (logior! (cpad-hold 0) (pad-buttons start))
+            (toggle-pause))
+           (else (logior! (cpad-pressed 0) (pad-buttons triangle)))))
+        ((and click? (menu-hit? (-> *menu-layout* prompts 1)))
+         (logior! (cpad-pressed 0) (pad-buttons circle)))
+        ((and (!= (-> *menu-pointer* w) 0.0) (not (-> obj selected-option)))
+         (logior! (cpad-pressed 0) (if (> (-> *menu-pointer* w) 0.0) (pad-buttons up) (pad-buttons down))))
+        ((and overview? click?)
+         ;; Include both the keycap and the icon or caption beside it.
+         (dotimes (i 4)
+           (let ((pos (-> obj particles (+ 27 i) init-pos)))
+             (when (and (>= (-> *menu-pointer* x) (- (-> pos x) 23.0))
+                        (< (fabs (- (-> *menu-pointer* y) (* 0.5 (-> pos y)))) 16.0))
+               (logior! (cpad-pressed 0) (case i
+                                           ((0) (pad-buttons x))
+                                           ((1) (pad-buttons square))
+                                           ((2) (pad-buttons triangle))
+                                           (else (pad-buttons circle))))))))
+        ((and options (>= (-> *menu-pointer* x) 0.0))
+         (dotimes (i (-> *menu-layout* count))
+           (let ((index (+ (-> *menu-layout* first) i))
+                 (rect (-> *menu-layout* rows i)))
+             (when (and (< index (length options)) (menu-hit? rect))
+               (menu-click-row! obj index rect))))))))
+  (none))
+
 (defmethod respond-common ((obj progress))
   "common logic for navigating the progress menu.
    this is the overriden version, purged of no longer necessary code and with additional new code."
+  (set! *stick-as-dpad?* #t)
   ;; read memcard
   (mc-get-slot-info 0 *progress-save-info*)
   (set! (-> obj card-info) *progress-save-info*)
@@ -2214,6 +2326,7 @@
     (((progress-screen select-controller)) (build-controller-options))
     (((progress-screen controller-binds) (progress-screen keyboard-binds) (progress-screen mouse-binds))
      (build-binding-reassignment-options (-> obj display-state))))
+  (menu-pointer-input! obj)
   ;; run nav code
   (let ((options (-> *options-remap* (-> obj display-state))))
     ;; snap scroll if oob
@@ -2248,7 +2361,7 @@
               (when (and (> (length options) PROGRESS_PC_PAGE_HEIGHT) (>= (-> obj option-index) *progress-scroll-end*))
                 (progress-scroll-down!)))
              (else (set! (-> obj option-index) 0) (set! (-> *progress-scroll* start-index) 0)))))
-        ((cpad-hold? 0 left)
+        ((or (cpad-hold? 0 left) (cpad-pressed? 0 left))
          ;; holding left. sliders use hold.
          (cond
            ((cpad-pressed? 0 left)
@@ -2340,7 +2453,7 @@
                     (when (< (seconds 0.3) (- (-> *display* real-frame-counter) (-> *progress-state* last-slider-sound)))
                       (set! (-> *progress-state* last-slider-sound) (-> *display* real-frame-counter))
                       (sound-play "slider2001" :vol vol)))))))))
-        ((cpad-hold? 0 right)
+        ((or (cpad-hold? 0 right) (cpad-pressed? 0 right))
          ;; holding right
          (cond
            ((cpad-pressed? 0 right)
@@ -2440,10 +2553,16 @@
             ;; ding
             (sound-play "cursor-options")
             (set! (-> obj selected-option) #f))
-           ((or (can-go-back? obj)
-                (= (-> obj display-state) (progress-screen load-game))
-                (= (-> obj display-state) (progress-screen save-game))
-                (= (-> obj display-state) (progress-screen save-game-title)))
+           ((menu-dismissable? (-> obj display-state))
+            (cpad-clear! 0 square)
+            (cpad-clear! 0 triangle)
+            (sound-play "cursor-options")
+            (set! (-> obj next-display-state)
+                  (cond
+                    ((!= (-> obj display-state) (progress-screen memcard-data-exists)) (progress-screen invalid))
+                    ((= (-> obj display-state-stack 0) (progress-screen title)) (progress-screen save-game-title))
+                    (else (progress-screen save-game)))))
+           ((or (can-go-back? obj) (menu-file-list? (-> obj display-state)))
             ;; no option selected, go back
             (cpad-clear! 0 square)
             (cpad-clear! 0 triangle)
@@ -3324,6 +3443,36 @@
                       (and (not (progress-scrolling?)) (>= index *progress-scroll-start*) (< index *progress-scroll-end*))
                       (and (progress-scrolling-down?) (>= index (1- *progress-scroll-start*)) (< index *progress-scroll-end*))
                       (and (progress-scrolling-up?) (>= index *progress-scroll-start*) (< index (1+ *progress-scroll-end*))))
+              (when (and (< option-count PROGRESS_PC_PAGE_HEIGHT) (not (progress-scrolling?)))
+                (let* ((rect (-> *menu-layout* rows option-count))
+                       (center (the float (- 202 (-> obj left-x-offset))))
+                       (editing? (and (-> obj selected-option) (= index (-> obj option-index))))
+                       (scale (* arg2 (-> *video-parms* relative-x-scale)))
+                       (width (if option-str (* scale (get-string-length option-str font)) 0.0)))
+                  (when (zero? option-count) (set! (-> *menu-layout* first) index))
+                  (set! (-> *menu-layout* count) (1+ option-count))
+                  (cond
+                    ((and (< index 4) (menu-file-list? (-> obj display-state)))
+                     (let ((pos (-> obj particles (+ 19 index) init-pos)))
+                       (set-vector! rect (-> pos x) (* 0.5 (-> pos y)) 157.0 20.0)))
+                    ((or (= (-> options index option-type) (game-option-type yes-no))
+                         (and editing? (= (-> options index option-type) (game-option-type confirmation))))
+                     ;; Split between the localized words, not in the middle of the combined string.
+                     (let ((yes (get-string-length (lookup-text! *common-text* (text-id yes) #f) font))
+                           (no (get-string-length (lookup-text! *common-text* (text-id no) #f) font)))
+                       (set! (-> *menu-layout* choice-split) (+ center (* 0.5 scale (- yes no)))))
+                     (set-vector! rect center (+ (the float option-y) 12.0) (* 0.5 width) 9.0))
+                    (editing?
+                     (set-vector! rect center (+ (the float y-off) 16.0)
+                                  (cond
+                                    ((= (-> options index option-type) (game-option-type slider)) 128.0)
+                                    (option-str (+ 5.0 (* 0.5 width)))
+                                    (else 165.0))
+                                  9.0))
+                    (else
+                     (set-vector! rect center (+ (the float y-off) 12.0)
+                                  (if option-str (+ 6.0 (* 0.5 width)) 0.0)
+                                  (if (= arg1 15) 7.5 10.0))))))
               (when option-str
                 ;; draw the actual text!
                 (let ((f0-23 (-> obj transition-percentage-invert))
@@ -3457,9 +3606,77 @@
   0
   (none))
 
+;; Extra pc-prompt-label! indices, shared with input_prompts::MenuInput.
+(defenum menu-input
+  :type int64
+  (navigate 18)
+  (adjust 19)
+  (confirm 20)
+  (back 21)
+  (options 22)
+  (resume 23))
+
+;; One key and caption at a time so even multi-glyph keycaps fit the font's word buffer.
+(define *menu-prompt-key* (new 'global 'string 440 (the string '#f)))
+(define *menu-prompt-text* (new 'global 'string 511 (the string '#f)))
+
+(defun draw-menu-prompt ((obj progress) (slot int) (input menu-input) (caption text-id))
+  (when (pc-prompt-label! *menu-prompt-key* (the-as int input))
+    ;; The file list already uses the bottom row for Back and Continue Without Saving.
+    (let* ((side? (or (menu-file-list? (-> obj display-state))
+                      (= (-> *options-remap* (-> obj display-state)) *ok-options*)))
+           (x (if side? 390 (- (+ 30 (* 118 slot)) (-> obj left-x-offset))))
+           (y (if side? (+ 73 (* 27 slot)) 202))
+           (width (if side? 112 108))
+           (font (new 'stack 'font-context *font-default-matrix* x y 0.0 (font-color default)
+                      (font-flags shadow kerning middle middle-vert large))))
+      (set-vector! (-> *menu-layout* prompts slot) (the float (+ x (/ width 2))) (the float (+ y 8))
+                   (the float (/ width 2)) 8.0)
+      (format (clear *menu-prompt-text*) "~S~S~S" *menu-prompt-key* "~+8H" (lookup-text! *common-text* caption #f))
+      (set-width! font width)
+      (set-height! font 16)
+      (set-scale! font (fmin 0.55 (/ (the float (- width 3))
+                                    (fmax 1.0 (* (get-string-length *menu-prompt-text* font)
+                                                 (-> *video-parms* relative-x-scale))))))
+      (print-game-text *menu-prompt-text* font #f 128 22)))
+  (none))
+
+(defun draw-menu-controls ((obj progress))
+  (when (and *common-text* (= (-> obj next-state name) 'progress-normal)
+             (not (-> obj in-transition)) (not (pc-waiting-for-bind?)))
+    (let* ((screen (-> obj display-state))
+           (options (-> *options-remap* screen)))
+      (cond
+        ((or (= screen (progress-screen fuel-cell)) (= screen (progress-screen money)) (= screen (progress-screen buzzer)))
+         (draw-menu-prompt obj 0 (menu-input navigate) (text-id control-hint-move))
+         (draw-menu-prompt obj 1 (menu-input options) (text-id options))
+         (draw-menu-prompt obj 2 (menu-input resume) (text-id menu-resume)))
+        ((and options (nonzero? (length options))
+              (or (and (!= screen (progress-screen no-disc)) (!= screen (progress-screen bad-disc))) (is-cd-in?)))
+         (let* ((editing? (-> obj selected-option))
+                (choice? (= options *yes-no-options*)))
+           (cond
+             ((or editing? choice?) (draw-menu-prompt obj 0 (menu-input adjust) (text-id menu-adjust)))
+             ((> (length options) 1) (draw-menu-prompt obj 0 (menu-input navigate) (text-id control-hint-move))))
+           (draw-menu-prompt obj 1 (menu-input confirm)
+                             (if (or editing? choice? (= (length options) 1)) (text-id menu-confirm) (text-id menu-select)))
+           (cond
+             ((or editing? (menu-dismissable? screen))
+              (draw-menu-prompt obj 2 (menu-input back) (if (or editing? choice?) (text-id menu-cancel) (text-id back))))
+             ((or (can-go-back? obj) (menu-file-list? screen))
+              (draw-menu-prompt obj 2 (menu-input back) (text-id back)))))))))
+  (none))
+
 ;; override the post handler for progress-normal
 (set! (-> progress-normal post)
       (lambda :behavior progress ()
+        (set! *menu-pointer-active?* #t)
+        (set! (-> *menu-layout* count) 0)
+        (dotimes (i 3) (set! (-> *menu-layout* prompts i z) 0.0))
+        (set! (-> *menu-layout* screen)
+              (if (and (= (-> self next-state name) 'progress-normal) (not (-> self in-transition)))
+                (-> self display-state)
+                (progress-screen invalid)))
         (when (progress-scrolling?)
           (seek! (-> *progress-scroll* transition)
                  1.0
@@ -3567,6 +3784,10 @@
               (print-game-text-scaled (lookup-text! *common-text* (-> gp-0 level-name-id) #f) f30-0 s5-1 (the int (* 128.0 f30-0))))))
         (case (-> self display-state)
           (((progress-screen fuel-cell) (progress-screen money) (progress-screen buzzer)) (draw-progress self)))
+        ;; Leave the last line clear for the controls, including while a scroll arrow flashes.
+        (set! (-> self particles 4 init-pos y) 387.0)
+        (set! (-> self particles 33 init-pos y) 384.0)
+        (draw-menu-controls self)
         (adjust-sprites self)
         (adjust-icons self)
         (none)))

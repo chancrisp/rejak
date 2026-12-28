@@ -14,7 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="SetupChecks.cs" />
-    <Compile Include="../DebugCheckpoints.cs;../DiscArt.cs;../DiscImage.cs;../DiscSounds.cs;../EditionStore.cs;../GameSetup.cs;../Installation.cs" />
+    <Compile Include="../Controls.cs;../DebugCheckpoints.cs;../DiscArt.cs;../DiscImage.cs;../DiscSounds.cs;../EditionStore.cs;../GameSetup.cs;../Installation.cs" />
     <EmbeddedResource Include="../../game/sound/common/interp_table.inc" LogicalName="interp_table.inc" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />

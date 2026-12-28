@@ -7,7 +7,7 @@ Open `out/build/Release/bin/ReJak.exe` or your local ReJak shortcut. For a fresh
 
 Enter starts the game from **Faithful** or **Play**. F1 opens the settings. Use Up/Down to pick a row, Left/Right to change it, and Enter to save or Escape to cancel. XInput controllers use the D-pad or left stick, A to confirm, X for settings and B to cancel. Frame-rate choices follow the game menu. MSAA depends on GPU support.
 
-**Camera X** defaults to **Modern** for new profiles. Push the right stick right to look right. Select **Original** for the reversed direction. This also changes horizontal third-person mouse and keyboard camera input. Vertical input stays the same.
+**Camera X** defaults to **Modern** for new profiles. Push the right stick right to look right. Select **Original** for the reversed direction. This also changes the camera keys. The mouse always looks the way it moves. Vertical input stays the same.
 
 **Camera distance** adjusts the normal on-foot follow camera. Choose **Original**, **Far** (+15%) or **Farther** (+30%). Walls and authored camera regions can bring the camera closer. Save the setting before starting the game. Choose Original before opening the profile in an older build.
 
@@ -17,18 +17,45 @@ Enter starts the game from **Faithful** or **Play**. F1 opens the settings. Use 
 
 **Saturation** adjusts color intensity without changing resolution or texture detail. Drag the slider or use Left/Right. The background previews the change. Click **PS2** for a softer, PS2-inspired palette at 75%. At 0% the game is grayscale. At 100% it uses the default colors. Each mode saves its own setting. Before using a profile with an older build, set saturation back to 100% and save.
 
-Once the game opens, press **Enter** to reach its menu, use the arrow keys to choose **New Game**, press **Space**, then select an empty save slot. **Load Game** resumes an existing slot.
+Once the game opens, click the title screen or press **Enter**. Choose **New Game**, then select an empty save slot. **Load Game** resumes an existing slot.
 
-| Action | Default keyboard control |
+## Controls
+
+| Action | Default keyboard and mouse control |
 | --- | --- |
-| Start or pause | Enter |
+| Start or pause | Enter or Esc |
 | Move | W A S D |
-| Camera | I J K L |
-| Confirm or jump | Space |
-| Spin | E |
-| Punch | F |
+| Camera | Mouse, or I J K L |
+| Jump | Space |
+| Spin | E or left click |
+| Punch | F or right click |
+| Crouch or roll | Q or O |
 | Look around or skip a supported cutscene | R |
+| Show health and collectibles | 1 or P |
+| Select a menu row | Mouse wheel, W/S or Up/Down |
+| Adjust a value or choose yes/no | A/D or Left/Right |
+| Select or confirm | Click the option, Enter or keypad Enter |
+| Back out or cancel an edit | Right-click or Esc |
+| Pause overview | Enter opens Options, Esc resumes |
+| Freeze the game | ' |
+| Take a screenshot | F2 |
 | Toggle fullscreen | Alt + Enter |
+
+To change a slider, click the setting, click a position on the bar, then click **Confirm**. **Cancel** restores the previous value.
+
+Space still confirms in lists. On a controller, use the left stick or D-pad to move and adjust. On Xbox, A selects and X goes back. On PlayStation, Cross selects and Square goes back. From the pause overview, B or Circle opens Options. Press the pause button again to resume.
+
+To change the controls, select **Controls** in the launcher or press **F4**. Use the arrow keys or a controller to pick a row and column, press Enter or A, then press the new key, mouse button or controller button. If another action already uses it, the two swap. Delete clears a control, Escape cancels, and **Defaults** restores the table above. Select **Save** to keep the changes.
+
+The launcher reads controllers through the game program, so PlayStation and Switch controllers work here as well as Xbox ones. One layout applies to every controller. The sticks can't be reassigned.
+
+The game shows the buttons of whatever was used last: keys and mouse buttons, or the names on an Xbox, PlayStation or Switch controller. It changes over during play, in both directions, and follows controls that have been reassigned. On Geyser Rock a new game names the basic controls one at a time. Turning off **Play hints** in the game hides them.
+
+The mouse moves the camera around Jak, with no top speed, and it stays where you leave it. Walls bring it closer. On the Zoomer the mouse only turns it, up to about 45 degrees to either side. Using the camera keys or the right stick gives the camera back to the game.
+
+**Mouse camera** and **Mouse speed** are at the bottom of the page. New profiles start with the mouse on. Older profiles keep their own controls until you change them. If J and L turn the camera the wrong way in an older profile, select **Defaults**.
+
+The controls are saved in the mode's `input-settings.json`. The game's pause menu has its own list under the input options, which changes the same file for the connected controller. Debug Mode has a separate profile and keeps its own controls.
 
 The shortcut opens `ReJak.exe` directly, without a console. You can pin this app to the taskbar. It uses the previously extracted game data in `out/jak1`. Keep the executable with its DLLs. If you move this checkout, recreate the shortcut pointing to the executable with no arguments. [Play ReJak.cmd](../Play%20ReJak.cmd) remains available for console diagnostics and missing-file checks.
 
@@ -189,6 +216,20 @@ A downloaded copy keeps its profiles in `%APPDATA%\ReJak`, so deleting or replac
 ## Local verification
 
 Screenshots, logs and test saves linked under `out/` are available only in the checkout where the tests ran.
+
+### Controls · December 27, 2026
+
+New profiles use the Modern camera, but the default camera keys were made for the original inverted one, so J looked right and L looked left. The mouse was off. Both are fixed for new profiles, and Left Alt no longer opens the developer overlay outside Debug Mode.
+
+The [profile checks](../launcher/tests/EditionChecks.cs) cover assigning, swapping, clearing, damaged files, key codes and older profiles. All 33 passed. The [controller test](../test/rejak/test_gamepad_input.cpp) confirms that a new controller starts with the saved layout.
+
+The mouse used to be turned into right stick input, which limited how fast it could turn and then eased into place. It now moves the camera around Jak directly.
+
+The first build of this failed in play. Loading a profile without a mouse speed set the speed to 0 and saved it, the mouse was ignored while Keira talked, and looking up or down threw the camera away from Jak. A saved speed of 0 is now put back to 100%. The fix was tested by sending mouse movement to the running game at 120 FPS on Geyser Rock and in Sandover Village, Spider Cave and the Lost Precursor City, on the Zoomer and the Flut Flut, in first person, and across a pause.
+
+The controller test follows a player between the keyboard, the mouse and simulated Xbox, PlayStation, Switch and unbranded controllers. A small nudge of the mouse or a worn stick doesn't change the prompts. All 79 of its checks passed. Screenshots of the running game confirmed the prompts for the keyboard and an Xbox controller, a change from one to the other during play, and the hints in English and French.
+
+The package was installed from the disc image into an empty folder. Five starts and exits of the final build closed normally. With the debug console attached, two test runs restarted instead of closing, because the console asks for a restart when it disconnects. This can't happen in normal play. How the mouse feels, and real PlayStation and Switch controllers, still need a hands-on test.
 
 ### First-time setup and download · December 27, 2026
 

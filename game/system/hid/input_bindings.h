@@ -98,6 +98,14 @@ struct PadSnapshot {
                                       false, false, false, false, false, false, false, false};
   std::array<u8, 12> pressure_data = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
+  /// Enter and Escape, whatever they are bound to, so that menus can give them their own meaning.
+  struct MenuKey {
+    bool held = false;
+    u16 buttons = 0;  // the buttons the key is bound to, a bit for each ButtonIndex
+  };
+  MenuKey menu_confirm;
+  MenuKey menu_back;
+
   // Normal Buttons
   bool select() const { return button_data.at(static_cast<int>(ButtonIndex::SELECT)); };
   bool l3() const { return button_data.at(static_cast<int>(ButtonIndex::L3)); };
@@ -229,6 +237,8 @@ struct PadData : PadSnapshot {
 
   void clear() {
     button_data.fill(false);
+    menu_confirm = {};
+    menu_back = {};
     discard_gamepad_taps();
     pressure_data.fill(0);
     clear_analogs();

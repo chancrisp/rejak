@@ -87,6 +87,15 @@ int scePadRead(int port, int /*slot*/, u8* rdata) {
     for (size_t i = 0; i < pad_data->button_data.size(); i++) {
       cpad->button0 |= pad_data->button_data.at(i) << i;
     }
+
+    // Jak 1's pad.gc reads these. The original hardware left them unused.
+    const auto& confirm = pad_data->menu_confirm;
+    const auto& back = pad_data->menu_back;
+    cpad->dummy[0] = (confirm.held ? 1 : 0) | (back.held ? 2 : 0);
+    cpad->dummy[2] = confirm.buttons & 0xff;
+    cpad->dummy[3] = confirm.buttons >> 8;
+    cpad->dummy[4] = back.buttons & 0xff;
+    cpad->dummy[5] = back.buttons >> 8;
   }
 
   return 32;

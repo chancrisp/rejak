@@ -799,6 +799,17 @@
   (input-opts-controller-led-reflect-heat #x1617)
   (input-opts-controller-pressure-sensitivity #x1618)
   (input-opts-analog-sensitivity #x1619)
+  (control-hint-move #x1620)
+  (control-hint-look #x1621)
+  (control-hint-jump #x1622)
+  (control-hint-spin #x1623)
+  (control-hint-punch #x1624)
+  (control-hint-crouch #x1625)
+  (menu-select #x1626)
+  (menu-adjust #x1627)
+  (menu-confirm #x1628)
+  (menu-cancel #x1629)
+  (menu-resume #x162a)
   ;; GAME-TEXT-ID ENUM ENDS
   )
 

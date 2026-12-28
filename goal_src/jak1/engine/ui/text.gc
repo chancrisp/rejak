@@ -17,9 +17,9 @@
 ;; DECOMP BEGINS
 
 ;; State of text drawing.
-(define *game-text-word* (new 'global 'string 128 (the string '#f)))
+(define *game-text-word* (new 'global 'string 512 (the string '#f))) ;; og:preserve-this 128 -> 512 for button prompts
 
-(define *game-text-line* (new 'global 'string 256 (the string '#f)))
+(define *game-text-line* (new 'global 'string 1024 (the string '#f))) ;; og:preserve-this 256 -> 1024 for button prompts
 
 (define *level-text-file-load-flag* #t)
 
@@ -110,12 +110,64 @@
        (-> this data v1-2 text) ;; found it!
        ))))
 
+;; og:preserve-this added for pc port. Text that shows a button, with the one the player is using.
+;; Each text keeps its place while it's in use, as callers may hold on to it for a while.
+(defconstant PROMPT_TEXTS 24)
+
+(define *prompt-text-ids* (the-as (pointer int32) (malloc 'global (* 4 PROMPT_TEXTS))))
+
+(define *prompt-texts* (the-as (pointer string) (malloc 'global (* 4 PROMPT_TEXTS))))
+
+(define *prompt-text-next* 0)
+
+(dotimes (i PROMPT_TEXTS)
+  (set! (-> *prompt-text-ids* i) -1)
+  (set! (-> *prompt-texts* i) (new 'global 'string 767 (the string '#f))))
+
+(defun prompt-text ((text string) (id int))
+  "Replace the buttons in a text. Returns the same text if it has none."
+  (let ((slot 0))
+    (while (and (< slot PROMPT_TEXTS) (!= (-> *prompt-text-ids* slot) id))
+      (+! slot 1))
+    (let ((known? (< slot PROMPT_TEXTS)))
+      (if (not known?) (set! slot *prompt-text-next*))
+      (cond
+        ((not (pc-prompt-text! (-> *prompt-texts* slot) text id)) text)
+        (else
+          (when (not known?)
+            (set! (-> *prompt-text-ids* slot) id)
+            (set! *prompt-text-next* (mod (+ *prompt-text-next* 1) PROMPT_TEXTS)))
+          (-> *prompt-texts* slot))))))
+
+;; Colours for button prompts: pictures with colours of their own, the lettering on keys, and the
+;; four letters on a controller.
+(defun set-prompt-color! ((idx int) (r int) (g int) (b int))
+  (dotimes (i 4)
+    (set! (-> *font-work* color-table idx color i r) r)
+    (set! (-> *font-work* color-table idx color i g) g)
+    (set! (-> *font-work* color-table idx color i b) b)
+    (set! (-> *font-work* color-table idx color i a) #x80))
+  (none))
+
+(set-prompt-color! 35 #x80 #x80 #x80)
+
+(set-prompt-color! 36 #x18 #x0e #x07)
+
+(set-prompt-color! 37 #x34 #x7c #x30)
+
+(set-prompt-color! 38 #x80 #x34 #x2c)
+
+(set-prompt-color! 39 #x34 #x60 #x80)
+
+(set-prompt-color! 40 #x80 #x6c #x28)
+
 (defmethod lookup-text! ((this game-text-info) (arg0 text-id) (arg1 symbol))
   "Look up text by ID.  Will return the string.
    If the ID can't be found, and arg1 is #t, it will return #f,
    otherwise the temp string UNKNOWN ID <id number>"
   ;; og:preserve-this call custom function
-  (lookup-text-impl! this arg0 arg1 #f))
+  (let ((text (lookup-text-impl! this arg0 arg1 #f)))
+    (if text (prompt-text text (the-as int arg0)) text)))
 
 ;; Game text loading.
 ;; The implementation of loading is blocking.

@@ -836,6 +836,7 @@
   (none))
 
 (defmethod respond-common ((this progress))
+  (set! *stick-as-dpad?* #t) ;; og:preserve-this added for pc port
   (mc-get-slot-info 0 *progress-save-info*)
   (set! (-> this card-info) *progress-save-info*)
   (let ((s5-0 (-> *options-remap* (-> this display-state))))
@@ -1095,6 +1096,8 @@
   (none))
 
 (defmethod respond-progress ((this progress))
+  (set! *stick-as-dpad?* #t) ;; og:preserve-this added for pc port
+  (set! *menu-back-button* (pad-buttons start)) ;; og:preserve-this added for pc port. Triangle shows the scout flies here.
   (when (not (-> this in-transition))
     (cond
       ((cpad-pressed? 0 up)

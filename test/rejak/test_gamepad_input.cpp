@@ -14,11 +14,13 @@
 #include <thread>
 
 #include "common/util/FileUtil.h"
+#include "common/util/json_util.h"
 
 #include "game/graphics/display.h"
 #include "game/kernel/common/kernel_types.h"
 #include "game/runtime.h"
 #include "game/sce/libpad.h"
+#include "game/system/hid/input_prompts.h"
 
 namespace {
 
@@ -58,11 +60,13 @@ struct VirtualPad {
     return true;
   }
 
-  explicit VirtualPad(const char* name = "Player pad") {
+  explicit VirtualPad(const char* name = "Player pad", Uint16 vendor = 0, Uint16 product = 0) {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
     desc.name = name;
+    desc.vendor_id = vendor;
+    desc.product_id = product;
     desc.userdata = this;
     desc.Rumble = rumble;
     desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
@@ -352,7 +356,230 @@ void test_rates(VirtualPad& pad) {
   }
 }
 
+// The launcher saves one layout for every controller, including ones that haven't been connected yet.
+void test_saved_layout() {
+  const auto path = file_util::get_user_settings_dir(g_game_version) / "input-settings.json";
+  auto settings = parse_commented_json(file_util::read_text_file(path), "input-settings.json");
+  auto& layout = settings["controller_default_binds"];
+  for (auto& entry : layout["buttons"]) {
+    auto& button = entry[0];
+    auto& targets = entry[1];
+    if (button == SDL_GAMEPAD_BUTTON_SOUTH) {
+      targets[0]["pad_data_index"] = PadData::CIRCLE;
+    } else if (button == SDL_GAMEPAD_BUTTON_EAST) {
+      targets[0]["pad_data_index"] = PadData::CROSS;
+    }
+  }
+  file_util::write_text_file(path, settings.dump(2));
+
+  VirtualPad pad("Pad from the shop");
+  SDL_Window* window = SDL_CreateWindow("rejak-gamepad-test", 64, 64, SDL_WINDOW_HIDDEN);
+  Display::g_displays.push_back(std::make_shared<TestDisplay>(window));
+  pump();
+  game_read();
+  pad.tap(SDL_GAMEPAD_BUTTON_EAST);
+  pump();
+  check(game_read() == X_PRESSED, "a new controller starts with the saved layout");
+  Display::g_displays.clear();
+  SDL_DestroyWindow(window);
+
+  settings = parse_commented_json(file_util::read_text_file(path), "input-settings.json");
+  int swapped = 0;
+  for (const auto& entry : settings["controller_default_binds"]["buttons"]) {
+    swapped += entry[0] == SDL_GAMEPAD_BUTTON_EAST && entry[1][0]["pad_data_index"] == PadData::CROSS;
+  }
+  check(swapped == 1, "the game keeps the saved layout when it writes its settings");
+  pad.unplug();
+}
+
 }  // namespace
+
+using Kind = input_prompts::Label::Kind;
+using input_prompts::Label;
+using input_prompts::MenuInput;
+using input_prompts::Style;
+
+void press_key(SDL_Keycode key) {
+  SDL_Event event = {};
+  event.type = SDL_EVENT_KEY_DOWN;
+  event.key.key = key;
+  event.key.down = true;
+  SDL_PushEvent(&event);
+}
+
+void move_mouse(float x, float y) {
+  SDL_Event event = {};
+  event.type = SDL_EVENT_MOUSE_MOTION;
+  event.motion.xrel = x;
+  event.motion.yrel = y;
+  SDL_PushEvent(&event);
+}
+
+bool near_to(float a, float b) {
+  return std::abs(a - b) < 0.001f;
+}
+
+void test_mouse_look() {
+  input().enqueue_update_mouse_options(true, true, false);
+  input().set_camera_sens(15, 10);
+  pump();
+  input().take_mouse_look();
+  for (int i = 0; i < 5; i++) {
+    move_mouse(100, -40);
+  }
+  pump();
+  const auto look = input().take_mouse_look();
+  check(near_to(look.first, 35) && near_to(look.second, -14), "all mouse movement turns the camera");
+  const auto after = input().take_mouse_look();
+  check(after.first == 0 && after.second == 0, "movement is used once");
+  CPadInfo pad = {};
+  ee::scePadRead(0, 0, (u8*)&pad);
+  check(pad.rightx == 127 && pad.righty == 127, "the mouse leaves the right stick alone");
+  input().set_camera_sens(-30, -10);
+  move_mouse(100, 100);
+  pump();
+  const auto turned = input().take_mouse_look();
+  check(near_to(turned.first, 14) && near_to(turned.second, -7),
+        "right always looks right, and up and down can be swapped");
+  input().set_camera_sens(15, 10);
+}
+
+/// Follow the player from one device to another, as each kind of controller.
+void test_prompts() {
+  const struct {
+    const char* name;
+    Uint16 vendor, product;
+    Style style;
+    Label jump, spin, crouch;
+  } pads[] = {
+      {"Xbox pad", 0x045e, 0x02ea, Style::XBOX, {Kind::FACE_A}, {Kind::FACE_B}, {Kind::CAP, "LB"}},
+      {"PlayStation pad", 0x054c, 0x0ce6, Style::PLAYSTATION, {Kind::PS_CROSS}, {Kind::PS_CIRCLE},
+       {Kind::CAP, "L1"}},
+      {"Switch pad", 0x057e, 0x2009, Style::NINTENDO, {Kind::FACE_B}, {Kind::FACE_A}, {Kind::CAP, "L"}},
+      {"Pad without a brand", 0x1234, 0x5678, Style::XBOX, {Kind::FACE_A}, {Kind::FACE_B},
+       {Kind::CAP, "LB"}},
+  };
+  const Label space = {Kind::CAP, "SPACE"};
+  const auto shows = [](Style style, const Label& jump) {
+    const auto now = input_prompts::current();
+    return now->style == style && now->buttons[PadData::CROSS] == jump;
+  };
+  for (const auto& expected : pads) {
+    printf("      %s\n", expected.name);
+    SDL_setenv_unsafe("REJAK_INPUT", expected.style == Style::XBOX ? "keyboard" : "controller", 1);
+    VirtualPad pad(expected.name, expected.vendor, expected.product);
+    SDL_Window* window = SDL_CreateWindow("rejak-gamepad-test", 64, 64, SDL_WINDOW_HIDDEN);
+    Display::g_displays.push_back(std::make_shared<TestDisplay>(window));
+    check(expected.style == Style::XBOX ? shows(Style::KEYBOARD, space)
+                                        : shows(expected.style, expected.jump),
+          "the first prompts match what started the game");
+    input().enable_keyboard(true);
+    input().enqueue_update_mouse_options(true, true, false);
+    pump();
+
+    press_key(SDLK_W);
+    pump(), pump();
+    check(shows(Style::KEYBOARD, space), "a key shows keys");
+    pad.tap(SDL_GAMEPAD_BUTTON_DPAD_UP);
+    pump(), pump();
+    const auto now = input_prompts::current();
+    check(shows(expected.style, expected.jump) && now->buttons[PadData::CIRCLE] == expected.spin &&
+              now->buttons[PadData::L1] == expected.crouch &&
+              now->move == std::vector<Label>{{Kind::LEFT_STICK}},
+          "a button shows this controller's buttons");
+    check(draw_menu_input(MenuInput::CONFIRM, *now) == input_prompts::draw(expected.jump) &&
+              draw_menu_input(MenuInput::OPTIONS, *now) == input_prompts::draw(expected.spin) &&
+              draw_menu_input(MenuInput::BACK, *now) == input_prompts::draw(now->buttons[PadData::SQUARE]) &&
+              draw_menu_input(MenuInput::NAVIGATE, *now) == input_prompts::draw(now->move),
+          "menu controls switch to this controller too");
+    move_mouse(3, 2);
+    pump(), pump();
+    check(shows(expected.style, expected.jump), "a nudge of the mouse changes nothing");
+    move_mouse(200, 0);
+    pump(), pump();
+    check(shows(Style::KEYBOARD, space) && input_prompts::current()->look ==
+                                               std::vector<Label>{{Kind::MOUSE_MOVE}},
+          "moving the mouse shows keys");
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 6000);
+    pump(), pump();
+    check(shows(Style::KEYBOARD, space), "a worn stick changes nothing");
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 30000);
+    pump(), pump();
+    check(shows(expected.style, expected.jump), "moving a stick shows this controller's buttons");
+    pad.unplug();
+    pump(), pump();
+    check(shows(Style::KEYBOARD, space), "unplugging the controller shows keys");
+    Display::g_displays.clear();
+    SDL_DestroyWindow(window);
+  }
+}
+
+void test_prompt_text() {
+  const std::string circle = "~Y~22L<~Z~Y~25L@~Z~Y~1L>~Z~Y~23L[~Z~+26H";
+  const std::string text = "PRESS " + circle + " TO TALK.";
+  const auto prompts = [](Style style, const InputBindingGroups& keys = DEFAULT_KEYBOARD_BINDS) {
+    input_prompts::Device device;
+    device.style = style;
+    device.mouse_buttons = true;
+    return input_prompts::read_bindings(device, &DEFAULT_CONTROLLER_BINDS, keys, DEFAULT_MOUSE_BINDS);
+  };
+  const auto show = [&](const std::string& in, int id, const input_prompts::Prompts& now) {
+    return input_prompts::translate(in, id, now);
+  };
+  const auto keys = prompts(Style::KEYBOARD);
+  const auto pad = prompts(Style::PLAYSTATION);
+  check(show(text, 0, pad) == text, "PlayStation prompts are the game's own");
+  const auto e = input_prompts::draw(Label{Kind::CAP, "E"});
+  check(show(text, 0, keys) == "PRESS " + e + " TO TALK.", "a button becomes its key");
+  check(show("PRESS START", input_prompts::TEXT_PRESS_START, keys) ==
+            "PRESS " + input_prompts::draw(Label{Kind::CAP, "ENTER"}),
+        "START becomes its key");
+  check(show("PRESS START", 1, keys) == "PRESS START" &&
+            show("PRESS START", input_prompts::TEXT_PRESS_START, pad) ==
+                "PRESS " + input_prompts::draw(pad.buttons[PadData::START]),
+        "the title names the controller button without changing unrelated text");
+  const auto cap = [](const char* key) { return input_prompts::draw(Label{Kind::CAP, key}); };
+  check(draw_menu_input(MenuInput::NAVIGATE, keys) == cap("W") + cap("S") &&
+            draw_menu_input(MenuInput::ADJUST, keys) == cap("A") + cap("D") &&
+            draw_menu_input(MenuInput::CONFIRM, keys) == cap("ENTER") &&
+            draw_menu_input(MenuInput::BACK, keys) == cap("ESC") &&
+            draw_menu_input(MenuInput::RESUME, keys) == cap("ESC") &&
+            draw_menu_input(MenuInput::OPTIONS, keys) == cap("ENTER"),
+        "menu prompts distinguish navigation, adjustment, and fixed keyboard shortcuts");
+  auto remapped = prompts(Style::XBOX);
+  std::swap(remapped.buttons[PadData::SQUARE], remapped.buttons[PadData::CROSS]);
+  check(draw_menu_input(MenuInput::CONFIRM, remapped) == input_prompts::draw(Label{Kind::FACE_X}) &&
+            draw_menu_input(MenuInput::BACK, remapped) == input_prompts::draw(Label{Kind::FACE_A}),
+        "the menu follows the player's controller remapping");
+  const auto arrows = input_prompts::draw(std::vector<Label>{{Kind::ARROW_LEFT}, {Kind::ARROW_RIGHT}});
+  check(show("USA BOTONES DE DIRECCIO~Y~-22H~-4V\x12~ZN PARA SELECCIONAR NIVEL",
+             input_prompts::TEXT_WARP_GATE, keys) == "USA " + arrows + " PARA SELECCIONAR NIVEL",
+        "the arrow keys are named in other languages");
+
+  // Without a key, a mouse button will do.
+  auto custom = DEFAULT_KEYBOARD_BINDS;
+  custom.buttons.erase(SDLK_E);
+  custom.buttons[SDLK_LEFTBRACKET] = {InputBinding(PadData::CROSS)};
+  custom.buttons.erase(SDLK_SPACE);
+  const auto changed = prompts(Style::KEYBOARD, custom);
+  check(changed.buttons[PadData::CIRCLE] == Label{Kind::MOUSE_LEFT} &&
+            changed.buttons[PadData::CROSS] == Label{Kind::CAP, "LBRACKET"},
+        "prompts follow changed controls");
+
+  bool fits = true;
+  for (const auto& label : keys.buttons) {
+    // A line break or a space inside a button would split it.
+    const auto drawn = input_prompts::draw(label);
+    fits = fits && drawn.size() < 400 && drawn.find_first_of(" \n\r\x03") == std::string::npos;
+  }
+  check(fits, "buttons stay in one piece");
+
+  std::vector<u32> sheet(input_prompts::FONT_WIDTH * input_prompts::FONT_HEIGHT, 0x80123456);
+  input_prompts::add_font_glyphs(sheet);
+  const auto rows_kept = std::all_of(sheet.begin(), sheet.begin() + 13 * 32 * input_prompts::FONT_WIDTH,
+                                     [](u32 pixel) { return pixel == 0x80123456; });
+  check(rows_kept, "the game's own letters are left alone");
+}
 
 int main(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IONBF, 0);
@@ -407,10 +634,14 @@ int main(int argc, char** argv) {
   test_rates(pad);
   test_concurrent_reads(pad);
   test_hotplug(pad);
+  test_mouse_look();
   SDL_DetachVirtualJoystick(flight);
 
   Display::g_displays.clear();
   SDL_DestroyWindow(window);
+  test_prompts();
+  test_prompt_text();
+  test_saved_layout();
   SDL_Quit();
   printf("%d failed\n", g_failures);
   return g_failures != 0;

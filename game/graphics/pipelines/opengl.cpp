@@ -380,7 +380,8 @@ static std::shared_ptr<GfxDisplay> gl_make_display(int width,
 
   prof().begin_event("startup::sdl::create_GLDisplay");
   auto display = std::make_shared<GLDisplay>(window, gl_context, is_main);
-  display->set_imgui_visible(Gfx::g_debug_settings.show_imgui);
+  display->set_imgui_visible(Gfx::g_global_settings.developer_overlay &&
+                             Gfx::g_debug_settings.show_imgui);
   prof().end_event();
 
   {
@@ -416,7 +417,8 @@ GLDisplay::GLDisplay(SDL_Window* window, SDL_GLContext gl_context, bool is_main)
       CommandBinding::Source::KEYBOARD,
       CommandBinding(Gfx::g_debug_settings.hide_imgui_key, [&](const SDL_Event& event) {
         if (event.type == SDL_EVENT_KEY_DOWN && event.key.repeat == 0) {
-          if (!Gfx::g_debug_settings.ignore_hide_imgui) {
+          if (Gfx::g_global_settings.developer_overlay &&
+              !Gfx::g_debug_settings.ignore_hide_imgui) {
             set_imgui_visible(!is_imgui_visible());
           }
         }

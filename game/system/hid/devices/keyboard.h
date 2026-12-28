@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include "input_device.h"
 
 // A simple way to store the current state of the keyboard
@@ -16,6 +18,15 @@ struct ActiveKeyboardAction {
   u32 sdl_keycode;
   InputBinding binding;
   std::function<void(std::shared_ptr<PadData>, InputBinding bind)> revert_action;
+};
+
+// The keys that work menus. One pressed with Alt (Alt+Enter changes the display mode), or held
+// while something else had the keyboard, does nothing until it is let go.
+struct MenuKeyState {
+  u32 sdl_keycode;
+  SDL_Scancode scancode;
+  bool down = false;
+  bool blocked = false;
 };
 
 class KeyboardDevice : public InputDevice {
@@ -43,5 +54,11 @@ class KeyboardDevice : public InputDevice {
   // for analog binds, or it will adjust the position
   std::optional<u32> m_ignore_key_on_keyup;
 
+  std::array<MenuKeyState, 3> m_menu_keys = {{{SDLK_RETURN, SDL_SCANCODE_RETURN},
+                                              {SDLK_KP_ENTER, SDL_SCANCODE_KP_ENTER},
+                                              {SDLK_ESCAPE, SDL_SCANCODE_ESCAPE}}};
+
+  void poll_menu_keys(const bool* keyboard_state, SDL_Keymod modifiers, PadData& data);
+  bool is_menu_key_blocked(const u32 sdl_keycode, const InputBinding& bind) const;
   bool is_action_already_active(const u32 sdl_keycode);
 };

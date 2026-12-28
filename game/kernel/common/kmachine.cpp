@@ -857,6 +857,59 @@ void pc_set_mouse_camera_sens(u32 xsens, u32 ysens) {
   }
 }
 
+void pc_read_menu_pointer(u32 vector_ptr, u32 active) {
+  auto* out = Ptr<float>(vector_ptr).c();
+  out[0] = out[1] = -1.f;
+  out[2] = out[3] = 0.f;
+  if (Display::GetMainDisplay()) {
+    Display::GetMainDisplay()->get_input_manager()->read_menu_pointer(symbol_to_bool(active), out);
+  }
+}
+
+/// Write how far the camera should turn for the mouse movement since the last call, in the game's
+/// units (65536 to a full turn). Right and down are positive.
+void pc_read_mouse_look(u32 vector_ptr) {
+  std::pair<float, float> look = {0.f, 0.f};
+  if (Display::GetMainDisplay()) {
+    look = Display::GetMainDisplay()->get_input_manager()->take_mouse_look();
+  }
+  auto* out = Ptr<float>(vector_ptr).c();
+  out[0] = look.first * (65536.f / 360.f);
+  out[1] = look.second * (65536.f / 360.f);
+}
+
+namespace {
+/// Fill a string if the text fits.
+u64 write_prompt(u32 str_dest_ptr, const std::string& text) {
+  auto* out = Ptr<String>(str_dest_ptr).c();
+  if (text.size() >= out->len) {
+    return bool_to_symbol(false);
+  }
+  memcpy(out->data(), text.c_str(), text.size() + 1);
+  return bool_to_symbol(true);
+}
+}  // namespace
+
+/// Copy game text with its buttons replaced by those of the device the player is using.
+/// Returns #f and leaves the copy alone if there is nothing to replace.
+u64 pc_prompt_text(u32 str_dest_ptr, u32 str_src_ptr, u32 text_id) {
+  const std::string text = Ptr<String>(str_src_ptr).c()->data();
+  const auto out = input_prompts::translate(text, int(text_id), *input_prompts::current());
+  return out == text ? bool_to_symbol(false) : write_prompt(str_dest_ptr, out);
+}
+
+/// Button by pad index, movement (16), camera (17), or a contextual menu shortcut.
+u64 pc_prompt_label(u32 str_dest_ptr, u32 index) {
+  const auto prompts = input_prompts::current();
+  if (index >= static_cast<u32>(input_prompts::MenuInput::NAVIGATE)) {
+    const auto text = input_prompts::draw_menu_input(input_prompts::MenuInput(index), *prompts);
+    return text.empty() ? bool_to_symbol(false) : write_prompt(str_dest_ptr, text);
+  }
+  return write_prompt(str_dest_ptr, index == 16   ? input_prompts::draw(prompts->move)
+                                    : index == 17 ? input_prompts::draw(prompts->look)
+                                                  : input_prompts::draw(prompts->buttons.at(index & 15)));
+}
+
 void pc_ignore_background_controller_events(u32 sym_val) {
   if (Display::GetMainDisplay()) {
     Display::GetMainDisplay()->get_input_manager()->enqueue_ignore_background_controller_events(
@@ -1221,6 +1274,10 @@ void init_common_pc_port_functions(
   make_func_symbol_func("pc-set-keyboard-enabled!", (void*)pc_set_keyboard_enabled);
   make_func_symbol_func("pc-set-mouse-options!", (void*)pc_set_mouse_options);
   make_func_symbol_func("pc-set-mouse-camera-sens!", (void*)pc_set_mouse_camera_sens);
+  make_func_symbol_func("pc-read-mouse-look!", (void*)pc_read_mouse_look);
+  make_func_symbol_func("pc-read-menu-pointer!", (void*)pc_read_menu_pointer);
+  make_func_symbol_func("pc-prompt-text!", (void*)pc_prompt_text);
+  make_func_symbol_func("pc-prompt-label!", (void*)pc_prompt_label);
   make_func_symbol_func("pc-ignore-background-controller-events!",
                         (void*)pc_ignore_background_controller_events);
   make_func_symbol_func("pc-current-controller-has-led?", (void*)pc_current_controller_has_led);

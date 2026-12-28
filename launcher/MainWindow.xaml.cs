@@ -43,10 +43,16 @@ public partial class MainWindow : Window
         if (SystemParameters.ClientAreaAnimation)
             AddFireflies();
         Loaded += (_, _) => StartSetup();
+        Closed += (_, _) => listener?.Dispose();
+        Deactivated += (_, _) => { if (waiting is not null) StopWaiting(); };
+        PreviewKeyDown += (_, _) => usingPad = false;
+        PreviewMouseDown += (_, _) => usingPad = false;
         _ = new Gamepad(this, key =>
         {
+            usingPad = true;
+            if (IgnorePad(key)) return;
             if (key != Key.Escape || !(Home.IsVisible || Setup.IsVisible && importing is null)) Navigate(key);
-        }, repeatVertical: () => DebugMenu.IsVisible);
+        }, repeatVertical: () => DebugMenu.IsVisible || ControlsMenu.IsVisible);
     }
 
     // The menu frame comes from the player's own disc, so it isn't there before the import.
@@ -106,6 +112,7 @@ public partial class MainWindow : Window
         Shade(ReimaginedShade, faithful);
         AutomationProperties.SetName(Play, $"Play {Selected}");
         AutomationProperties.SetName(Settings, $"{Selected} settings");
+        AutomationProperties.SetName(ControlsButton, $"{Selected} controls");
         AutomationProperties.SetName(Trophies, $"{Selected} trophies");
     }
 
@@ -127,6 +134,7 @@ public partial class MainWindow : Window
         {
             using (process)
             {
+                if (process.Id == listener?.ProcessId) continue;
                 string? filename;
                 try { filename = process.MainModule?.FileName; }
                 catch (InvalidOperationException) { continue; } // exited between enumeration and inspection
@@ -160,6 +168,8 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool usingPad;
+
     private async void PlayGame(object sender, RoutedEventArgs e)
     {
         if (playing || !Home.IsVisible) return;
@@ -178,7 +188,10 @@ public partial class MainWindow : Window
             await ProtectSaves(edition, beforePlay: true);
             if (!IsLoaded || Dispatcher.HasShutdownStarted) return false;
             CheckIdle();
-            using var game = Process.Start(prepare())
+            var start = prepare();
+            // The first button prompts match what Play was pressed with. After that the game follows the player.
+            start.Environment["REJAK_INPUT"] = usingPad ? "controller" : "keyboard";
+            using var game = Process.Start(start)
                 ?? throw new IOException("Windows could not start ReJak. Check the Release build and try again.");
             Hide();
             await game.WaitForExitAsync();
@@ -227,12 +240,17 @@ public partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.F1 or Key.F2 or Key.F3 or Key.Escape or Key.Enter or Key.Space
-            || (Collection.IsVisible && e.Key is Key.PageUp or Key.PageDown))
+        if (waiting is not null)
+        {
+            CaptureKey(e);
+            return;
+        }
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.F1 or Key.F2 or Key.F3 or Key.F4 or Key.Escape or Key.Enter or Key.Space
+            || (Collection.IsVisible && e.Key is Key.PageUp or Key.PageDown) || (ControlsMenu.IsVisible && e.Key is Key.Delete or Key.Back))
         {
             e.Handled = true;
             if (!e.IsRepeat || e.Key is Key.Enter or Key.Space or Key.Left or Key.Right ||
-                (DebugMenu.IsVisible && e.Key is Key.Up or Key.Down))
+                ((DebugMenu.IsVisible || ControlsMenu.IsVisible) && e.Key is Key.Up or Key.Down))
                 Navigate(e.Key);
         }
     }
@@ -263,6 +281,11 @@ public partial class MainWindow : Window
             NavigateDebug(key);
             return;
         }
+        if (ControlsMenu.IsVisible)
+        {
+            NavigateControls(key);
+            return;
+        }
         if (key is Key.Enter or Key.Space && Keyboard.FocusedElement is Button button)
         {
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -273,7 +296,7 @@ public partial class MainWindow : Window
             NavigateOptions(key);
             return;
         }
-        Button[] pages = [Settings, Trophies, DebugMode];
+        Button[] pages = [Settings, ControlsButton, Trophies, DebugMode];
         int page = Array.FindIndex(pages, button => button.IsFocused);
         switch (key)
         {
@@ -303,6 +326,7 @@ public partial class MainWindow : Window
             case Key.F1: OpenSettings(this, new()); break;
             case Key.F2: OpenTrophies(this, new()); break;
             case Key.F3: OpenDebug(this, new()); break;
+            case Key.F4: OpenControls(this, new()); break;
             case Key.Escape: Close(); break;
             case Key.Space:
             case Key.Enter: PlayGame(this, new()); break;

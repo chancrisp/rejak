@@ -11,6 +11,7 @@
 
 #include "game/external/rejak_debug.h"
 #include "game/graphics/opengl_renderer/loader/LoaderStages.h"
+#include "game/graphics/opengl_renderer/loader/PromptArt.h"
 
 #include "third-party/imgui/imgui.h"
 #include "third-party/stb_image/stb_image.h"
@@ -395,7 +396,9 @@ const tfrag3::Level& Loader::load_common(TexturePool& tex_pool, const std::strin
         tex.debug_name == "ascii.12lo" && tex.w == 128 && tex.h == 256) {
       load_debug_font(tex);
     }
+    prompt_art::prepare(tex);
     m_common_level.textures.push_back(add_texture(tex_pool, tex, true));
+    prompt_art::remember(tex, m_common_level.textures.back());
   }
 
   Timer tim;
@@ -515,6 +518,7 @@ const std::string* Loader::get_most_unloadable_level() {
 
 void Loader::update(TexturePool& texture_pool) {
   Timer loader_timer;
+  prompt_art::update();
 
   if (m_want_reload) {
     std::unique_lock lk(m_loader_mutex);

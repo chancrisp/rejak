@@ -11,9 +11,11 @@ public enum Edition { Faithful, Reimagined }
 
 public sealed record EditionSettings(
     int Fps, int Msaa, float Deadzone, bool Subtitles, bool InvertCameraX, bool VSync,
-    bool SmoothMovement = false, int CameraDistance = 0, int Saturation = 100)
+    bool SmoothMovement = false, int CameraDistance = 0, int Saturation = 100,
+    bool Mouse = true, bool MouseCamera = true, float MouseX = EditionSettings.MouseXSpeed, float MouseY = EditionSettings.MouseYSpeed)
 {
     public const int Ps2Saturation = 75;
+    public const float MouseXSpeed = 15, MouseYSpeed = 10;
 }
 
 /// <summary>
@@ -86,7 +88,9 @@ public sealed class EditionStore(Installation installation)
         if (Exists(path)) return Document.Parse(path, File.ReadAllBytes(path)).Read(defaults);
         // Only seed the high-rate preset for a new profile. Missing keys in
         // existing Faithful files must keep their engine defaults.
-        return profile.EngineDefaults ? defaults with { Fps = 120, VSync = false, InvertCameraX = false } : defaults;
+        return profile.EngineDefaults
+            ? defaults with { Fps = 120, VSync = false, InvertCameraX = false }
+            : defaults;
     });
 
     public void Save(Edition edition, EditionSettings settings) => Save(ProfileOf(edition), settings);
@@ -107,6 +111,28 @@ public sealed class EditionStore(Installation installation)
         var updated = document.Update(settings);
         if (!updated.AsSpan().SequenceEqual(original))
             WriteFile(path, updated, original);
+        return true;
+    });
+
+    /// <summary>The keys and buttons saved for an edition, or the defaults for a new one.</summary>
+    public Controls ReadControls(Edition edition) => Guard(() =>
+    {
+        var profile = ProfileOf(edition);
+        var settings = Read(profile);
+        var path = SettingsFile(profile, "input-settings.json");
+        CheckJson(path);
+        try { return new Controls(Exists(path) ? File.ReadAllText(path) : null, modernCamera: !settings.InvertCameraX); }
+        catch (FormatException e) { throw new InvalidDataException($"{DamagedJson}{path}", e); }
+    });
+
+    public void SaveControls(Edition edition, Controls controls) => Guard(() =>
+    {
+        if (!controls.Changed) return true;
+        var profile = ProfileOf(edition);
+        CheckProfile(profile);
+        var path = SettingsFile(profile, "input-settings.json");
+        CheckJson(path);
+        WriteFile(path, Encoding.UTF8.GetBytes(controls.ToJson()), Exists(path) ? File.ReadAllBytes(path) : null);
         return true;
     });
 
@@ -184,6 +210,7 @@ public sealed class EditionStore(Installation installation)
         : settings.Saturation is < 0 or > 100 ? "Saturation must be from 0% to 100%."
         : settings.CameraDistance is < 0 or > 2 ? "Select Original, Far or Farther for camera distance."
         : !(settings.Deadzone >= 0 && settings.Deadzone <= 1) ? "Stick deadzone must be from 0 to 1."
+        : !float.IsFinite(settings.MouseX) || !float.IsFinite(settings.MouseY) ? "Mouse speed must be a number."
         : null;
 
     private static (string Key, string Value)[] Entries(EditionSettings settings) =>
@@ -197,7 +224,15 @@ public sealed class EditionStore(Installation installation)
         ("subtitles?", Symbol(settings.Subtitles)),
         ("camera-distance", settings.CameraDistance.ToString(CultureInfo.InvariantCulture)),
         ("smooth-movement?", Symbol(settings.SmoothMovement)),
+        ("mouse-enabled?", Symbol(settings.Mouse)),
+        ("mouse-camera?", Symbol(settings.MouseCamera)),
+        ("mouse-xsens", settings.MouseX.ToString("F4", CultureInfo.InvariantCulture)),
+        ("mouse-ysens", settings.MouseY.ToString("F4", CultureInfo.InvariantCulture)),
     ];
+
+    // The game fills these in itself, so an older file only gains them once they differ.
+    private static readonly HashSet<(string, string)> MouseDefaults =
+        [.. Entries(Defaults(Edition.Faithful)).Where(entry => entry.Key.StartsWith("mouse-", StringComparison.Ordinal))];
 
     private static string Symbol(bool value) => value ? "#t" : "#f";
 
@@ -213,7 +248,7 @@ public sealed class EditionStore(Installation installation)
     // fps comes first because loading it can turn vsync off. Resolution is left for the game to pick.
     private static byte[] NewSettingsFile(EditionSettings settings) => Encoding.Latin1.GetBytes(
         "(settings #x1000A00040000\n" +
-        string.Concat(Entries(settings).Where(entry => !Omit(entry.Key, settings))
+        string.Concat(Entries(settings).Where(entry => !Omit(entry.Key, settings) && !MouseDefaults.Contains(entry))
             .Select(entry => $"  ({entry.Key} {entry.Value})\n")) +
         "  (discord-rpc? #f)\n  )\n");
 
@@ -331,8 +366,10 @@ public sealed class EditionStore(Installation installation)
         catch (JsonException)
         {
         }
-        throw new InvalidDataException($"This settings file is damaged. Repair or rename it, then try again: {path}");
+        throw new InvalidDataException(DamagedJson + path);
     }
+
+    private const string DamagedJson = "This settings file is damaged. Repair or rename it, then try again: ";
 
     /// <summary>Writes beside the target, then swaps it in, so a failure never leaves a partial file.</summary>
     private static void WriteFile(string path, byte[] content, byte[]? expected)
@@ -446,7 +483,13 @@ public sealed class EditionStore(Installation installation)
                 Value("vsync", defaults.VSync, Boolean),
                 Value("smooth-movement?", defaults.SmoothMovement, Boolean),
                 Value("camera-distance", defaults.CameraDistance, Integer),
-                Value("color-saturation", defaults.Saturation, Integer));
+                Value("color-saturation", defaults.Saturation, Integer),
+                Value("mouse-enabled?", defaults.Mouse, Boolean),
+                Value("mouse-camera?", defaults.MouseCamera, Boolean),
+                // Its sign once made up for Camera X. The game now ignores it.
+                // An early build also saved 0, which stops the mouse, so that counts as the default.
+                Math.Abs(Value("mouse-xsens", defaults.MouseX, SignedNumber)) is >= 1 and var speed ? speed : defaults.MouseX,
+                Value("mouse-ysens", defaults.MouseY, SignedNumber));
             return Problem(settings) is { } problem
                 ? throw new InvalidDataException($"{problem} Correct this file, then try again: {_path}")
                 : settings;
@@ -489,6 +532,7 @@ public sealed class EditionStore(Installation installation)
                 }
                 else if (matches.Length == 0)
                 {
+                    if (MouseDefaults.Contains(values[i])) continue;
                     // A new fps goes first, ahead of any vsync.
                     var at = key == "fps" ? _versionEnd : _lastEntryEnd;
                     edits.Add((at, at, $"{newline}  ({key} {value})"));
@@ -527,6 +571,10 @@ public sealed class EditionStore(Installation installation)
 
         private static float? Number(string text) =>
             float.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+        private static float? SignedNumber(string text) =>
+            float.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture,
+                out var value) ? value : null;
 
         private static bool? Boolean(string text) => text switch { "#t" => true, "#f" => false, _ => null };
 

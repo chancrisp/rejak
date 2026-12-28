@@ -101,8 +101,10 @@ const InputBindingGroups DEFAULT_KEYBOARD_BINDS =
                         {SDLK_D, {InputBinding(PadData::AnalogIndex::LEFT_X)}},
                         {SDLK_S, {InputBinding(PadData::AnalogIndex::LEFT_Y)}},
                         {SDLK_W, {InputBinding(PadData::AnalogIndex::LEFT_Y, true)}},
-                        {SDLK_L, {InputBinding(PadData::AnalogIndex::RIGHT_X, true)}},
-                        {SDLK_J, {InputBinding(PadData::AnalogIndex::RIGHT_X)}},
+                        // J looks left with ReJak's Modern camera. Upstream has these the other
+                        // way round, for the original game's inverted camera.
+                        {SDLK_J, {InputBinding(PadData::AnalogIndex::RIGHT_X, true)}},
+                        {SDLK_L, {InputBinding(PadData::AnalogIndex::RIGHT_X)}},
                         {SDLK_K, {InputBinding(PadData::AnalogIndex::RIGHT_Y)}},
                         {SDLK_I, {InputBinding(PadData::AnalogIndex::RIGHT_Y, true)}}},
                        {},
@@ -114,6 +116,7 @@ const InputBindingGroups DEFAULT_KEYBOARD_BINDS =
                         {SDLK_PERIOD, {InputBinding(PadData::ButtonIndex::R3)}},
                         {SDLK_APOSTROPHE, {InputBinding(PadData::ButtonIndex::SELECT)}},
                         {SDLK_RETURN, {InputBinding(PadData::ButtonIndex::START)}},
+                        {SDLK_ESCAPE, {InputBinding(PadData::ButtonIndex::START)}},
                         {SDLK_Q, {InputBinding(PadData::ButtonIndex::L1)}},
                         {SDLK_O, {InputBinding(PadData::ButtonIndex::R1)}},
                         {SDLK_1, {InputBinding(PadData::ButtonIndex::L2)}},
@@ -123,7 +126,13 @@ const InputBindingGroups DEFAULT_KEYBOARD_BINDS =
                         {SDLK_LEFT, {InputBinding(PadData::ButtonIndex::DPAD_LEFT)}},
                         {SDLK_RIGHT, {InputBinding(PadData::ButtonIndex::DPAD_RIGHT)}}});
 
-const InputBindingGroups DEFAULT_MOUSE_BINDS = InputBindingGroups(MOUSE, {}, {}, {});
+// In Jak 1's menus the left button confirms and the right one goes back.
+const InputBindingGroups DEFAULT_MOUSE_BINDS =
+    InputBindingGroups(MOUSE,
+                       {},
+                       {},
+                       {{SDL_BUTTON_LEFT, {InputBinding(PadData::ButtonIndex::CIRCLE)}},
+                        {SDL_BUTTON_RIGHT, {InputBinding(PadData::ButtonIndex::SQUARE)}}});
 
 std::vector<InputBindingInfo> InputBindingGroups::lookup_analog_binds(PadData::AnalogIndex idx,
                                                                       bool only_minimum_binds) {

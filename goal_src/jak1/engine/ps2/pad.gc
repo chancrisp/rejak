@@ -270,6 +270,78 @@
 
 (#if PC_PORT (defconstant STICK_DEADZONE (-> *pc-settings* stick-deadzone)) (defconstant STICK_DEADZONE 0.3))
 
+;; og:preserve-this added for pc port
+(define *mouse-look* (new 'global 'vector))
+
+;; Menu coordinates, button edge (+1 left, -1 right) and scroll wheel.
+;; No motion or click this frame gives (-1, -1), leaving keyboard focus alone.
+(define *menu-pointer* (new 'global 'vector))
+(define *menu-pointer-active?* #f)
+
+;; og:preserve-this added for pc port. The mouse was the last thing to turn the camera.
+(define *mouse-camera?* #f)
+
+;; og:preserve-this added for pc port. Two cameras run while one blends into another, but only one may turn.
+(define *mouse-look-used?* #f)
+
+;; og:preserve-this added for pc port. Set each frame by anything that only reads the d-pad.
+(define *stick-as-dpad?* #f)
+
+(define *stick-centered?* #f)
+
+(defun pad-stick-to-dpad! ((pad cpad-info))
+  "Let the left stick, and so W A S D, move through menus. Not while it's still held from before."
+  (when (zero? (-> pad number))
+    (if (not *stick-as-dpad?*) (set! *stick-centered?* #f))
+    (let ((x (+ (the-as int (-> pad leftx)) -128))
+          (y (+ (the-as int (-> pad lefty)) -128)))
+      (cond
+        ((and (< (abs x) 80) (< (abs y) 80)) (set! *stick-centered?* *stick-as-dpad?*))
+        ((not *stick-centered?*))
+        ((< (abs y) (abs x)) (logior! (-> pad button0) (if (< x 0) (pad-buttons left) (pad-buttons right))))
+        (else (logior! (-> pad button0) (if (< y 0) (pad-buttons up) (pad-buttons down)))))))
+  (none))
+
+;; og:preserve-this added for pc port. What Enter and Escape press in the current menu.
+;; A menu sets these along with *stick-as-dpad?*, if it needs something else.
+(define *menu-confirm-button* (pad-buttons circle))
+
+(define *menu-back-button* (pad-buttons triangle))
+
+(defconstant MENU_KEY_UP 0)
+
+(defconstant MENU_KEY_GAME -1) ;; went down outside of menus, so it does what it is bound to
+
+(defconstant MENU_KEY_SPENT -2) ;; went down in a menu that has since closed
+
+;; one of the above, or the button it presses
+(define *menu-confirm-state* 0)
+
+(define *menu-back-state* 0)
+
+(defun menu-key-state ((state int) (held? symbol) (button pad-buttons))
+  "What a key does is settled when it goes down, so holding it can't also act on the next screen or the game."
+  (cond
+    ((not held?) MENU_KEY_UP)
+    ((zero? state) (if *stick-as-dpad?* (the-as int button) MENU_KEY_GAME))
+    ((and (> state 0) (not *stick-as-dpad?*)) MENU_KEY_SPENT)
+    (else state)))
+
+(defun pad-menu-keys! ((pad cpad-info))
+  "Let Enter confirm and Escape go back in menus, in place of the buttons they are bound to."
+  (when (zero? (-> pad number))
+    ;; the runtime puts these in the unused part of the pad data, see scePadRead
+    (let ((held (the-as int (-> pad dummy 0)))
+          (confirm-binds (+ (the-as int (-> pad dummy 2)) (* 256 (the-as int (-> pad dummy 3)))))
+          (back-binds (+ (the-as int (-> pad dummy 4)) (* 256 (the-as int (-> pad dummy 5))))))
+      (set! *menu-confirm-state* (menu-key-state *menu-confirm-state* (logtest? held 1) *menu-confirm-button*))
+      (set! *menu-back-state* (menu-key-state *menu-back-state* (logtest? held 2) *menu-back-button*))
+      (if (or (> *menu-confirm-state* 0) (= *menu-confirm-state* MENU_KEY_SPENT)) (logclear! (-> pad button0) confirm-binds))
+      (if (or (> *menu-back-state* 0) (= *menu-back-state* MENU_KEY_SPENT)) (logclear! (-> pad button0) back-binds))
+      (if (> *menu-confirm-state* 0) (logior! (-> pad button0) *menu-confirm-state*))
+      (if (> *menu-back-state* 0) (logior! (-> pad button0) *menu-back-state*))))
+  (none))
+
 (defun service-cpads ()
   "Read from cpads and update vibration"
   ;; recently-pressed? checks all 15 slots. On a live rate change, clear
@@ -351,6 +423,8 @@
            (set! (-> history button0-abs 1) (-> pad button0-shadow-abs 0))
            (set! (-> history button0-rel 2) (-> history button0-rel 1))
            (set! (-> history button0-rel 1) (-> pad button0-rel 0))
+           (pad-stick-to-dpad! pad)
+           (pad-menu-keys! pad)
            ;; we might want to clear a button after it is pressed, so we back it up in a "shadow" field
            (let ((current-button0 (-> pad button0)))
              (set! (-> pad button0-shadow-abs 0) (the-as pad-buttons current-button0))
@@ -410,6 +484,20 @@
           (else
            ;; invalid bits set, controller is not connected.
            (cpad-invalid! pad))))))
+  ;; og:preserve-this added for pc port. Reading this clears it, so movement while paused is dropped.
+  (pc-read-mouse-look! *mouse-look*)
+  (pc-read-menu-pointer! *menu-pointer* *menu-pointer-active?*)
+  (set! *menu-pointer-active?* #f)
+  (if (pc-cheats? (-> *pc-settings* cheats) mirror) (set! (-> *mouse-look* x) (- (-> *mouse-look* x))))
+  (cond
+    ((or (!= (-> *mouse-look* x) 0.0) (!= (-> *mouse-look* y) 0.0)) (set! *mouse-camera?* #t))
+    ((or (< 40 (abs (+ (the-as int (-> *cpad-list* cpads 0 rightx)) -128)))
+         (< 40 (abs (+ (the-as int (-> *cpad-list* cpads 0 righty)) -128))))
+     (set! *mouse-camera?* #f)))
+  (set! *mouse-look-used?* #f)
+  (set! *stick-as-dpad?* #f)
+  (set! *menu-confirm-button* (pad-buttons circle))
+  (set! *menu-back-button* (pad-buttons triangle))
   *cpad-list*)
 
 (defun buzz-stop! ((idx int))

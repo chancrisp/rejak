@@ -2,6 +2,10 @@
 
 **ReJak** is a Windows port of *Jak and Daxter: The Precursor Legacy* based on [OpenGOAL](https://opengoal.dev).
 
+**[Download ReJak for Windows](https://github.com/chancrisp/rejak/releases/latest/download/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/latest)
+
+Extract the entire ZIP, open `ReJak.exe`, and select an ISO from your own PS2 disc. To update, close ReJak and copy the new `ReJak` folder’s contents over your existing installation. Keep the `data` folder so the launcher can reuse your disc files.
+
 ## <img src="docs/img/rejak/island.svg" width="40" align="absmiddle" alt=""> Game modes
 
 **Faithful** keeps the original gameplay and graphics. New profiles default to 120 FPS.
@@ -10,7 +14,32 @@
 
 The launcher backs up your Faithful saves before and after each session.
 
-## <img src="docs/img/rejak/pad.svg" width="40" align="absmiddle" alt=""> Settings
+## <img src="docs/img/rejak/pad.svg" width="40" align="absmiddle" alt=""> Controls
+
+| Action | Keyboard and mouse | Xbox | PlayStation |
+| --- | --- | --- | --- |
+| Move | W A S D | Left stick | Left stick |
+| Camera | Mouse or I J K L | Right stick | Right stick |
+| Jump | Space | A | Cross |
+| Spin | E or left click | B | Circle |
+| Punch | F or right click | X | Square |
+| Crouch or roll | Q or O | LB or RB | L1 or R1 |
+| Look around | R | Y | Triangle |
+| Show items | 1 or P | LT or RT | L2 or R2 |
+| Start or pause | Enter or Esc | Menu or Start | Options or Start |
+| Select a menu row | Mouse wheel, W/S or Up/Down | Left stick or D-pad | Left stick or D-pad |
+| Adjust a value or choose yes/no | A/D or Left/Right | Left stick or D-pad | Left stick or D-pad |
+| Select or confirm | Left click or Enter | A | Cross |
+| Back out or cancel an edit | Right click or Esc | X | Square |
+| Open Options from pause | Enter | B | Circle |
+| Resume from pause | Esc | Menu or Start | Options or Start |
+| Fullscreen | Alt + Enter | | |
+
+Space still confirms in lists. The game shows the buttons of whatever you used last. Pick up a controller or go back to the keyboard at any time and the prompts change with you.
+
+To change them, select **Controls** in the launcher or press **F4**. Pick a control, then press the new key, mouse button or controller button.
+
+## <img src="docs/img/rejak/sliders.svg" width="40" align="absmiddle" alt=""> Settings
 
 In the launcher, press **F1** on the keyboard or **X** on an Xbox controller.
 

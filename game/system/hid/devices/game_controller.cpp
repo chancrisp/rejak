@@ -77,7 +77,7 @@ GameController::GameController(int sdl_device_id,
   }
 
   if (m_settings->controller_binds.find(m_guid) == m_settings->controller_binds.end()) {
-    m_settings->controller_binds[m_guid] = DEFAULT_CONTROLLER_BINDS;
+    m_settings->controller_binds[m_guid] = m_settings->controller_default_binds;
   }
 
   const auto num_axes = SDL_GetNumJoystickAxes(m_low_device_handle);

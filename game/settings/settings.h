@@ -79,6 +79,8 @@ struct InputSettings {
   std::string last_selected_controller_guid = "";
   std::unordered_map<std::string, int> controller_port_mapping;
   std::unordered_map<std::string, InputBindingGroups> controller_binds;
+  // What a controller without an entry above starts with. The ReJak launcher can change it.
+  InputBindingGroups controller_default_binds;
   InputBindingGroups keyboard_binds;
   InputBindingGroups mouse_binds;
   bool keyboard_enabled = false;

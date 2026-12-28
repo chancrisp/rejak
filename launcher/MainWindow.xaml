@@ -4,7 +4,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ReJak" Background="#170F0D" Foreground="#FFEED0" FontFamily="Candara, Segoe UI"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanMinimize"
-        PreviewKeyDown="OnKey" Width="1120" Height="630">
+        PreviewKeyDown="OnKey" PreviewMouseDown="CaptureClick" Width="1120" Height="630">
     <Window.TaskbarItemInfo>
         <TaskbarItemInfo x:Name="TaskbarStatus"/>
     </Window.TaskbarItemInfo>
@@ -245,11 +245,13 @@
                             HorizontalAlignment="Center" AutomationProperties.Name="Play" Click="PlayGame"/>
                     <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                         <Button x:Name="Settings" Style="{StaticResource MenuButton}" Click="OpenSettings"
-                                Content="Settings" Width="228" Height="39" AutomationProperties.Name="Settings"/>
+                                Content="Settings" Width="208" Height="39" AutomationProperties.Name="Settings"/>
+                        <Button x:Name="ControlsButton" Style="{StaticResource MenuButton}" Click="OpenControls"
+                                Content="Controls" Width="208" Height="39" Margin="22,0,0,0" AutomationProperties.Name="Controls"/>
                         <Button x:Name="Trophies" Style="{StaticResource MenuButton}" Click="OpenTrophies"
-                                Content="Trophies" Width="228" Height="39" Margin="32,0,0,0" AutomationProperties.Name="Trophies"/>
+                                Content="Trophies" Width="208" Height="39" Margin="22,0,0,0" AutomationProperties.Name="Trophies"/>
                         <Button x:Name="DebugMode" Style="{StaticResource MenuButton}" Click="OpenDebug"
-                                Content="Debug Mode" Width="286" Height="39" Margin="32,0,0,0" AutomationProperties.Name="Debug Mode"/>
+                                Content="Debug Mode" Width="266" Height="39" Margin="22,0,0,0" AutomationProperties.Name="Debug Mode"/>
                     </StackPanel>
                 </StackPanel>
             </Grid>
@@ -315,6 +317,101 @@
                                 AutomationProperties.Name="Cancel" Width="143" Height="46" Click="CancelSettings"/>
                         <Button x:Name="Save" Style="{StaticResource MenuButton}" Content="Save"
                                 AutomationProperties.Name="Save" Width="112" Height="46" Margin="54,0,0,0" Click="SaveSettings"/>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+            <Grid x:Name="ControlsMenu" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="#60290F">
+                <Image Source="Art/Menu.jpg" Stretch="UniformToFill"/>
+                <Rectangle Fill="#C053180B"/>
+                <StackPanel Width="984" VerticalAlignment="Top" Margin="0,34,0,0">
+                    <local:MenuText x:Name="ControlsTitle" Height="48"/>
+                    <Grid Margin="0,14,14,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="330"/>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="200"/>
+                        </Grid.ColumnDefinitions>
+                        <local:MenuText Grid.Column="1" Text="Keyboard" Height="30"/>
+                        <local:MenuText Grid.Column="2" Text="Mouse" Height="30"/>
+                        <local:MenuText Grid.Column="3" Text="Controller" Height="30"/>
+                    </Grid>
+                    <Border BorderBrush="#88ECA84E" BorderThickness="0,1">
+                        <ScrollViewer x:Name="ControlsScroll" Height="333" Focusable="False" VerticalScrollBarVisibility="Visible">
+                            <ScrollViewer.Resources>
+                                <Style TargetType="ScrollBar">
+                                    <Setter Property="Width" Value="14"/>
+                                    <Setter Property="MinWidth" Value="14"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ScrollBar">
+                                                <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                                    <Track.DecreaseRepeatButton>
+                                                        <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                                                    </Track.DecreaseRepeatButton>
+                                                    <Track.Thumb>
+                                                        <Thumb Cursor="Hand">
+                                                            <Thumb.Template>
+                                                                <ControlTemplate TargetType="Thumb">
+                                                                    <Grid Background="Transparent">
+                                                                        <Border Width="6" CornerRadius="3" Margin="0,3" Background="#FFC34D"/>
+                                                                    </Grid>
+                                                                </ControlTemplate>
+                                                            </Thumb.Template>
+                                                        </Thumb>
+                                                    </Track.Thumb>
+                                                    <Track.IncreaseRepeatButton>
+                                                        <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                                                    </Track.IncreaseRepeatButton>
+                                                </Track>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ScrollViewer.Resources>
+                            <StackPanel x:Name="ControlRows"/>
+                        </ScrollViewer>
+                    </Border>
+                    <StackPanel Margin="0,6,0,0">
+                    <Grid x:Name="MouseCameraRow" Height="35" Focusable="True" Background="Transparent" AutomationProperties.Name="Mouse camera"
+                          KeyboardNavigation.IsTabStop="True" FocusVisualStyle="{x:Null}" MouseLeftButtonDown="FocusMouseRow"
+                          GotKeyboardFocus="LightMouseRow" LostKeyboardFocus="LightMouseRow">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="580"/>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="200"/>
+                        </Grid.ColumnDefinitions>
+                        <local:MenuText x:Name="MouseCameraLabel" Text="Mouse camera" AlignLeft="True" Height="30" Margin="16,0,0,0"/>
+                        <Button x:Name="PreviousMouseCamera" Grid.Column="1" HorizontalAlignment="Left" Content="◀" Width="38" FontSize="15" Focusable="False"
+                                AutomationProperties.Name="Previous mouse camera" Click="MouseArrow"/>
+                        <local:MenuText x:Name="MouseCameraValue" Grid.Column="1" Height="30" Margin="40,0"/>
+                        <Button x:Name="NextMouseCamera" Grid.Column="1" HorizontalAlignment="Right" Content="▶" Width="38" FontSize="15" Focusable="False"
+                                AutomationProperties.Name="Next mouse camera" Click="MouseArrow"/>
+                    </Grid>
+                    <Grid x:Name="MouseSpeedRow" Height="35" Focusable="True" Background="Transparent" AutomationProperties.Name="Mouse speed"
+                          KeyboardNavigation.IsTabStop="True" FocusVisualStyle="{x:Null}" MouseLeftButtonDown="FocusMouseRow"
+                          GotKeyboardFocus="LightMouseRow" LostKeyboardFocus="LightMouseRow">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="580"/>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="200"/>
+                        </Grid.ColumnDefinitions>
+                        <local:MenuText x:Name="MouseSpeedLabel" Text="Mouse speed" AlignLeft="True" Height="30" Margin="16,0,0,0"/>
+                        <Button x:Name="LessMouse" Grid.Column="1" HorizontalAlignment="Left" Content="◀" Width="38" FontSize="15" Focusable="False"
+                                AutomationProperties.Name="Previous mouse speed" Click="MouseArrow"/>
+                        <local:MenuText x:Name="MouseSpeedValue" Grid.Column="1" Height="30" Margin="40,0"/>
+                        <Button x:Name="MoreMouse" Grid.Column="1" HorizontalAlignment="Right" Content="▶" Width="38" FontSize="15" Focusable="False"
+                                AutomationProperties.Name="Next mouse speed" Click="MouseArrow"/>
+                    </Grid>
+                    </StackPanel>
+                    <local:MenuText x:Name="ControlsHint" Height="24" Margin="0,8,0,0" Opacity=".85"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                        <Button x:Name="ControlsCancel" Style="{StaticResource MenuButton}" Content="Cancel" Width="150" Height="44"
+                                AutomationProperties.Name="Cancel" Click="CancelControls"/>
+                        <Button x:Name="ControlsReset" Style="{StaticResource MenuButton}" Content="Defaults" Width="190" Height="44" Margin="46,0"
+                                AutomationProperties.Name="Restore default controls" Click="ResetControls"/>
+                        <Button x:Name="ControlsSave" Style="{StaticResource MenuButton}" Content="Save" Width="112" Height="44"
+                                AutomationProperties.Name="Save" Click="SaveControls"/>
                     </StackPanel>
                 </StackPanel>
             </Grid>

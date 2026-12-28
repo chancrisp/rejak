@@ -309,6 +309,7 @@
   "anim-tester-x.o" ;; added
   "entity-debug.o" ;; added
   "subtitle.o" ;; added
+  "control-hints.o" ;; added
   "default-menu-pc.o" ;; added
  ))
 

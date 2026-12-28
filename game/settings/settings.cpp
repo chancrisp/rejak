@@ -114,6 +114,7 @@ void to_json(json& j, const InputSettings& obj) {
   json_serialize(last_selected_controller_guid);
   json_serialize(controller_port_mapping);
   json_serialize(controller_binds);
+  json_serialize(controller_default_binds);
   json_serialize(keyboard_binds);
   json_serialize(mouse_binds);
   json_serialize(keyboard_enabled);
@@ -128,6 +129,7 @@ void from_json(const json& j, InputSettings& obj) {
   json_deserialize_if_exists(last_selected_controller_guid);
   json_deserialize_if_exists(controller_port_mapping);
   json_deserialize_if_exists(controller_binds);
+  json_deserialize_if_exists(controller_default_binds);
   json_deserialize_if_exists(keyboard_binds);
   json_deserialize_if_exists(mouse_binds);
   json_deserialize_if_exists(keyboard_enabled);
@@ -141,6 +143,7 @@ InputSettings::InputSettings() {}
 
 void InputSettings::load_settings() {
   try {
+    controller_default_binds = DEFAULT_CONTROLLER_BINDS;
     keyboard_binds = DEFAULT_KEYBOARD_BINDS;
     mouse_binds = DEFAULT_MOUSE_BINDS;
     std::string file_path =

@@ -588,6 +588,15 @@
        (new 'static 'vector :x 0.7539 :y 0.7512 :z 1.0 :w 24.0)
        (new 'static 'vector :x 0.8476 :y 0.7512 :z 1.0 :w 5.0)))
 
+;; og:preserve-this added for pc port. Button prompts are drawn with "\x01" and characters 17 to 36,
+;; from two rows of the texture that are empty on the disc. See game/system/hid/input_prompts.cpp.
+(dotimes (i 19)
+  (let ((entry (-> *font24-table* (+ i (if (< i 15) 256 257)))))
+    (set! (-> entry x) (+ 0.0039 (* 0.09375 (the float (mod i 10)))))
+    (set! (-> entry y) (+ 0.0019 (* 0.0625 (the float (+ 13 (/ i 10))))))
+    (set! (-> entry z) 1.0)
+    (set! (-> entry w) 24.0)))
+
 ;; we have both GOAL and mips2c versions of this function
 
 (define draw-string (the (function string dma-buffer font-context float) (__pc-get-mips2c "draw-string")))

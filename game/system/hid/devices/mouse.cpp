@@ -1,5 +1,7 @@
 #include "mouse.h"
 
+#include "game/runtime.h"
+
 MouseDevice::MouseDevice(SDL_Window* window, std::shared_ptr<game_settings::InputSettings> settings)
     : m_window(window) {
   m_settings = settings;
@@ -160,7 +162,10 @@ void MouseDevice::process_event(const SDL_Event& event,
     // https://wiki.libsdl.org/SDL3/SDL_MouseMotionEvent
     m_xcoord = event.motion.x;
     m_ycoord = event.motion.y;
-    if (m_control_camera) {
+    if (m_control_camera && g_game_version == GameVersion::Jak1) {
+      m_look_x += event.motion.xrel;
+      m_look_y += event.motion.yrel;
+    } else if (m_control_camera) {
       const auto xrel_amount = float(event.motion.xrel);
       const auto xadjust = std::clamp(127 + int(xrel_amount * m_xsens), 0, 255);
       if (xadjust > 0) {
@@ -232,8 +237,22 @@ void MouseDevice::enable_relative_mode(const bool enable) {
 }
 
 void MouseDevice::enable_camera_control(const bool enable) {
+  if (enable != m_control_camera) {
+    m_look_x = 0;
+    m_look_y = 0;
+  }
   m_control_camera = enable;
   enable_relative_mode(m_control_camera);
+}
+
+std::pair<float, float> MouseDevice::take_look() {
+  // At normal speed (15 and 10), 1000 counts turn 70 degrees. That is a little over an inch with a
+  // usual mouse. Moving right always looks right, whichever way the Camera X setting turns a stick.
+  // A negative vertical speed turns it over.
+  constexpr float DEGREES = 0.07f;
+  const float x = std::exchange(m_look_x, 0.f) * DEGREES * std::abs(m_xsens) / 15.f;
+  const float y = std::exchange(m_look_y, 0.f) * DEGREES * m_ysens / 10.f;
+  return {x, y};
 }
 
 void MouseDevice::set_camera_sens(const float xsens, const float ysens) {

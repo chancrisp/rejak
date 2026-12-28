@@ -610,6 +610,10 @@
               ((< (-> s5-0 y) -136.53334) (set! (-> s5-0 y) -136.53334)))
             (+! f30-0 (* (-> s5-0 y) (-> *display* time-adjust-ratio)))
             (set! f28-0 (fmax -12743.111 (fmin 12743.111 (+ f28-0 (* (-> s5-0 x) (-> *display* time-adjust-ratio))))))
+            ;; og:preserve-this added for pc port. Finer than usual, as the view is zoomed in.
+            (when *camera-read-analog*
+              (-! f30-0 (* 0.25 (-> *mouse-look* x)))
+              (set! f28-0 (fmax -12743.111 (fmin 12743.111 (+ f28-0 (* 0.25 (-> *mouse-look* y)))))))
             (matrix-rotate-yx! (-> self tracking inv-mat) f30-0 f28-0))
           (suspend)))))
 

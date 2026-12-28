@@ -63,6 +63,7 @@ static constexpr int PAT_EVT_COUNT = 20;
 static constexpr int PAT_MAT_COUNT = 34;
 struct GfxGlobalSettings {
   bool debug = true;  // graphics debugging
+  bool developer_overlay = true;  // false hides the ImGui bar and its Left Alt shortcut
 
   // note: this is actually the size of the display that ISN'T letterboxed
   // the excess space is what will be letterboxed away.

@@ -68,6 +68,7 @@ set(RUNTIME_SOURCE
         graphics/opengl_renderer/foreground/Shadow2.cpp
         graphics/opengl_renderer/loader/Loader.cpp
         graphics/opengl_renderer/loader/LoaderStages.cpp
+        graphics/opengl_renderer/loader/PromptArt.cpp
         graphics/opengl_renderer/ocean/CommonOceanRenderer.cpp
         graphics/opengl_renderer/ocean/OceanEnvmap.cpp
         graphics/opengl_renderer/ocean/OceanMid_PS2.cpp
@@ -377,6 +378,7 @@ set(RUNTIME_SOURCE
         settings/settings.cpp
         system/background_worker.cpp
         system/Deci2Server.cpp
+        system/hid/controller_listener.cpp
         system/hid/devices/dualsense_effects.cpp
         system/hid/devices/game_controller.cpp
         system/hid/devices/keyboard.cpp
@@ -384,6 +386,7 @@ set(RUNTIME_SOURCE
         system/hid/display_manager.cpp
         system/hid/input_bindings.cpp
         system/hid/input_manager.cpp
+        system/hid/input_prompts.cpp
         system/hid/sdl_util.cpp
         system/IOP_Kernel.cpp
         system/iop_thread.cpp

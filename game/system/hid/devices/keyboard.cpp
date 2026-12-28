@@ -16,10 +16,47 @@ bool KeyboardDevice::is_action_already_active(const u32 sdl_keycode) {
   return false;
 }
 
+void KeyboardDevice::poll_menu_keys(const bool* keyboard_state,
+                                    SDL_Keymod modifiers,
+                                    PadData& data) {
+  data.menu_confirm = {};
+  data.menu_back = {};
+  for (auto& key : m_menu_keys) {
+    const bool down = keyboard_state[key.scancode];
+    if (!down) {
+      key.blocked = false;
+    } else if (!key.down && key.sdl_keycode != SDLK_ESCAPE && (modifiers & SDL_KMOD_ALT)) {
+      key.blocked = true;
+    }
+    key.down = down;
+    if (!down || key.blocked) {
+      continue;
+    }
+    auto& menu_key = key.sdl_keycode == SDLK_ESCAPE ? data.menu_back : data.menu_confirm;
+    menu_key.held = true;
+    const auto binds = m_settings->keyboard_binds.buttons.find(key.sdl_keycode);
+    if (binds != m_settings->keyboard_binds.buttons.end()) {
+      for (const auto& bind : binds->second) {
+        menu_key.buttons |= 1 << bind.pad_data_index;
+      }
+    }
+  }
+}
+
+bool KeyboardDevice::is_menu_key_blocked(const u32 sdl_keycode, const InputBinding& bind) const {
+  for (const auto& key : m_menu_keys) {
+    if (key.sdl_keycode == sdl_keycode) {
+      return key.blocked && !bind.modifiers.need_alt;
+    }
+  }
+  return false;
+}
+
 void KeyboardDevice::poll_state(std::shared_ptr<PadData> data) {
   auto& binds = m_settings->keyboard_binds;
   const auto keyboard_state = SDL_GetKeyboardState(NULL);
   auto keyboard_modifier_state = SDL_GetModState();
+  poll_menu_keys(keyboard_state, keyboard_modifier_state, *data);
 
   // Iterate binds, see if there are any new actions we need to track
   // - Normal Buttons
@@ -27,7 +64,7 @@ void KeyboardDevice::poll_state(std::shared_ptr<PadData> data) {
     for (const auto& bind : bind_list) {
       if (keyboard_state[SDL_GetScancodeFromKey(sdl_keycode, &keyboard_modifier_state)] &&
           bind.modifiers.has_necessary_modifiers(keyboard_modifier_state) &&
-          !is_action_already_active(sdl_keycode)) {
+          !is_menu_key_blocked(sdl_keycode, bind) && !is_action_already_active(sdl_keycode)) {
         data->button_data.at(bind.pad_data_index) = true;  // press the button
         const auto pressure_index = data->button_index_to_pressure_index(
             static_cast<PadData::ButtonIndex>(bind.pad_data_index));
@@ -52,7 +89,7 @@ void KeyboardDevice::poll_state(std::shared_ptr<PadData> data) {
     for (const auto& bind : bind_list) {
       if (keyboard_state[SDL_GetScancodeFromKey(sdl_keycode, &keyboard_modifier_state)] &&
           bind.modifiers.has_necessary_modifiers(keyboard_modifier_state) &&
-          !is_action_already_active(sdl_keycode)) {
+          !is_menu_key_blocked(sdl_keycode, bind) && !is_action_already_active(sdl_keycode)) {
         data->button_data.at(bind.pad_data_index) = true;  // press the button
         const auto pressure_index = data->button_index_to_pressure_index(
             static_cast<PadData::ButtonIndex>(bind.pad_data_index));
@@ -77,7 +114,7 @@ void KeyboardDevice::poll_state(std::shared_ptr<PadData> data) {
     for (const auto& bind : bind_list) {
       if (keyboard_state[SDL_GetScancodeFromKey(sdl_keycode, &keyboard_modifier_state)] &&
           bind.modifiers.has_necessary_modifiers(keyboard_modifier_state) &&
-          !is_action_already_active(sdl_keycode)) {
+          !is_menu_key_blocked(sdl_keycode, bind) && !is_action_already_active(sdl_keycode)) {
         data->analog_data.at(bind.pad_data_index) += bind.minimum_in_range ? -127 : 127;
         data->update_analog_sim_tracker(false);
         m_active_actions.push_back(
@@ -109,6 +146,11 @@ void KeyboardDevice::clear_actions(std::shared_ptr<PadData> data) {
     it->revert_action(data, it->binding);
     it = m_active_actions.erase(it);
   }
+  data->menu_confirm = {};
+  data->menu_back = {};
+  for (auto& key : m_menu_keys) {
+    key.blocked = true;
+  }
 }
 
 void KeyboardDevice::process_event(const SDL_Event& event,
@@ -128,6 +170,10 @@ void KeyboardDevice::process_event(const SDL_Event& event,
     // Binding re-assignment
     if (bind_assignment) {
       if (bind_assignment->device_type != InputDeviceType::KEYBOARD) {
+        return;
+      }
+      // The key that chose this bind may still be held
+      if (event.type == SDL_EVENT_KEY_DOWN && key_event.repeat) {
         return;
       }
       // A normal key down event (a new key was pressed) and it's not a modifier

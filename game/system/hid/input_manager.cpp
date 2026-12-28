@@ -12,6 +12,7 @@
 #include "common/util/Assert.h"
 #include "common/util/FileUtil.h"
 
+#include "game/graphics/gfx.h"
 #include "game/graphics/pipelines/opengl.h"
 #include "game/runtime.h"
 
@@ -67,6 +68,14 @@ InputManager::InputManager(SDL_Window* window)
     refresh_device_list();
     ignore_background_controller_events(false);
     hide_cursor(m_auto_hide_mouse);
+
+    // ReJak's launcher says what Play was pressed with. Otherwise expect a connected controller.
+    const char* used = SDL_getenv("REJAK_INPUT");
+    const auto pad = m_controller_port_mapping.find(0);
+    if (pad != m_controller_port_mapping.end() && !(used && std::string(used) == "keyboard")) {
+      use_controller_prompts(m_available_controllers.at(pad->second)->instance_id());
+    }
+    refresh_prompts();
   }
 }
 
@@ -199,6 +208,8 @@ void InputManager::process_sdl_event(const SDL_Event& event) {
     refresh_device_list();
   }
 
+  note_device(event);
+
   // Keyboard commands can change display modes. Run these callbacks outside
   // the pad lock. Keyboard state itself is written in poll_keyboard_data().
   if (m_data.find(m_keyboard_and_mouse_port) != m_data.end()) {
@@ -206,7 +217,9 @@ void InputManager::process_sdl_event(const SDL_Event& event) {
                              m_waiting_for_bind);
   }
   const std::lock_guard<std::mutex> lock(m_pad_mutex);
-  if (m_data.find(m_keyboard_and_mouse_port) != m_data.end()) {
+  if (m_menu_active && !m_waiting_for_bind) {
+    handle_menu_mouse(event);
+  } else if (m_data.find(m_keyboard_and_mouse_port) != m_data.end()) {
     m_mouse.process_event(event, m_command_binds, m_data.at(m_keyboard_and_mouse_port),
                           m_waiting_for_bind);
   }
@@ -231,7 +244,7 @@ void InputManager::process_sdl_event(const SDL_Event& event) {
 
   // Adjust mouse cursor visibility
   if (m_auto_hide_mouse) {
-    if (event.type == SDL_EVENT_MOUSE_MOTION && !m_mouse.is_camera_being_controlled()) {
+    if (event.type == SDL_EVENT_MOUSE_MOTION && (m_menu_active || !m_mouse.is_camera_being_controlled())) {
       hide_cursor(false);
     } else if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
       hide_cursor(true);
@@ -259,6 +272,16 @@ void InputManager::clear_keyboard_actions() {
 
 void InputManager::poll_mouse_data() {
   const std::lock_guard<std::mutex> lock(m_pad_mutex);
+  if (m_menu_active) {
+    return;
+  }
+  if (m_wait_for_mouse_up) {
+    // A click that closes a menu must not also punch or spin.
+    m_wait_for_mouse_up = SDL_GetMouseState(nullptr, nullptr) != 0;
+    if (m_wait_for_mouse_up) {
+      return;
+    }
+  }
   if (m_mouse_enabled && m_skip_polling_for_n_frames <= 0 && !m_waiting_for_bind) {
     if (m_data.find(m_keyboard_and_mouse_port) != m_data.end()) {
       m_mouse.poll_state(m_data.at(m_keyboard_and_mouse_port));
@@ -275,7 +298,186 @@ void InputManager::clear_mouse_actions() {
   }
 }
 
+void InputManager::use_controller_prompts(SDL_JoystickID id) {
+  m_prompt_controller = id;
+  switch (SDL_GetGamepadTypeForID(id)) {
+    case SDL_GAMEPAD_TYPE_PS3:
+    case SDL_GAMEPAD_TYPE_PS4:
+    case SDL_GAMEPAD_TYPE_PS5:
+      m_prompt_style = input_prompts::Style::PLAYSTATION;
+      break;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+      m_prompt_style = input_prompts::Style::NINTENDO;
+      break;
+    default:
+      m_prompt_style = input_prompts::Style::XBOX;
+      break;
+  }
+}
+
+void InputManager::note_device(const SDL_Event& event) {
+  // A worn stick can rest this far from its middle, and a bumped desk can move the mouse a little.
+  constexpr int AXIS_USED = 12000;
+  constexpr float MOUSE_USED = 40;
+  constexpr u64 MOUSE_WINDOW_NS = 300'000'000;
+
+  const std::lock_guard<std::mutex> lock(m_pad_mutex);
+  const auto is_players = [&](SDL_JoystickID id) {
+    const auto pad = m_controller_port_mapping.find(0);
+    return pad != m_controller_port_mapping.end() &&
+           pad->second < (int)m_available_controllers.size() &&
+           m_available_controllers.at(pad->second)->instance_id() == id;
+  };
+  switch (event.type) {
+    case SDL_EVENT_KEY_DOWN:
+      if (is_keyboard_enabled() && !event.key.repeat) {
+        m_prompt_style = input_prompts::Style::KEYBOARD;
+      }
+      break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+      if (m_mouse_enabled) {
+        m_prompt_style = input_prompts::Style::KEYBOARD;
+      }
+      break;
+    case SDL_EVENT_MOUSE_MOTION:
+      if (m_mouse_enabled && (m_menu_active || m_mouse.is_camera_being_controlled())) {
+        const u64 now = SDL_GetTicksNS();
+        if (now - m_mouse_travel_since > MOUSE_WINDOW_NS) {
+          m_mouse_travel_since = now;
+          m_mouse_travel = 0;
+        }
+        m_mouse_travel += std::abs(event.motion.xrel) + std::abs(event.motion.yrel);
+        if (m_mouse_travel > MOUSE_USED) {
+          m_prompt_style = input_prompts::Style::KEYBOARD;
+        }
+      }
+      break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+      if (is_players(event.gbutton.which)) {
+        use_controller_prompts(event.gbutton.which);
+      }
+      break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+      if (std::abs(int(event.gaxis.value)) > AXIS_USED && is_players(event.gaxis.which)) {
+        use_controller_prompts(event.gaxis.which);
+      }
+      break;
+    case SDL_EVENT_GAMEPAD_REMOVED:
+      if (event.gdevice.which == m_prompt_controller) {
+        m_prompt_style = input_prompts::Style::KEYBOARD;
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+void InputManager::refresh_prompts() {
+  using input_prompts::Style;
+  input_prompts::Device device;
+  device.style = m_prompt_style;
+  device.mouse_buttons = m_mouse_enabled;
+  device.mouse_look = m_mouse.is_camera_being_controlled();
+  const InputBindingGroups* controller = nullptr;
+  const std::lock_guard<std::mutex> lock(m_pad_mutex);
+  if (m_prompt_style != Style::KEYBOARD) {
+    if (auto* pad = SDL_GetGamepadFromID(m_prompt_controller)) {
+      device.type = SDL_GetGamepadType(pad);
+      device.face = [pad](SDL_GamepadButton button) { return SDL_GetGamepadButtonLabel(pad, button); };
+    }
+    for (const auto& pad : m_available_controllers) {
+      const auto binds = m_settings->controller_binds.find(pad->get_guid());
+      if (pad->instance_id() == m_prompt_controller && binds != m_settings->controller_binds.end()) {
+        controller = &binds->second;
+      }
+    }
+  }
+  input_prompts::publish(input_prompts::read_bindings(device, controller,
+                                                      m_settings->keyboard_binds,
+                                                      m_settings->mouse_binds));
+}
+
+std::pair<float, float> InputManager::take_mouse_look() {
+  const std::lock_guard<std::mutex> lock(m_pad_mutex);
+  return m_mouse.take_look();
+}
+
+// SDL coordinates are in window units. The game is centered in a pixel viewport,
+// which can be smaller than the framebuffer on a letterboxed display.
+void InputManager::handle_menu_mouse(const SDL_Event& event) {
+  if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+    m_pointer = {};
+    return;
+  }
+  if ((ImGui::GetCurrentContext() && ImGui::GetIO().WantCaptureMouse) ||
+      m_skip_polling_for_n_frames > 0 || m_pointer.button) {
+    return;
+  }
+  if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+    m_pointer.wheel = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
+    return;
+  }
+  const bool motion = event.type == SDL_EVENT_MOUSE_MOTION;
+  if (!motion && (event.type != SDL_EVENT_MOUSE_BUTTON_DOWN ||
+                  (event.button.button != SDL_BUTTON_LEFT && event.button.button != SDL_BUTTON_RIGHT))) {
+    return;
+  }
+  int w, h, pw, ph;
+  const int dw = Gfx::g_global_settings.lbox_w, dh = Gfx::g_global_settings.lbox_h;
+  if (!SDL_GetWindowSize(m_window, &w, &h) || !SDL_GetWindowSizeInPixels(m_window, &pw, &ph) ||
+      w <= 0 || h <= 0 || dw <= 0 || dh <= 0) {
+    return;
+  }
+  const float x = (motion ? event.motion.x : event.button.x) * pw / w - (pw - dw) / 2;
+  const float y = (motion ? event.motion.y : event.button.y) * ph / h - (ph - dh) / 2;
+  if (x < 0 || x >= dw || y < 0 || y >= dh) {
+    m_pointer = {};
+    return;
+  }
+  m_pointer.x = x / dw;
+  m_pointer.y = y / dh;
+  m_pointer.moved = true;
+  if (!motion) {
+    m_pointer.button = event.button.button == SDL_BUTTON_LEFT ? 1 : -1;
+    hide_cursor(false);
+  }
+}
+
+void InputManager::read_menu_pointer(bool active, float* out) {
+  const std::lock_guard<std::mutex> lock(m_pad_mutex);
+  m_menu_requested = active;
+  // Only deliver fresh motion, so a stationary pointer cannot undo keyboard navigation.
+  if (active && m_menu_active && m_pointer.moved) {
+    out[0] = m_pointer.x * 512.f;
+    out[1] = m_pointer.y * 224.f;
+    out[2] = float(m_pointer.button);
+  }
+  if (active && m_menu_active) {
+    out[3] = m_pointer.wheel;
+  }
+  m_pointer = {};
+}
+
 void InputManager::finish_polling() {
+  {
+    const std::lock_guard<std::mutex> lock(m_pad_mutex);
+    const bool active = m_menu_requested && m_mouse_enabled;
+    if (m_menu_active != active) {
+      m_menu_active = active;
+      m_pointer = {};
+      if (auto it = m_data.find(m_keyboard_and_mouse_port); it != m_data.end()) {
+        m_mouse.clear_actions(it->second);
+      }
+      m_mouse.take_look();
+      m_mouse.enable_relative_mode(!active && m_mouse.is_camera_being_controlled());
+      m_wait_for_mouse_up = !active;
+      hide_cursor(!active && m_auto_hide_mouse);
+    }
+  }
+  refresh_prompts();
   m_skip_polling_for_n_frames--;
   if (m_skip_polling_for_n_frames < 0) {
     m_skip_polling_for_n_frames = 0;
@@ -582,6 +784,9 @@ void InputManager::update_mouse_options(const bool enabled,
   }
   // Switch relevant flags over related to the mouse
   m_mouse.enable_camera_control(enabled && control_camera);
+  if (m_menu_active) {
+    m_mouse.enable_relative_mode(false);
+  }
   m_mouse.enable_movement_control(enabled && control_movement);
 }
 
@@ -614,6 +819,11 @@ void InputManager::set_wait_for_bind(const InputDeviceType device_type,
     m_waiting_for_bind->keyboard_confirmation_binds.insert(
         m_waiting_for_bind->keyboard_confirmation_binds.end(), keyboard_circle_binds.begin(),
         keyboard_circle_binds.end());
+    // Enter confirms in menus whatever it is bound to, so letting go of it must not bind it.
+    for (const u32 key : {SDLK_RETURN, SDLK_KP_ENTER}) {
+      m_waiting_for_bind->keyboard_confirmation_binds.push_back(
+          InputBindingInfo(InputBinding(PadData::CIRCLE), InputDeviceType::KEYBOARD, key, false));
+    }
     if (m_controller_port_mapping.find(0) != m_controller_port_mapping.end() &&
         m_controller_port_mapping.at(0) < (int)m_available_controllers.size() &&
         m_settings->controller_binds.find(
@@ -741,6 +951,11 @@ void InputManager::set_auto_hide_mouse(const bool auto_hide_mouse) {
 
 void InputManager::clear_inputs_locked() {
   // Reset inputs as this device won't be able to be read from again!
+  // Forget held keys first. Letting go of one after its stick was centered would push the stick
+  // the other way, for good.
+  if (m_data.find(m_keyboard_and_mouse_port) != m_data.end()) {
+    m_keyboard.clear_actions(m_data.at(m_keyboard_and_mouse_port));
+  }
   for (auto& [port, data] : m_data) {
     data->clear();
   }

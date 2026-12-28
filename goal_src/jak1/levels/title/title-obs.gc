@@ -649,8 +649,15 @@
   :trans
     (behavior ()
       (hide-hud-quick)
+      ;; og:preserve-this added for pc port. Either Enter key opens the menu.
+      (when (not *progress-process*)
+        (set! *menu-pointer-active?* #t)
+        (set! *stick-as-dpad?* #t)
+        (set! *menu-confirm-button* (pad-buttons start))
+        (set! *menu-back-button* (pad-buttons start)))
       ;; og:preserve-this PAL patch here
-      (when (cpad-pressed? 0 start)
+      (when (or (cpad-pressed? 0 start)
+                (and (not *progress-process*) (> (-> *menu-pointer* z) 0.0)))
         (set-setting! 'allow-progress #t 0.0 0)
         (apply-settings *setting-control*)
         (activate-progress *dproc* (progress-screen title))

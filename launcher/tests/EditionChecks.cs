@@ -147,6 +147,12 @@ internal static class EditionChecks
             ("Prepare_RequiresRuntimeDllsWithAnyFfmpegVersion", TestPrepareRequiresRuntimeDlls),
             ("Prepare_SeedsKeyboardOnAndDiscordOff", TestPrepareSeedsKeyboardOnAndDiscordOff),
             ("Prepare_RejectsMalformedJsonBeforeWriting", TestPrepareRejectsMalformedJson),
+            ("Controls_NewProfile", TestControlsNewProfile),
+            ("Controls_AssignSwapAndClear", TestControlsAssignSwapAndClear),
+            ("Controls_KeepTheRestOfTheFile", TestControlsKeepTheRestOfTheFile),
+            ("Controls_DamagedFilesAreLeftAlone", TestControlsDamagedFiles),
+            ("Controls_KeyCodes", TestControlsKeyCodes),
+            ("Mouse_SettingsPerProfile", TestMouseSettings),
             ("Save_KeepsFpsAheadOfEnabledVsync", TestSaveKeepsFpsAheadOfVsync),
             ("Constructor_RelativeRootAndBlankRoot", TestRelativeRootAndBlankRoot),
             ("Debug_CheckpointsMatchTheCampaign", TestDebugCheckpointsMatchTheCampaign),
@@ -942,6 +948,200 @@ internal static class EditionChecks
             AssertBytesEqual(original, File.ReadAllBytes(path), context);
             AssertEqual(1, Directory.GetFiles(Path.GetDirectoryName(path)!).Length, $"{context} must not write other files; count");
         }
+    }
+
+    private static GameAction ActionNamed(Controls controls, string name) => controls.Actions.Single(action => action.Name == name);
+
+    private static void AssertControl(string expected, Controls controls, string action, Device device) =>
+        AssertEqual(expected, controls.Describe(ActionNamed(controls, action), device) ?? "-", $"{action}, {device}");
+
+    private static void TestControlsNewProfile(string caseDir)
+    {
+        string root = Path.Combine(caseDir, "proj");
+        Directory.CreateDirectory(root);
+        var store = new EditionStore(root);
+        var controls = store.ReadControls(Edition.Faithful);
+        foreach (var action in controls.Actions)
+        foreach (var device in new[] { Device.Keyboard, Device.Controller }.Where(device => Controls.CanAssign(action, device)))
+            AssertTrue(controls.Describe(action, device) is not null, $"{action.Name} needs a default for {device}.");
+        AssertControl("W", controls, "Move forward", Device.Keyboard);
+        AssertControl("J", controls, "Camera left", Device.Keyboard);
+        AssertControl("L", controls, "Camera right", Device.Keyboard);
+        AssertControl("Enter / Esc", controls, "Pause menu", Device.Keyboard);
+        AssertControl("Left click", controls, "Spin / Confirm", Device.Mouse);
+        AssertControl("Right click", controls, "Punch / Back", Device.Mouse);
+        AssertControl("A", controls, "Jump / Confirm", Device.Controller);
+        AssertControl("LT", controls, "Show items", Device.Controller);
+        AssertEqual("Cross", controls.Describe(ActionNamed(controls, "Jump / Confirm"), Device.Controller, "playstation"), "PlayStation name");
+
+        // The Original camera reverses the stick, so the same keys look the other way.
+        store.Save(Edition.Faithful, store.Read(Edition.Faithful) with { InvertCameraX = true });
+        AssertControl("L", store.ReadControls(Edition.Faithful), "Camera left", Device.Keyboard);
+
+        store.SaveControls(Edition.Faithful, controls);
+        AssertTrue(!File.Exists(JsonFilePath(store, Edition.Faithful, "input-settings.json")), "Unchanged controls must not write a file.");
+        controls.Assign(ActionNamed(controls, "Look around / Back"), Device.Keyboard, 'v');
+        store.SaveControls(Edition.Faithful, controls);
+        using var json = JsonDocument.Parse(File.ReadAllBytes(JsonFilePath(store, Edition.Faithful, "input-settings.json")));
+        AssertTrue(json.RootElement.GetProperty("keyboard_enabled").GetBoolean(), "A new file must keep the keyboard on.");
+    }
+
+    private static void TestControlsAssignSwapAndClear(string caseDir)
+    {
+        string root = Path.Combine(caseDir, "proj");
+        Directory.CreateDirectory(root);
+        var store = new EditionStore(root);
+        var controls = store.ReadControls(Edition.Faithful);
+        void Assign(string action, Device device, int code, bool trigger = false) =>
+            controls.Assign(ActionNamed(controls, action), device, code, trigger);
+
+        Assign("Jump / Confirm", Device.Keyboard, 'x');          // A free key.
+        Assign("Spin / Confirm", Device.Keyboard, 'f');          // Punch had it, so they swap.
+        Assign("Crouch / Roll", Device.Keyboard, 'w');           // Move forward had it.
+        Assign("Punch / Back", Device.Keyboard, Keys.Escape);    // Pause keeps its other key.
+        Assign("Jump / Confirm", Device.Mouse, 1);               // Jump had no mouse button to give back.
+        Assign("Jump / Confirm", Device.Controller, 5, true);    // A trigger and a button.
+        Assign("Freeze game", Device.Controller, 4);             // Already its own.
+        for (int pass = 0; pass < 2; pass++)
+        {
+            AssertControl("X", controls, "Jump / Confirm", Device.Keyboard);
+            AssertControl("F", controls, "Spin / Confirm", Device.Keyboard);
+            AssertControl("Esc", controls, "Punch / Back", Device.Keyboard);
+            AssertControl("Enter", controls, "Pause menu", Device.Keyboard);
+            AssertControl("W", controls, "Crouch / Roll", Device.Keyboard);
+            AssertControl("Q", controls, "Move forward", Device.Keyboard);
+            AssertControl("Left click", controls, "Jump / Confirm", Device.Mouse);
+            AssertControl("-", controls, "Spin / Confirm", Device.Mouse);
+            AssertControl("RT", controls, "Jump / Confirm", Device.Controller);
+            AssertControl("A", controls, "Show items 2", Device.Controller);
+            AssertControl("View", controls, "Freeze game", Device.Controller);
+            store.SaveControls(Edition.Faithful, controls);
+            controls = store.ReadControls(Edition.Faithful);
+        }
+
+        // Repeated swaps never leave a key or button on two actions.
+        var random = new Random(5);
+        int[] keys = ['w', 'a', 'x', ' ', 'f', Keys.Up, Keys.Escape, '\r', 'q'];
+        for (int i = 0; i < 500; i++)
+        {
+            controls.Assign(controls.Actions[random.Next(controls.Actions.Count)], Device.Keyboard, keys[random.Next(keys.Length)]);
+            var names = controls.Actions.Select(action => controls.Describe(action, Device.Keyboard)).ToArray();
+            AssertTrue(names.All(name => name is not null), "Every action needs a key after a swap.");
+            var used = names.SelectMany(name => name!.Split(" / ")).ToArray();
+            AssertEqual(used.Length, used.Distinct().Count(), "Keys used twice");
+        }
+
+        controls.Clear(ActionNamed(controls, "Jump / Confirm"), Device.Mouse);
+        AssertControl("-", controls, "Jump / Confirm", Device.Mouse);
+        controls.Reset();
+        AssertControl("Space", controls, "Jump / Confirm", Device.Keyboard);
+        AssertControl("Left click", controls, "Spin / Confirm", Device.Mouse);
+        AssertControl("A", controls, "Jump / Confirm", Device.Controller);
+    }
+
+    private static void TestControlsKeepTheRestOfTheFile(string caseDir)
+    {
+        string root = Path.Combine(caseDir, "proj");
+        Directory.CreateDirectory(root);
+        var store = new EditionStore(root);
+        string file = JsonFilePath(store, Edition.Faithful, "input-settings.json");
+        const string Stick = """[[0,[{"minimum_in_range":false,"modifiers":{},"pad_data_index":2}]]]""";
+        string Pad(int jump) => $$$"""{"analog_axii":{{{Stick}}},"button_axii":[],"buttons":[[{{{jump}}},[{"minimum_in_range":false,"modifiers":{},"pad_data_index":14}]]],"device_type":0}""";
+        WriteUtf8NoBom(file, $$$"""
+            { // The game allows comments.
+              "axis_scale": 1.25, "keyboard_enabled": false, "from_a_later_version": [1, 2],
+              "last_selected_controller_guid": "bbb", "controller_port_mapping": {"aaa": 0, "bbb": 0},
+              "controller_binds": {"aaa": {{{Pad(1)}}}, "bbb": {{{Pad(3)}}}},
+              "keyboard_binds": {"analog_axii": [], "button_axii": [], "device_type": 1,
+                "buttons": [[4294967295,[{"minimum_in_range":false,"modifiers":{},"pad_data_index":0}]],
+                            [101,[{"minimum_in_range":false,"modifiers":{"need_shift":true},"pad_data_index":14}]]]}
+            }
+            """);
+        var controls = store.ReadControls(Edition.Faithful);
+        AssertControl("Shift + E", controls, "Jump / Confirm", Device.Keyboard);
+        AssertControl("Y", controls, "Jump / Confirm", Device.Controller);
+
+        controls.Assign(ActionNamed(controls, "Jump / Confirm"), Device.Controller, 2);
+        store.SaveControls(Edition.Faithful, controls);
+        using var json = JsonDocument.Parse(File.ReadAllBytes(file));
+        var saved = json.RootElement;
+        AssertEqual(1.25, saved.GetProperty("axis_scale").GetDouble(), "Axis scale");
+        AssertTrue(!saved.GetProperty("keyboard_enabled").GetBoolean(), "Keyboard choice");
+        AssertEqual(2, saved.GetProperty("from_a_later_version").GetArrayLength(), "Unknown key");
+        AssertEqual(4294967295u, saved.GetProperty("keyboard_binds").GetProperty("buttons")[0][0].GetUInt32(), "Untouched keyboard");
+        foreach (var layout in new[]
+                 {
+                     saved.GetProperty("controller_default_binds"), saved.GetProperty("controller_binds").GetProperty("aaa"),
+                     saved.GetProperty("controller_binds").GetProperty("bbb"),
+                 })
+            AssertEqual(2, layout.GetProperty("buttons")[0][0].GetInt32(), "Every controller gets the layout");
+        AssertEqual(2, saved.GetProperty("controller_binds").GetProperty("bbb").GetProperty("analog_axii")[0][1][0]
+            .GetProperty("pad_data_index").GetInt32(), "Sticks stay as they were");
+        AssertTrue(!File.Exists(JsonFilePath(store, Edition.Reimagined, "input-settings.json")), "The other edition keeps its own controls.");
+    }
+
+    private static void TestControlsDamagedFiles(string caseDir)
+    {
+        string[] damaged =
+        [
+            "{", "[]", """{"keyboard_binds": 3}""", """{"keyboard_binds": {"buttons": [[1]]}}""",
+            """{"mouse_binds": {"buttons": [["a", []]]}}""", """{"controller_binds": {"a": {"buttons": [[1, [{}]]]}}}""",
+        ];
+        for (int i = 0; i < damaged.Length; i++)
+        {
+            string root = Path.Combine(caseDir, $"proj-{i}");
+            Directory.CreateDirectory(root);
+            var store = new EditionStore(root);
+            string file = JsonFilePath(store, Edition.Faithful, "input-settings.json");
+            WriteUtf8NoBom(file, damaged[i]);
+            AssertThrows<InvalidDataException>(() => store.ReadControls(Edition.Faithful), damaged[i]);
+            AssertEqual(damaged[i], File.ReadAllText(file), "Damaged file");
+        }
+    }
+
+    private static void TestControlsKeyCodes(string caseDir)
+    {
+        // Values from SDL_keycode.h. The second number is the Windows virtual key.
+        foreach (var (name, key, code) in new[]
+                 {
+                     ("A", 0x41, 0x61), ("5", 0x35, 0x35), ("Space", 0x20, 0x20), ("Delete", 0x2E, 0x7F), ("F1", 0x70, 0x4000003A),
+                     ("F12", 0x7B, 0x40000045), ("F13", 0x7C, 0x40000068), ("Up", 0x26, 0x40000052), ("Right", 0x27, 0x4000004F),
+                     ("Num 1", 0x61, 0x40000059), ("Num 9", 0x69, 0x40000061), ("Num 0", 0x60, 0x40000062), ("Num +", 0x6B, 0x40000057),
+                     ("Left Shift", 0xA0, 0x400000E1), ("Right Alt", 0xA5, 0x400000E6), ("Caps Lock", 0x14, 0x40000039),
+                     ("Page Down", 0x22, 0x4000004E), ("Comma", 0xBC, 0x2C),
+                 })
+        {
+            AssertEqual<int?>(code, Keys.FromVirtualKey(key, _ => ','), $"Code for {name}");
+            AssertEqual(name, Keys.Name(code), $"Name for {name}");
+        }
+        AssertEqual<int?>(null, Keys.FromVirtualKey(0x5B, _ => 0), "The Windows key");
+        AssertEqual<int?>(null, Keys.FromVirtualKey(0xBA, _ => 0), "A key that types nothing");
+        AssertEqual<int?>('^', Keys.FromVirtualKey(0xDC, _ => unchecked((int)0x8000005E)), "A dead key");
+    }
+
+    private static void TestMouseSettings(string caseDir)
+    {
+        string root = Path.Combine(caseDir, "proj");
+        Directory.CreateDirectory(root);
+        var store = new EditionStore(root);
+        var fresh = store.Read(Edition.Faithful);
+        AssertTrue(fresh is { Mouse: true, MouseCamera: true, InvertCameraX: false, MouseX: 15, MouseY: 10 }, $"New profile: {fresh}");
+        store.Save(Edition.Faithful, fresh);
+        string file = SettingsFilePath(store, Edition.Faithful);
+        ValidateGoalSettingsFile(file, allowUnknownKeys: false, fresh, requireAllManagedKeysPresent: true);
+        AssertTrue(!File.ReadAllText(file).Contains("mouse-", StringComparison.Ordinal), "The game's own mouse defaults are not written");
+
+        // Profiles from before this page keep the mouse off. Their negative speed is the same speed.
+        const string Old = "(settings #x1000A00040000\n  (fps 120)\n  (mouse-enabled? #f)\n  (mouse-camera? #f)\n  (mouse-xsens -15.0000)\n  (mouse-ysens 10.0000)\n  )\n";
+        WriteUtf8NoBom(file, Old);
+        var old = store.Read(Edition.Faithful);
+        AssertTrue(old is { Mouse: false, MouseCamera: false, MouseX: 15 }, $"Old profile: {old}");
+        store.Save(Edition.Faithful, old with { Mouse = true, MouseCamera = true, MouseX = 22.5f });
+        AssertTrue(File.ReadAllText(file).Contains("(mouse-xsens 22.5000)", StringComparison.Ordinal), "Changed speed");
+        AssertTrue(store.Read(Edition.Faithful) is { Mouse: true, MouseCamera: true, MouseX: 22.5f, MouseY: 10 }, "Changed mouse");
+        WriteUtf8NoBom(file, Old.Replace("-15.0000", "0.0000", StringComparison.Ordinal));
+        AssertTrue(store.Read(Edition.Faithful) is { MouseX: 15 }, "A saved speed of 0 is repaired");
+        AssertThrows<ArgumentException>(() => store.Save(Edition.Faithful, old with { MouseX = float.NaN }), "Mouse speed that isn't a number");
     }
 
     private static void TestSaveKeepsFpsAheadOfVsync(string caseDir)

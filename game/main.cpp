@@ -30,6 +30,7 @@
 #include "game/external/rejak_debug.h"
 #include "graphics/gfx.h"
 #include "graphics/gfx_test.h"
+#include "system/hid/controller_listener.h"
 
 #include "third-party/CLI11.hpp"
 
@@ -112,6 +113,7 @@ int main(int argc, char** argv) {
   bool verbose_logging = false;
   bool disable_avx2 = false;
   bool disable_display = false;
+  bool listen_for_controllers = false;
   bool enable_profiling = false;
   bool enable_portable = false;
   bool disable_save_location_override = false;
@@ -132,6 +134,8 @@ int main(int argc, char** argv) {
       "Specify port number for listener connection (default is 8112 for Jak 1 and 8113 for Jak 2)");
   app.add_flag("--no-avx2", disable_avx2, "Disable AVX2 for testing");
   app.add_flag("--no-display", disable_display, "Disable video display");
+  app.add_flag("--listen-controllers", listen_for_controllers,
+               "Print gamepad presses until stdin closes, without starting the game");
   app.add_flag("--reimagined-terrain", Gfx::g_global_settings.reimagined_terrain,
                "Enable the Reimagined terrain detail prototype for Jak 1");
   auto* debug_mode = app.add_option("--rejak-debug", debug_checkpoint,
@@ -206,6 +210,20 @@ int main(int argc, char** argv) {
     user_config_dir_override = root / ".rejak-player";
     game_args = {"-boot", "-fakeiso"};
   }
+#endif
+
+  if (listen_for_controllers) {
+    if (!file_util::setup_project_path(project_path_override.empty()
+                                           ? std::nullopt
+                                           : std::make_optional(project_path_override))) {
+      return 1;
+    }
+    return listen_to_controllers();
+  }
+
+#ifdef REJAK_DESKTOP
+  // Alt+Tab would open it over the game.
+  Gfx::g_global_settings.developer_overlay = debug_mode->count() > 0;
 #endif
 
   // Log the version the game is compiled against so we don't have to guess

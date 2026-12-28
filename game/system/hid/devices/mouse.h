@@ -44,6 +44,8 @@ class MouseDevice : public InputDevice {
   MouseButtonStatus get_mouse_button_status() const { return m_button_status; }
   void set_camera_sens(const float xsens, const float ysens);
   bool is_camera_being_controlled() { return m_control_camera; }
+  /// Movement since the last call, in degrees to turn the camera. Right and down are positive.
+  std::pair<float, float> take_look();
 
  private:
   SDL_Window* m_window;
@@ -58,6 +60,9 @@ class MouseDevice : public InputDevice {
   bool m_control_movement = false;
   float m_xsens = -15.0;
   float m_ysens = 10.0;
+  /// Jak 1's camera follows the mouse itself. The other games are given a right stick instead.
+  float m_look_x = 0.0;
+  float m_look_y = 0.0;
 
   // Tracking motion
   int m_last_xcoord = 0;

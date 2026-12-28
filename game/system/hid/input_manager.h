@@ -16,6 +16,7 @@
 #include "devices/mouse.h"
 #include "game/settings/settings.h"
 #include "game/system/hid/input_bindings.h"
+#include "game/system/hid/input_prompts.h"
 
 /// Central class that:
 /// - keeps track of available input devices
@@ -67,6 +68,9 @@ class InputManager {
   /// should call it.
   std::optional<PadSnapshot> read_pad(int port);
   std::pair<int, int> get_mouse_pos() const { return m_mouse.get_mouse_pos(); }
+  /// How far to turn the camera for the mouse movement since the last call, in degrees.
+  std::pair<float, float> take_mouse_look();
+  void read_menu_pointer(bool active, float* out);
   MouseDevice::MouseButtonStatus get_mouse_button_status() const {
     return m_mouse.get_mouse_button_status();
   }
@@ -180,6 +184,16 @@ class InputManager {
   CommandBindingGroups m_command_binds;
 
   bool m_mouse_enabled = false;
+  bool m_menu_requested = false;
+  bool m_menu_active = false;
+  bool m_wait_for_mouse_up = false;
+  struct MenuPointer {
+    float x = 0, y = 0;
+    bool moved = false;
+    int button = 0;
+    float wheel = 0;
+  } m_pointer;
+  void handle_menu_mouse(const SDL_Event& event);
   int m_skip_polling_for_n_frames = 0;
   bool m_auto_hide_mouse = true;
   bool m_mouse_currently_hidden = false;
@@ -190,6 +204,17 @@ class InputManager {
   ///
   /// The game will poll for the status of this flag to know if a bind has been assigned
   std::optional<InputBindAssignmentMeta> m_waiting_for_bind = std::nullopt;
+
+  /// What the player used last. Button prompts follow it.
+  input_prompts::Style m_prompt_style = input_prompts::Style::KEYBOARD;
+  SDL_JoystickID m_prompt_controller = 0;
+  float m_mouse_travel = 0;
+  u64 m_mouse_travel_since = 0;
+
+  /// Follow the player when they change to another device.
+  void note_device(const SDL_Event& event);
+  void use_controller_prompts(SDL_JoystickID id);
+  void refresh_prompts();
 
   void refresh_device_list();
   void clear_inputs_locked();

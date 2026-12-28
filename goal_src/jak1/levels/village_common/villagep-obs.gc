@@ -161,6 +161,7 @@
               (s4-0 #f)
               (s3-0 gp-0))
           (loop
+            (set! *stick-as-dpad?* #t) ;; og:preserve-this added for pc port
             (when (zero? s2-0)
               (cond
                 ((cpad-pressed? 0 right)

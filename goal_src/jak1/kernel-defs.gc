@@ -521,6 +521,13 @@
 
 (define-extern pc-set-mouse-camera-sens! (function float float none))
 
+(define-extern pc-read-mouse-look! (function structure none))
+(define-extern pc-read-menu-pointer! (function structure symbol none))
+
+(define-extern pc-prompt-text! (function string string int symbol))
+
+(define-extern pc-prompt-label! (function string int symbol))
+
 (define-extern pc-current-controller-has-led? (function symbol))
 
 (define-extern pc-current-controller-has-rumble? (function symbol))
