@@ -186,7 +186,7 @@
         ((= (-> (the-as basic s3-0) type) death-info)
          (let ((v1-67 (-> this process draw)))
            (let ((a1-42 (-> (the-as death-info s3-0) vertex-skip))
-                 ;; Keep the fractional tick when converting a duration back to frames at 120 Hz.
+                 ;; og:preserve-this Keep the fractional tick when converting a duration back to frames at 120 Hz.
                  (a0-55 (let ((duration (-> (the-as death-info s3-0) timer)))
                           (max 2 (if (= (-> *display* time-factor) 2.5)
                                      (the-as int (/ (* duration 2) 5))

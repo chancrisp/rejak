@@ -233,9 +233,6 @@ static void install_method(GoalType* type, unsigned index, uint32_t method) {
   }
 }
 
-// Portable boundary for the assembly in gkernel.gc. Each main thread owns
-// stable Wasm frames while suspended. The thread PC identifies the saved
-// continuation in linear memory, never a native return address.
 // Byte offsets from a tagged basic pointer (gkernel-h.gc). Keep these
 // separate from the small scheduler fixture's word indices in runtime.h.
 enum {
@@ -256,6 +253,10 @@ enum {
   SLOT_DEACTIVATE = 10,
   SLOT_GET_PROCESS = 14
 };
+
+// Portable boundary for the assembly in gkernel.gc. Each main thread owns
+// stable Wasm frames while suspended. The thread PC identifies the saved
+// continuation in linear memory, never a native return address.
 static uint32_t threads[MAX_PROCESSES];
 
 static Process* process_for_thread(uint32_t thread) {
@@ -545,13 +546,13 @@ static int initialize_objects(unsigned len) {
 #endif
   for (unsigned i = 0; i < SYMBOL_COUNT; ++i) {
     symbols.cells[i].type = VALUE(SYM_SYMBOL);
-    unsigned len = 0;
-    while (names[i][len])
-      ++len;
-    uint32_t str = kernel_new(0, VALUE(SYM_STRING), 8 + len + 1);
+    unsigned length = 0;
+    while (names[i][length])
+      ++length;
+    uint32_t str = kernel_new(0, VALUE(SYM_STRING), 8 + length + 1);
     CHECK(str);
-    store(str, 4, len);
-    for (unsigned j = 0; j < len; ++j)
+    store(str, 4, length);
+    for (unsigned j = 0; j < length; ++j)
       store(str + 4 + j, 1, names[i][j]);
     symbols.strings[i].value = str;
   }

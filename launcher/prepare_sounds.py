@@ -78,27 +78,16 @@ def ps1_note2pitch(center_note: int, center_fine: int, note: int = 60, fine: int
 def load_spu_interp_table(root: Path) -> list[tuple[int, int, int, int]]:
     """Load the exact 256x4 SPU2 Gaussian interpolation table from game/sound/common/interp_table.inc."""
     path = root / "game/sound/common/interp_table.inc"
-    if path.is_file():
-        text = path.read_text(encoding="ascii")
-        rows = [
-            tuple(int(v, 0) for v in m.split(","))
-            for m in re.findall(
-                r"\{\s*(-?0x[0-9A-Fa-f]+,\s*-?0x[0-9A-Fa-f]+,\s*-?0x[0-9A-Fa-f]+,\s*-?0x[0-9A-Fa-f]+)\s*\}",
-                text,
-            )
-        ]
-        if len(rows) == 256:
-            return rows
-    # Clean Catmull-Rom fallback if run outside a full checkout.
-    table = []
-    for i in range(256):
-        t = i / 256.0
-        w0 = -0.5 * t * (1 - t) * (1 - t)
-        w1 = 1.0 - 2.5 * t * t + 1.5 * t * t * t
-        w2 = 0.5 * t * (1 + 4 * t - 3 * t * t)
-        w3 = -0.5 * t * t * (1 - t)
-        table.append(tuple(round(w * 32768) for w in (w0, w1, w2, w3)))
-    return table
+    rows = [
+        tuple(int(v, 0) for v in m.split(","))
+        for m in re.findall(
+            r"\{\s*(-?0x[0-9A-Fa-f]+,\s*-?0x[0-9A-Fa-f]+,\s*-?0x[0-9A-Fa-f]+,\s*-?0x[0-9A-Fa-f]+)\s*\}",
+            path.read_text(encoding="ascii"),
+        )
+    ]
+    if len(rows) != 256:
+        raise SystemExit(f"Expected 256 rows in {path}, found {len(rows)}")
+    return rows
 
 
 def parse_common_sbk(sbk_path: Path):

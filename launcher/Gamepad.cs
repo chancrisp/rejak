@@ -16,6 +16,11 @@ internal sealed class Gamepad
         public short LeftX, LeftY, RightX, RightY;
     }
 
+    // XINPUT_GAMEPAD button bits. The left stick is folded into the D-pad's.
+    private const int Up = 1, Down = 2, Left = 4, Right = 8, Start = 0x10, Back = 0x20,
+        A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+    private const int StickPush = 17500;
+
     [DllImport("xinput1_4.dll")]
     private static extern uint XInputGetState(uint index, out State state);
 
@@ -52,7 +57,7 @@ internal sealed class Gamepad
             if (!window.IsActive || !window.IsVisible) return;
             bool connected = false;
             int edge = 0;
-            int repeatable = repeatVertical() ? 15 : 12;
+            int repeatable = repeatVertical() ? Up | Down | Left | Right : Left | Right;
             int repeating = 0;
             for (uint i = 0; i < 4; i++)
             {
@@ -63,10 +68,10 @@ internal sealed class Gamepad
                 }
                 connected = true;
                 int held = pad.Buttons;
-                if (pad.LeftX < -17500) held |= 4;
-                if (pad.LeftX > 17500) held |= 8;
-                if (pad.LeftY < -17500) held |= 2;
-                if (pad.LeftY > 17500) held |= 1;
+                if (pad.LeftX < -StickPush) held |= Left;
+                if (pad.LeftX > StickPush) held |= Right;
+                if (pad.LeftY < -StickPush) held |= Down;
+                if (pad.LeftY > StickPush) held |= Up;
                 edge |= held & ~(previous[i] ?? held);
                 previous[i] = held;
                 repeating |= held & repeatable;
@@ -80,15 +85,15 @@ internal sealed class Gamepad
                 edge |= repeating;
                 repeatAt = now + 140;
             }
-            if ((edge & 0x2000) != 0) press(Key.Escape);
-            else if ((edge & 0x1010) != 0) press(Key.Enter);
-            else if ((edge & 0x4000) != 0) press(Key.F1);
-            else if ((edge & 0x8000) != 0) press(Key.F2);
-            else if ((edge & 0x20) != 0) press(Key.F3);
-            else if ((edge & 4) != 0) press(Key.Left);
-            else if ((edge & 8) != 0) press(Key.Right);
-            else if ((edge & 1) != 0) press(Key.Up);
-            else if ((edge & 2) != 0) press(Key.Down);
+            if ((edge & B) != 0) press(Key.Escape);
+            else if ((edge & (A | Start)) != 0) press(Key.Enter);
+            else if ((edge & X) != 0) press(Key.F1);
+            else if ((edge & Y) != 0) press(Key.F2);
+            else if ((edge & Back) != 0) press(Key.F3);
+            else if ((edge & Left) != 0) press(Key.Left);
+            else if ((edge & Right) != 0) press(Key.Right);
+            else if ((edge & Up) != 0) press(Key.Up);
+            else if ((edge & Down) != 0) press(Key.Down);
         }
     }
 }

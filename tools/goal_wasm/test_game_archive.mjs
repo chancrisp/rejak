@@ -172,7 +172,7 @@ test("a consumer failure propagates and stops further reads", async () => {
 
 test("a short or failed read rejects", async () => {
   const short = { size: good.length, slice: (a, b) => new Blob([good]).slice(a, Math.min(b, 420)) };
-  await rejects2(short, /short read at byte 424/);
+  await rejectsRead(short, /short read at byte 424/);
   const file = traced(new Blob([good]));
   const interrupted = {
     size: file.size,
@@ -184,8 +184,8 @@ test("a short or failed read rejects", async () => {
   assert.deepEqual(delivered, [0]);
   assert.deepEqual(file.reads.slice(6), [[128, 144], [208, 238]]);
   const broken = { size: good.length, slice: () => ({ arrayBuffer: () => Promise.reject(new Error("gone")) }) };
-  await rejects2(broken, /gone/);
-  async function rejects2(blob, pattern) {
+  await rejectsRead(broken, /gone/);
+  async function rejectsRead(blob, pattern) {
     let calls = 0;
     await assert.rejects(readGamePrefix(blob, prefix, () => calls++), pattern);
     assert.equal(calls, 0);
@@ -387,7 +387,6 @@ for (const [archive, count] of [["TRA.DGO", 19], ["TIT.DGO", 15], ["GAME.CGO", 3
     t.diagnostic(`${archive}: ${blob.reads.length} reads, ${total} of ${raw.length} bytes, largest ${largest}, ${elapsed.toFixed(1)} ms`);
   });
 }
-
 
 test("bad blob shapes and invalid expected names reject without reads", async () => {
   const slice = () => assert.fail("invalid input must fail before I/O");

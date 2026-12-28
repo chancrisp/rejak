@@ -7,7 +7,6 @@
 #| Names the basic controls at the start of a new game, one at a time, with the key or button the player
    is using. The voices on Geyser Rock explain the moves but never say what to press. |#
 
-;; the last two are the controls that move jak and the camera, see pc-prompt-label!
 (defconstant CONTROL_HINT_COUNT 6)
 
 (deftype control-hints (process)
@@ -30,7 +29,8 @@
        (text-id control-hint-punch)
        (text-id control-hint-crouch)))
 
-;; the pad index of each button
+;; the pad index of each button. 16 and 17 are the controls that move jak and the camera, see
+;; pc-prompt-label!
 (define *control-hint-labels* (new 'static 'array int32 6 16 17 14 13 15 10))
 
 (defun control-hints-wanted? ()

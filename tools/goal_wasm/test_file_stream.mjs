@@ -536,31 +536,21 @@ test("malformed open lengths, seeks, staged windows, and reads are rejected safe
     assert.equal(e.file_read(16), -1, "read at end of non-EOF staged window must fail");
   });
 
-  // Partial-window mid-file read must never fabricate bytes past the staged window.
+  // A read which would run past a mid-file window must fail without advancing.
   withOpen(traBuf.length, () => {
     const winLen = Math.min(64, cap);
     const half = Math.floor(winLen / 2);
     stageSlice(rt, traBuf, 0, winLen);
     assert.equal(e.file_seek(half, SCE_SEEK_SET), half);
-    const got = e.file_read(winLen);
-    assert(got === -1 || got === winLen - half, `unexpected mid-file partial-window read result ${got}`);
-    if (got > 0) {
-      const actual = Buffer.from(rt.bytes().subarray(e.file_data(), e.file_data() + got));
-      assert.equal(Buffer.compare(actual, traBuf.subarray(half, half + got)), 0);
-      assert.equal(e.file_seek(0, SCE_SEEK_CUR), winLen);
-    }
+    assert.equal(e.file_read(winLen), -1, "read past the staged window must fail");
+    assert.equal(e.file_seek(0, SCE_SEEK_CUR), half, "failed read advanced the stream");
   });
 
-  // Over-capacity read request must never return more than file_capacity().
+  // A request larger than file_capacity() must fail without advancing.
   withOpen(traBuf.length, () => {
     stageSlice(rt, traBuf, 0, cap);
-    const got = e.file_read(cap + 1);
-    assert(got === -1 || (got > 0 && got <= cap), `file_read(cap + 1) returned ${got} (cap=${cap})`);
-    if (got > 0) {
-      const actual = Buffer.from(rt.bytes().subarray(e.file_data(), e.file_data() + got));
-      assert.equal(Buffer.compare(actual, traBuf.subarray(0, got)), 0);
-      assert.equal(e.file_seek(0, SCE_SEEK_CUR), got);
-    }
+    assert.equal(e.file_read(cap + 1), -1, "file_read(cap + 1) must fail");
+    assert.equal(e.file_seek(0, SCE_SEEK_CUR), 0, "failed read advanced the stream");
   });
 });
 
@@ -576,8 +566,8 @@ test("reboot resets open streams, memory stays bounded, and dispatch stays healt
 
   // Open stream, read, and dispatch while stream is open.
   assert.notEqual(e.file_open(traBuf.length), 0);
-  const heap0AfterOpen = typeof e.heap_used === "function" ? e.heap_used(0) : null;
-  const heap1AfterOpen = typeof e.heap_used === "function" ? e.heap_used(1) : null;
+  const heap0AfterOpen = e.heap_used(0);
+  const heap1AfterOpen = e.heap_used(1);
 
   stageSlice(rt, traBuf, 0, chunk);
   readAndVerify(rt, traBuf, chunk, 0, chunk);
@@ -593,8 +583,8 @@ test("reboot resets open streams, memory stays bounded, and dispatch stays healt
     assert.equal(e.dispatch(), 0, `dispatch #${i + 1}`);
   }
   assert.equal(e.memory.buffer.byteLength, memBefore, "linear memory grew during file I/O + dispatch");
-  if (heap0AfterOpen !== null) assert.equal(e.heap_used(0), heap0AfterOpen, "global heap grew during file ops/dispatch");
-  if (heap1AfterOpen !== null) assert.equal(e.heap_used(1), heap1AfterOpen, "debug heap grew during file ops/dispatch");
+  assert.equal(e.heap_used(0), heap0AfterOpen, "global heap grew during file ops/dispatch");
+  assert.equal(e.heap_used(1), heap1AfterOpen, "debug heap grew during file ops/dispatch");
 
   // Clean kernel reboot while stream is STILL OPEN must clear the stream.
   rt.copyKernel();
@@ -627,7 +617,7 @@ test("reboot resets open streams, memory stays bounded, and dispatch stays healt
 
   for (let i = 0; i < 3; i++) {
     assert.equal(e.dispatch(), 0, `post-close dispatch #${i + 1}`);
-    if (typeof e.visited === "function") assert.equal(e.visited(), 6);
+    assert.equal(e.visited(), 6);
   }
   assert.equal(e.memory.buffer.byteLength, memBefore, "linear memory grew across reboot recovery");
 });

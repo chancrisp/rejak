@@ -9,7 +9,7 @@
 
 (deftype training-part (part-spawner) ())
 
-;; The butterfly emitter beside the first Blue Eco trail lives in the same
+;; og:preserve-this The butterfly emitter beside the first Blue Eco trail lives in the same
 ;; visibility region as the ledge. Its children retire when that area unloads.
 (defmethod init-from-entity! ((this training-part) (actor entity-actor))
   ;; Older runtimes leave this symbol unbound. Only an explicit #t opts in.

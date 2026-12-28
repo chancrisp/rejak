@@ -522,11 +522,10 @@
     (("keyboard-enabled?") (file-stream-read-symbol file))
     (("mouse-enabled?") (set! (-> obj mouse-enabled?) (file-stream-read-symbol file)))
     (("mouse-camera?") (set! (-> obj mouse-camera?) (file-stream-read-symbol file)))
-    (("mouse-xsens") ;; the sign once undid the horizontal camera setting, which no longer turns the mouse over
+    (("mouse-xsens") ;; older settings files hold a negative speed, or 0
       ;; fabs is a macro that uses its argument twice, so read the number first
       (let ((speed (file-stream-read-float file)))
         (set! speed (fabs speed))
-        ;; a build that got this wrong saved 0
         (set! (-> obj mouse-xsens) (if (< speed 1.0) 15.0 speed))))
     (("mouse-ysens") (set! (-> obj mouse-ysens) (file-stream-read-float file)))
     (("mouse-movement?") (set! (-> obj mouse-movement?) (file-stream-read-symbol file)))

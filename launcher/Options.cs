@@ -5,7 +5,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-
 namespace ReJak.Launcher;
 
 public partial class MainWindow
@@ -33,7 +32,7 @@ public partial class MainWindow
                 Height = 34, Width = 192,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var stepper = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             Button Arrow(int direction)
             {
                 var arrow = new Button
@@ -53,12 +52,11 @@ public partial class MainWindow
             grid.GotKeyboardFocus += (_, _) => Highlight();
             grid.LostKeyboardFocus += (_, _) => Highlight();
             grid.MouseLeftButtonDown += (_, _) => grid.Focus();
-            Highlight();
-            controls.Children.Add(Arrow(-1));
-            controls.Children.Add(value);
-            controls.Children.Add(Arrow(1));
+            stepper.Children.Add(Arrow(-1));
+            stepper.Children.Add(value);
+            stepper.Children.Add(Arrow(1));
             grid.Children.Add(text);
-            grid.Children.Add(controls);
+            grid.Children.Add(stepper);
             rows.Add((grid, value));
             Rows.Children.Add(grid);
         }

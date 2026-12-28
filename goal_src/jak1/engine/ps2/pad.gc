@@ -273,7 +273,7 @@
 ;; og:preserve-this added for pc port
 (define *mouse-look* (new 'global 'vector))
 
-;; Menu coordinates, button edge (+1 left, -1 right) and scroll wheel.
+;; og:preserve-this added for pc port. Menu coordinates, button edge (+1 left, -1 right) and scroll wheel.
 ;; No motion or click this frame gives (-1, -1), leaving keyboard focus alone.
 (define *menu-pointer* (new 'global 'vector))
 (define *menu-pointer-active?* #f)

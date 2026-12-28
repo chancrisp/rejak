@@ -407,7 +407,8 @@ void test_simultaneous_and_platinum_ordering(const fs::path& root) {
   // Interleaved earn() and single next_notification() pops preserve ascending ID priority across
   // both old and new IDs.
   const auto interleave = root / "simultaneous interleave";
-  CHECK_EQ(session(interleave, "pop 38 11 4 pop 0 -1 39 40 38 11 4 2 32 pop pop pop pop 2 4 11 32 38 pop"),
+  CHECK_EQ(session(interleave,
+                   "pop 38 11 4 pop 0 -1 39 40 38 11 4 2 32 pop pop pop pop 2 4 11 32 38 pop"),
            "0 4 2 11 32 38 0");
   const auto dir = trophy_dir(interleave);
   CHECK_EQ(file_count(dir), 5);
@@ -456,11 +457,11 @@ void test_existing_files_and_old_profiles(const fs::path& root) {
   write_file(trophy_file(dir, 1), "");             // interrupted write
   write_file(trophy_file(dir, 2), junk);
   fs::create_directories(trophy_file(dir, 3));
-  write_file(trophy_file(dir, 4), "");             // interrupted write on collectible ID
+  write_file(trophy_file(dir, 4), "");  // interrupted write on collectible ID
   write_file(trophy_file(dir, 7), junk);
   fs::create_directories(trophy_file(dir, 10));
-  write_file(trophy_file(dir, 11), truncated);     // partial write on mission ID
-  write_file(trophy_file(dir, 32), "");            // interrupted write at 32-bit boundary
+  write_file(trophy_file(dir, 11), truncated);  // partial write on mission ID
+  write_file(trophy_file(dir, 32), "");         // interrupted write at 32-bit boundary
   fs::create_directories(trophy_file(dir, 38));
   write_file(trophy_file(dir, 40), "from boundary version");
   write_file(trophy_file(dir, 99), "from a newer version");

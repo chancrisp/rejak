@@ -162,7 +162,7 @@ class DisplayManager {
   void handle_sdl_event(const SDL_Event& event);
   void handle_ee_events();
   void initialize_window_position_from_settings();
-  /// Returns false if the window's display could not be determined
+  /// Updates the window's display, the display list and, if they may have changed, the resolutions
   void refresh_displays();
   /// Forces the next refresh to query the resolutions if this display is the one they describe
   void invalidate_resolutions(SDL_DisplayID display_id);

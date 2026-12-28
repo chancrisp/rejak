@@ -114,7 +114,8 @@ void recover_platinum() noexcept {
     std::lock_guard<std::mutex> lock(g_earn_mutex);
     // An interruption between the final two writes must not require replaying a mission.
     std::error_code ec;
-    const auto status = fs::symlink_status(trophy_dir() / (std::to_string(PLATINUM) + ".trophy"), ec);
+    const auto status =
+        fs::symlink_status(trophy_dir() / (std::to_string(PLATINUM) + ".trophy"), ec);
     if (status.type() == fs::file_type::not_found && collection_complete()) {
       record(PLATINUM);
     }

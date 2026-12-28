@@ -131,7 +131,7 @@ internal static class EditionChecks
         var tests = new (string Name, Action<string> Body)[]
         {
             ("ProfilePaths_AbsoluteDistinctAndReadOnly", TestProfilePathsAbsoluteDistinctAndReadOnly),
-            ("Reimagined_OptionsAreChildOnly", TestReimaginedOptions),
+            ("Reimagined_LaunchFlagsOnlyForReimagined", TestReimaginedLaunchFlags),
             ("Read_ReadOnlyDefaultsAndReasonableValues", TestReadReadOnlyDefaultsAndReasonableValues),
             ("Camera_Settings", TestCameraSettings),
             ("Saturation_PerEditionAndReversible", TestSaturation),
@@ -695,7 +695,8 @@ internal static class EditionChecks
                 EditionSettings readResult = store.Read(Edition.Reimagined);
                 AssertReasonableSettings(readResult, $"Read on malformed case '{label}'");
             }
-            catch (Exception ex) when (ex is not NullReferenceException and not IndexOutOfRangeException and not StackOverflowException)
+            catch (Exception ex) when (ex is not CheckFailureException and not NullReferenceException
+                                           and not IndexOutOfRangeException and not StackOverflowException)
             {
                 // Controlled format/validation error is acceptable.
             }
@@ -727,7 +728,7 @@ internal static class EditionChecks
         }
     }
 
-    private static void TestReimaginedOptions(string caseDir)
+    private static void TestReimaginedLaunchFlags(string caseDir)
     {
         const string flag = "--reimagined-terrain";
         const string gameplay = "-reimagined";

@@ -110,17 +110,7 @@ public sealed class MenuSounds : IDisposable
 
     public MenuSounds(string art)
     {
-        if (string.IsNullOrWhiteSpace(art)) return;
-        string dir;
-        try
-        {
-            dir = Path.Combine(art, "sounds");
-        }
-        catch (ArgumentException ex)
-        {
-            Debug.WriteLine(ex);
-            return;
-        }
+        var dir = Path.Combine(art, "sounds");
         if (!Directory.Exists(dir)) return;
 
         clips[(int)Cue.Move] = LoadWave(Path.Combine(dir, "move.wav"));
@@ -605,8 +595,8 @@ public sealed class MenuSounds : IDisposable
             thread = worker;
         }
 
-        try { wake.Set(); } catch (ObjectDisposedException) { }
-        try { waveEvent.Set(); } catch (ObjectDisposedException) { }
+        wake.Set();
+        waveEvent.Set();
 
         bool joined = thread is null || thread.Join(1000);
         if (joined)

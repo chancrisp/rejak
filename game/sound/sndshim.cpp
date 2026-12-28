@@ -9,7 +9,7 @@
 #include "common/util/FileUtil.h"
 
 #include "989snd/player.h"
-#include "common/ui_sound.h"
+#include "game/sound/common/ui_sound.h"
 
 // Unlike the IOP sound commands, UI notifications arrive from the display thread.
 // Keep the player alive through the handoff, including across in-process restarts.

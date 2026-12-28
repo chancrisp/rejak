@@ -145,6 +145,9 @@ internal static class TrophyChecks
     [STAThread]
     public static void Main()
     {
+        // The art paths below are relative.
+        if (!File.Exists("launcher/TrophyStore.cs"))
+            throw new InvalidOperationException("Run this from the repository root.");
         var root = Path.GetFullPath($"out/trophy-checks-{Guid.NewGuid():N}");
         var store = new EditionStore(Path.Combine(root, "profile tests"));
         var faithful = store.ProfilePath(Edition.Faithful);
@@ -202,17 +205,13 @@ internal static class TrophyChecks
             Directory.CreateDirectory(Path.GetDirectoryName(link)!);
             var target = Path.Combine(reimagined, part);
             if (part.EndsWith(".trophy")) target = Folder(reimagined);
-            if (OperatingSystem.IsWindows())
+            using var proc = Process.Start(new ProcessStartInfo("cmd.exe")
             {
-                using var proc = Process.Start(new ProcessStartInfo("cmd.exe")
-                {
-                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
-                    ArgumentList = { "/d", "/c", "mklink", "/J", link, target },
-                })!;
-                proc.WaitForExit();
-                Check(proc.ExitCode == 0, "Failed to make test junction");
-            }
-            else Directory.CreateSymbolicLink(link, target);
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
+                ArgumentList = { "/d", "/c", "mklink", "/J", link, target },
+            })!;
+            proc.WaitForExit();
+            Check(proc.ExitCode == 0, "Failed to make test junction");
             ExpectBlocked(profile);
             if (part.EndsWith(".trophy")) continue;
             var blocked = Path.Combine(root, Guid.NewGuid().ToString("N"));

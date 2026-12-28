@@ -356,7 +356,7 @@ void test_rates(VirtualPad& pad) {
   }
 }
 
-// The launcher saves one layout for every controller, including ones that haven't been connected yet.
+// The launcher saves one layout for every controller, including ones it hasn't seen yet.
 void test_saved_layout() {
   const auto path = file_util::get_user_settings_dir(g_game_version) / "input-settings.json";
   auto settings = parse_commented_json(file_util::read_text_file(path), "input-settings.json");
@@ -386,7 +386,8 @@ void test_saved_layout() {
   settings = parse_commented_json(file_util::read_text_file(path), "input-settings.json");
   int swapped = 0;
   for (const auto& entry : settings["controller_default_binds"]["buttons"]) {
-    swapped += entry[0] == SDL_GAMEPAD_BUTTON_EAST && entry[1][0]["pad_data_index"] == PadData::CROSS;
+    swapped +=
+        entry[0] == SDL_GAMEPAD_BUTTON_EAST && entry[1][0]["pad_data_index"] == PadData::CROSS;
   }
   check(swapped == 1, "the game keeps the saved layout when it writes its settings");
   pad.unplug();
@@ -429,7 +430,8 @@ void test_mouse_look() {
   }
   pump();
   const auto look = input().take_mouse_look();
-  check(near_to(look.first, 35) && near_to(look.second, -14), "all mouse movement turns the camera");
+  check(near_to(look.first, 35) && near_to(look.second, -14),
+        "all mouse movement turns the camera");
   const auto after = input().take_mouse_look();
   check(after.first == 0 && after.second == 0, "movement is used once");
   CPadInfo pad = {};
@@ -453,10 +455,26 @@ void test_prompts() {
     Label jump, spin, crouch;
   } pads[] = {
       {"Xbox pad", 0x045e, 0x02ea, Style::XBOX, {Kind::FACE_A}, {Kind::FACE_B}, {Kind::CAP, "LB"}},
-      {"PlayStation pad", 0x054c, 0x0ce6, Style::PLAYSTATION, {Kind::PS_CROSS}, {Kind::PS_CIRCLE},
+      {"PlayStation pad",
+       0x054c,
+       0x0ce6,
+       Style::PLAYSTATION,
+       {Kind::PS_CROSS},
+       {Kind::PS_CIRCLE},
        {Kind::CAP, "L1"}},
-      {"Switch pad", 0x057e, 0x2009, Style::NINTENDO, {Kind::FACE_B}, {Kind::FACE_A}, {Kind::CAP, "L"}},
-      {"Pad without a brand", 0x1234, 0x5678, Style::XBOX, {Kind::FACE_A}, {Kind::FACE_B},
+      {"Switch pad",
+       0x057e,
+       0x2009,
+       Style::NINTENDO,
+       {Kind::FACE_B},
+       {Kind::FACE_A},
+       {Kind::CAP, "L"}},
+      {"Pad without a brand",
+       0x1234,
+       0x5678,
+       Style::XBOX,
+       {Kind::FACE_A},
+       {Kind::FACE_B},
        {Kind::CAP, "LB"}},
   };
   const Label space = {Kind::CAP, "SPACE"};
@@ -489,7 +507,8 @@ void test_prompts() {
           "a button shows this controller's buttons");
     check(draw_menu_input(MenuInput::CONFIRM, *now) == input_prompts::draw(expected.jump) &&
               draw_menu_input(MenuInput::OPTIONS, *now) == input_prompts::draw(expected.spin) &&
-              draw_menu_input(MenuInput::BACK, *now) == input_prompts::draw(now->buttons[PadData::SQUARE]) &&
+              draw_menu_input(MenuInput::BACK, *now) ==
+                  input_prompts::draw(now->buttons[PadData::SQUARE]) &&
               draw_menu_input(MenuInput::NAVIGATE, *now) == input_prompts::draw(now->move),
           "menu controls switch to this controller too");
     move_mouse(3, 2);
@@ -497,8 +516,8 @@ void test_prompts() {
     check(shows(expected.style, expected.jump), "a nudge of the mouse changes nothing");
     move_mouse(200, 0);
     pump(), pump();
-    check(shows(Style::KEYBOARD, space) && input_prompts::current()->look ==
-                                               std::vector<Label>{{Kind::MOUSE_MOVE}},
+    check(shows(Style::KEYBOARD, space) &&
+              input_prompts::current()->look == std::vector<Label>{{Kind::MOUSE_MOVE}},
           "moving the mouse shows keys");
     pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 6000);
     pump(), pump();
@@ -521,7 +540,8 @@ void test_prompt_text() {
     input_prompts::Device device;
     device.style = style;
     device.mouse_buttons = true;
-    return input_prompts::read_bindings(device, &DEFAULT_CONTROLLER_BINDS, keys, DEFAULT_MOUSE_BINDS);
+    return input_prompts::read_bindings(device, &DEFAULT_CONTROLLER_BINDS, keys,
+                                        DEFAULT_MOUSE_BINDS);
   };
   const auto show = [&](const std::string& in, int id, const input_prompts::Prompts& now) {
     return input_prompts::translate(in, id, now);
@@ -551,7 +571,8 @@ void test_prompt_text() {
   check(draw_menu_input(MenuInput::CONFIRM, remapped) == input_prompts::draw(Label{Kind::FACE_X}) &&
             draw_menu_input(MenuInput::BACK, remapped) == input_prompts::draw(Label{Kind::FACE_A}),
         "the menu follows the player's controller remapping");
-  const auto arrows = input_prompts::draw(std::vector<Label>{{Kind::ARROW_LEFT}, {Kind::ARROW_RIGHT}});
+  const auto arrows =
+      input_prompts::draw(std::vector<Label>{{Kind::ARROW_LEFT}, {Kind::ARROW_RIGHT}});
   check(show("USA BOTONES DE DIRECCIO~Y~-22H~-4V\x12~ZN PARA SELECCIONAR NIVEL",
              input_prompts::TEXT_WARP_GATE, keys) == "USA " + arrows + " PARA SELECCIONAR NIVEL",
         "the arrow keys are named in other languages");
@@ -576,8 +597,9 @@ void test_prompt_text() {
 
   std::vector<u32> sheet(input_prompts::FONT_WIDTH * input_prompts::FONT_HEIGHT, 0x80123456);
   input_prompts::add_font_glyphs(sheet);
-  const auto rows_kept = std::all_of(sheet.begin(), sheet.begin() + 13 * 32 * input_prompts::FONT_WIDTH,
-                                     [](u32 pixel) { return pixel == 0x80123456; });
+  const auto rows_kept =
+      std::all_of(sheet.begin(), sheet.begin() + 13 * 32 * input_prompts::FONT_WIDTH,
+                  [](u32 pixel) { return pixel == 0x80123456; });
   check(rows_kept, "the game's own letters are left alone");
 }
 

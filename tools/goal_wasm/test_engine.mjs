@@ -72,7 +72,7 @@ function parseDgoRaw(buf, expectedArchiveName) {
     assert.equal(dataOffset & 15, 0, `unaligned payload for ${name}`);
     assert(dataOffset + size <= buf.length, `truncated payload for ${name}`);
     const bytes = Buffer.from(buf.subarray(dataOffset, dataOffset + size));
-    entries.push({ index: i, name, size, headerOffset: pos, dataOffset, bytes });
+    entries.push({ index: i, name, size, bytes });
     pos = dataOffset + size;
     while (pos & 15) {
       assert(pos < buf.length, `truncated alignment padding after ${name}`);
@@ -116,8 +116,6 @@ function parseV3ObjectRaw(obj) {
   assert.equal(codeAt, obj.length, "code segments do not fill object");
 
   const siteCounts = [0, 0, 0, 0, 0, 0];
-  const symbols = new Set();
-  const types = new Map();
 
   for (let s = 0; s < N_SEG; s++) {
     const start = 4 + linkInfos[s].offset;
@@ -135,12 +133,10 @@ function parseV3ObjectRaw(obj) {
         const nameStart = p;
         while (p < end && obj[p] !== 0) p++;
         assert(p < end && p > nameStart, `bad link name in seg ${s}`);
-        const name = obj.subarray(nameStart, p).toString("ascii");
         p++;
-        let methods = 0;
         if (tag === LINK_TYPE) {
           assert(p < end, `truncated type method count in seg ${s}`);
-          methods = obj[p++];
+          p++;  // method count
         }
         assert(p + 4 <= end, `truncated patch count in seg ${s}`);
         const count = obj.readUInt32LE(p);
@@ -150,8 +146,6 @@ function parseV3ObjectRaw(obj) {
           const site = obj.readUInt32LE(p);
           assert(site + 4 <= segSize, `patch offset OOB in seg ${s}`);
         }
-        if (tag === LINK_SYMBOL) symbols.add(name);
-        else types.set(name, methods);
         if (segSize > 0) siteCounts[tag] += count;
       } else if (tag === LINK_DIST_64 || tag === LINK_DIST_32) {
         assert(p + 13 <= end, `truncated distance record in seg ${s}`);
@@ -178,15 +172,7 @@ function parseV3ObjectRaw(obj) {
     assert(sawEnd && p === end, `malformed link table terminator in seg ${s}`);
   }
 
-  return {
-    linkBlockLength,
-    linkInfos,
-    codeInfos,
-    segSizes: codeInfos.map((c) => c.size),
-    siteCounts,
-    symbols,
-    types,
-  };
+  return { linkBlockLength, siteCounts };
 }
 
 const kernelArchive = parseDgoRaw(kernelBuf, "KERNEL.CGO");
@@ -353,7 +339,7 @@ const UNIT_CHECKS = [
     assert(rg >= 4 && (rg & 15) === 4, `*random-generator* must be a basic pointer (got 0x${rg.toString(16)})`);
     assert.equal(rt.u32(rg - 4), rt.val("random-generator"), "*random-generator* type tag");
     assert.equal(rt.u32(rg), MATH_RANDOM_GEN_SEED, "*random-generator*.seed");
-    if (heapBefore !== undefined && typeof rt.e.heap_used === "function") {
+    if (heapBefore !== undefined) {
       assert(rt.e.heap_used(0) >= heapBefore + 8, "*random-generator* must allocate from global heap");
     }
 
@@ -365,9 +351,7 @@ const UNIT_CHECKS = [
     ]) {
       assertFuncTagged(rt, rt.val(fnName), `math:${fnName}`);
     }
-    if (typeof rt.e.callable === "function") {
-      assert.equal(rt.e.callable(rt.val("rand-vu-init")), 1, "rand-vu-init must be callable");
-    }
+    assert.equal(rt.e.callable(rt.val("rand-vu-init")), 1, "rand-vu-init must be callable");
   },
 
   // [3] engine/math/vector-h.gc
@@ -467,7 +451,7 @@ function verifyLoadedPrefix(rt, count) {
 function loadPrefix(rt, count) {
   for (let i = 0; i < count; i++) {
     const entry = gameArchive.entries[i];
-    const heapBefore = typeof rt.e.heap_used === "function" ? rt.e.heap_used(0) : undefined;
+    const heapBefore = rt.e.heap_used(0);
     rt.stageEngine(entry.bytes);
     assert.equal(rt.e.engine_load(i, entry.size), 0, `engine_load(${i}) [${entry.name}] failed`);
     assert.equal(rt.e.engine_count(), i + 1, `engine_count after loading ${entry.name}`);
@@ -567,7 +551,7 @@ test("valid boot loads GAME.CGO prefix up to engine_limit() in order and verifie
 
   for (let i = 0; i < limit; i++) {
     const entry = gameArchive.entries[i];
-    const heapBefore = typeof e.heap_used === "function" ? e.heap_used(0) : undefined;
+    const heapBefore = e.heap_used(0);
     rt.stageEngine(entry.bytes);
     assert.equal(e.engine_load(i, entry.size), 0, `engine_load(${i}) [${entry.name}]`);
     assert.equal(e.engine_count(), i + 1);
@@ -606,16 +590,15 @@ test("wrong-order loads, duplicate loads, and invalid lengths do not increment e
   assert.equal(e.boot(kernelBuf.length), 0);
 
   // Out-of-order and out-of-range calls at count 0.
-  if (limit >= 2) {
-    rt.stageEngine(gameArchive.entries[1].bytes);
-    assert.notEqual(e.engine_load(1, gameArchive.entries[1].size), 0, "loading index 1 before 0");
-    assert.equal(e.engine_count(), 0);
-    assertUnitPatchesZero(e, 1);
+  assert(limit >= 3, `engine_limit ${limit} is too small for the ordering checks`);
+  rt.stageEngine(gameArchive.entries[1].bytes);
+  assert.notEqual(e.engine_load(1, gameArchive.entries[1].size), 0, "loading index 1 before 0");
+  assert.equal(e.engine_count(), 0);
+  assertUnitPatchesZero(e, 1);
 
-    rt.stageEngine(gameArchive.entries[0].bytes);
-    assert.notEqual(e.engine_load(1, gameArchive.entries[0].size), 0, "index 1 with payload 0");
-    assert.equal(e.engine_count(), 0);
-  }
+  rt.stageEngine(gameArchive.entries[0].bytes);
+  assert.notEqual(e.engine_load(1, gameArchive.entries[0].size), 0, "index 1 with payload 0");
+  assert.equal(e.engine_count(), 0);
   rt.stageEngine(gameArchive.entries[0].bytes);
   for (const badIdx of [limit, limit + 1, 0xffffffff]) {
     assert.notEqual(e.engine_load(badIdx, gameArchive.entries[0].size), 0, `bad index ${badIdx}`);
@@ -642,25 +625,21 @@ test("wrong-order loads, duplicate loads, and invalid lengths do not increment e
   assert.notEqual(e.engine_load(0, entry0.size), 0, "reloading index 0 must fail");
   assert.equal(e.engine_count(), 1, "reloading index 0 incremented engine_count");
 
-  if (limit >= 3) {
-    rt.copyKernel();
-    assert.equal(e.boot(kernelBuf.length), 0);
-    loadPrefix(rt, 1);
-    rt.stageEngine(gameArchive.entries[2].bytes);
-    assert.notEqual(e.engine_load(2, gameArchive.entries[2].size), 0, "skipping index 1 must fail");
-    assert.equal(e.engine_count(), 1, "skipped index incremented engine_count");
-    assertUnitPatchesZero(e, 2);
-  }
+  rt.copyKernel();
+  assert.equal(e.boot(kernelBuf.length), 0);
+  loadPrefix(rt, 1);
+  rt.stageEngine(gameArchive.entries[2].bytes);
+  assert.notEqual(e.engine_load(2, gameArchive.entries[2].size), 0, "skipping index 1 must fail");
+  assert.equal(e.engine_count(), 1, "skipped index incremented engine_count");
+  assertUnitPatchesZero(e, 2);
 
-  if (limit >= 2) {
-    rt.copyKernel();
-    assert.equal(e.boot(kernelBuf.length), 0);
-    loadPrefix(rt, 1);
-    rt.stageEngine(entry0.bytes);
-    assert.notEqual(e.engine_load(1, entry0.size), 0, "mismatched payload for index 1 must fail");
-    assert.equal(e.engine_count(), 1, "mismatched payload incremented engine_count");
-    assertUnitPatchesZero(e, 1);
-  }
+  rt.copyKernel();
+  assert.equal(e.boot(kernelBuf.length), 0);
+  loadPrefix(rt, 1);
+  rt.stageEngine(entry0.bytes);
+  assert.notEqual(e.engine_load(1, entry0.size), 0, "mismatched payload for index 1 must fail");
+  assert.equal(e.engine_count(), 1, "mismatched payload incremented engine_count");
+  assertUnitPatchesZero(e, 1);
 });
 
 test("one-bit corruption in every prefix entry fails without incrementing engine_count() and recovers after reboot", () => {
@@ -748,23 +727,21 @@ test("repeated dispatch after loaded engine prefix preserves state and memory bo
   verifyLoadedPrefix(rt, limit);
 
   const memBefore = e.memory.buffer.byteLength;
-  const heap0Before = typeof e.heap_used === "function" ? e.heap_used(0) : null;
-  const heap1Before = typeof e.heap_used === "function" ? e.heap_used(1) : null;
+  const heap0Before = e.heap_used(0);
+  const heap1Before = e.heap_used(1);
 
   for (let i = 0; i < 10; i++) {
     assert.equal(e.dispatch(), 0, `dispatch #${i + 1} after engine prefix`);
     assert.equal(e.engine_count(), limit);
-    if (typeof e.visited === "function") assert.equal(e.visited(), 6);
-    if (typeof e.events === "function") {
-      assert.equal(e.events(2), i + 1);
-      assert.equal(e.events(0), 0);
-    }
+    assert.equal(e.visited(), 6);
+    assert.equal(e.events(2), i + 1);
+    assert.equal(e.events(0), 0);
   }
 
   verifyLoadedPrefix(rt, limit);
   assert.equal(e.memory.buffer.byteLength, memBefore, "linear memory grew on repeated dispatch");
-  if (heap0Before !== null) assert.equal(e.heap_used(0), heap0Before, "global heap grew on idle dispatch");
-  if (heap1Before !== null) assert.equal(e.heap_used(1), heap1Before, "debug heap grew on idle dispatch");
+  assert.equal(e.heap_used(0), heap0Before, "global heap grew on idle dispatch");
+  assert.equal(e.heap_used(1), heap1Before, "debug heap grew on idle dispatch");
 });
 
 test("math calls and engine symbols are unavailable before installation and after a failed reboot", () => {

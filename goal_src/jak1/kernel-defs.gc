@@ -480,8 +480,8 @@
   (de-klawwed 35)
   (kerblamm 36)
   (its-cold-out-here 37)
-  ;; ID 39 is reserved for the automatic Platinum in the runtime.
   (battle-hardened 38))
+;; ID 39 is reserved for the automatic Platinum in the runtime.
 
 (define-extern pc-earn-trophy (function pc-trophy-id none))
 

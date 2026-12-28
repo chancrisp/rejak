@@ -87,16 +87,17 @@ void update() {
     }
     // PlayStation controllers get the game's own pictures.
     const Button* original = nullptr;
-    for (const auto& [kind, index] : {std::pair(Kind::PS_CROSS, 0), std::pair(Kind::PS_SQUARE, 1),
-                                      std::pair(Kind::PS_TRIANGLE, 2), std::pair(Kind::PS_CIRCLE, 3)}) {
+    for (const auto& [kind, index] :
+         {std::pair(Kind::PS_CROSS, 0), std::pair(Kind::PS_SQUARE, 1),
+          std::pair(Kind::PS_TRIANGLE, 2), std::pair(Kind::PS_CIRCLE, 3)}) {
       if (label.kind == kind) {
         original = &g_buttons[index];
       }
     }
     constexpr int SCALE = 4;
-    const auto pixels = original ? original->pixels
-                                 : input_prompts::draw_menu_button(label, plain, g_size, SCALE,
-                                                                   g_font);
+    const auto pixels = original
+                            ? original->pixels
+                            : input_prompts::draw_menu_button(label, plain, g_size, SCALE, g_font);
     const int size = original ? g_size : g_size * SCALE;
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, button.gl_texture);

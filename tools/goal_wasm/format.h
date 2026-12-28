@@ -1,8 +1,8 @@
 #pragma once
 
 // Freestanding subset of GOAL's format for the wasm32 feasibility build. No libc, no imports.
-// Supports ~D ~f ~16X ~8x ~X ~A ~T ~% ~~. Anything else traps. As in the native kernel, unused trailing
-// arguments are ignored. Included by a single translation unit.
+// Supports ~D ~f ~16X ~8x ~X ~A ~T ~% ~~. Anything else traps. As in the native kernel, unused
+// trailing arguments are ignored. Included by a single translation unit.
 
 #include <stdint.h>
 

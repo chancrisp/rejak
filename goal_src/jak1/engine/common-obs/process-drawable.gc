@@ -491,7 +491,7 @@
     (set! (-> self skel root-channel v1-6 group-size) arg0))
   arg0)
 
-;; A transition uses one extra stack channel. When several transitions
+;; og:preserve-this A transition uses one extra stack channel. When several transitions
 ;; overlap, finish only the oldest ones needed to make room for the next.
 (defbehavior ja-retire-blends! process-drawable ((channels int))
   (let* ((skel (-> self skel))

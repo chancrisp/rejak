@@ -22,7 +22,7 @@ public sealed record EditionSettings(
 /// Reads and edits the per-edition game profiles and prepares the game process.
 /// Debug Mode has its own profile and is deliberately not an <see cref="Edition"/>.
 /// Expected failures are IOException, InvalidDataException or ArgumentException, with messages meant for the player.
-/// Only <see cref="Save"/>, <see cref="Prepare"/> and <see cref="PrepareDebug"/> write anything.
+/// Only <see cref="Save"/>, <see cref="SaveControls"/>, <see cref="Prepare"/> and <see cref="PrepareDebug"/> write anything.
 /// </summary>
 public sealed class EditionStore(Installation installation)
 {
@@ -122,7 +122,7 @@ public sealed class EditionStore(Installation installation)
         var path = SettingsFile(profile, "input-settings.json");
         CheckJson(path);
         try { return new Controls(Exists(path) ? File.ReadAllText(path) : null, modernCamera: !settings.InvertCameraX); }
-        catch (FormatException e) { throw new InvalidDataException($"{DamagedJson}{path}", e); }
+        catch (FormatException e) { throw new InvalidDataException(DamagedFile + path, e); }
     });
 
     public void SaveControls(Edition edition, Controls controls) => Guard(() =>
@@ -366,10 +366,10 @@ public sealed class EditionStore(Installation installation)
         catch (JsonException)
         {
         }
-        throw new InvalidDataException(DamagedJson + path);
+        throw new InvalidDataException(DamagedFile + path);
     }
 
-    private const string DamagedJson = "This settings file is damaged. Repair or rename it, then try again: ";
+    private const string DamagedFile = "This settings file is damaged. Repair or rename it, then try again: ";
 
     /// <summary>Writes beside the target, then swaps it in, so a failure never leaves a partial file.</summary>
     private static void WriteFile(string path, byte[] content, byte[]? expected)
@@ -602,6 +602,6 @@ public sealed class EditionStore(Installation installation)
         }
 
         private InvalidDataException Damaged() =>
-            new($"This settings file is damaged. Repair or rename it, then try again: {_path}");
+            new(DamagedFile + _path);
     }
 }

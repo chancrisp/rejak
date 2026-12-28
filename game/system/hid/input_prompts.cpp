@@ -220,13 +220,21 @@ Label pad_button_label(SDL_GamepadButton button, const Device& device) {
   }
   switch (button) {
     case SDL_GAMEPAD_BUTTON_SOUTH:
-      return {playstation ? Label::Kind::PS_CROSS : nintendo ? Label::Kind::FACE_B : Label::Kind::FACE_A};
+      return {playstation ? Label::Kind::PS_CROSS
+              : nintendo  ? Label::Kind::FACE_B
+                          : Label::Kind::FACE_A};
     case SDL_GAMEPAD_BUTTON_EAST:
-      return {playstation ? Label::Kind::PS_CIRCLE : nintendo ? Label::Kind::FACE_A : Label::Kind::FACE_B};
+      return {playstation ? Label::Kind::PS_CIRCLE
+              : nintendo  ? Label::Kind::FACE_A
+                          : Label::Kind::FACE_B};
     case SDL_GAMEPAD_BUTTON_WEST:
-      return {playstation ? Label::Kind::PS_SQUARE : nintendo ? Label::Kind::FACE_Y : Label::Kind::FACE_X};
+      return {playstation ? Label::Kind::PS_SQUARE
+              : nintendo  ? Label::Kind::FACE_Y
+                          : Label::Kind::FACE_X};
     case SDL_GAMEPAD_BUTTON_NORTH:
-      return {playstation ? Label::Kind::PS_TRIANGLE : nintendo ? Label::Kind::FACE_X : Label::Kind::FACE_Y};
+      return {playstation ? Label::Kind::PS_TRIANGLE
+              : nintendo  ? Label::Kind::FACE_X
+                          : Label::Kind::FACE_Y};
     case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
       return cap(playstation ? "L1" : nintendo ? "L" : "LB");
     case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
@@ -368,8 +376,8 @@ std::shared_ptr<const Prompts> current() {
   const std::lock_guard lock(g_mutex);
   if (!g_current) {
     Device pad;
-    g_current = std::make_shared<const Prompts>(read_bindings(
-        pad, &DEFAULT_CONTROLLER_BINDS, DEFAULT_KEYBOARD_BINDS, DEFAULT_MOUSE_BINDS));
+    g_current = std::make_shared<const Prompts>(
+        read_bindings(pad, &DEFAULT_CONTROLLER_BINDS, DEFAULT_KEYBOARD_BINDS, DEFAULT_MOUSE_BINDS));
   }
   return g_current;
 }
@@ -385,6 +393,7 @@ void publish(Prompts prompts) {
 
 float char_width(int c) {
   // The start of the game's *font24-table*, from character 16 to 95.
+  // clang-format off
   static constexpr float WIDTHS[] = {
       12, 12, 19.5, 15, 12, 12, 12, 9, 19, 12, 24, 24, 24, 20, 24, 20,
       15, 8, 10, 22.5, 24, 20, 24, 24, 10, 9, 22.5, 16, 7, 16, 9, 15,
@@ -392,6 +401,7 @@ float char_width(int c) {
       22.5, 19, 19, 19, 21, 19, 18, 20, 20, 11, 16, 21, 17, 23, 18, 21,
       19, 22, 20, 20, 20, 22, 23, 23, 23, 23, 20, 24, 24, 24, 24, 24,
   };
+  // clang-format on
   return c >= 16 && c < 96 ? WIDTHS[c - 16] : CELL_WIDTH;
 }
 
@@ -554,7 +564,9 @@ std::string draw_menu_input(MenuInput input, const Prompts& prompts) {
       if (prompts.move.size() == 4) {
         const int first = horizontal ? 1 : 0;
         const auto pair = draw(prompts.move[first]) + draw(prompts.move[first + 2]);
-        if (pair.size() < 440) {
+        // The size of *menu-prompt-key* in progress-pc.gc.
+        constexpr size_t MENU_KEY_CAPACITY = 440;
+        if (pair.size() < MENU_KEY_CAPACITY) {
           return pair;
         }
       }
@@ -562,9 +574,11 @@ std::string draw_menu_input(MenuInput input, const Prompts& prompts) {
                         : draw(buttons[PadData::DPAD_UP]) + draw(buttons[PadData::DPAD_DOWN]);
     }
     case MenuInput::CONFIRM:
-      return keys ? draw(Label{Label::Kind::CAP, "ENTER"}) : button(PadData::CROSS, PadData::CIRCLE);
+      return keys ? draw(Label{Label::Kind::CAP, "ENTER"})
+                  : button(PadData::CROSS, PadData::CIRCLE);
     case MenuInput::BACK:
-      return keys ? draw(Label{Label::Kind::CAP, "ESC"}) : button(PadData::SQUARE, PadData::TRIANGLE);
+      return keys ? draw(Label{Label::Kind::CAP, "ESC"})
+                  : button(PadData::SQUARE, PadData::TRIANGLE);
     case MenuInput::OPTIONS:
       return keys ? draw(Label{Label::Kind::CAP, "ENTER"}) : draw(buttons[PadData::CIRCLE]);
     case MenuInput::RESUME:
@@ -602,10 +616,9 @@ std::string translate(const std::string& text,
       }
       const auto drawn = draw(keys, width);
       // What each language on the disc calls it.
-      for (const auto* words :
-           {"DIRECTIONAL BUTTONS", "TOUCHES DIRECTIONNELLES", "RICHTUNGSTASTEN",
-            "BOTONES DE DIRECCI\u00d3N", "TASTI DIREZIONALI", "BOT\u00d3NS DE DIRECCI\u00d3N",
-            "D-PAD"}) {
+      for (const auto* words : {"DIRECTIONAL BUTTONS", "TOUCHES DIRECTIONNELLES", "RICHTUNGSTASTEN",
+                                "BOTONES DE DIRECCI\u00d3N", "TASTI DIREZIONALI",
+                                "BOT\u00d3NS DE DIRECCI\u00d3N", "D-PAD"}) {
         const auto before = out;
         replace(to_game_text(words), drawn);
         if (out != before) {
@@ -680,7 +693,8 @@ constexpr u32 LIT = 0xe0701c;
 float box(float x, float y, float left, float top, float right, float bottom, float radius) {
   const float dx = std::max(left + radius - x, x - (right - radius));
   const float dy = std::max(top + radius - y, y - (bottom - radius));
-  return std::hypot(std::max(dx, 0.f), std::max(dy, 0.f)) + std::min(std::max(dx, dy), 0.f) - radius;
+  return std::hypot(std::max(dx, 0.f), std::max(dy, 0.f)) + std::min(std::max(dx, dy), 0.f) -
+         radius;
 }
 
 /// A key seen from slightly above. `unit` is the size of one pixel of the font sheet.
@@ -688,10 +702,12 @@ Color cap_at(float x, float y, float width, float height, float unit) {
   if (box(x, y, 0, 0, width, height, 6 * unit) > 0) {
     return {};
   }
-  if (box(x, y, 1.5f * unit, 1.5f * unit, width - 1.5f * unit, height - 1.5f * unit, 4.5f * unit) > 0) {
+  if (box(x, y, 1.5f * unit, 1.5f * unit, width - 1.5f * unit, height - 1.5f * unit, 4.5f * unit) >
+      0) {
     return rgb(OUTLINE);
   }
-  if (box(x, y, 1.5f * unit, 1.5f * unit, width - 1.5f * unit, height - 6 * unit, 4.5f * unit) > 0) {
+  if (box(x, y, 1.5f * unit, 1.5f * unit, width - 1.5f * unit, height - 6 * unit, 4.5f * unit) >
+      0) {
     return rgb(SIDE);
   }
   return blend(rgb(FACE_TOP), rgb(FACE_BOTTOM), y / height);
@@ -822,7 +838,8 @@ float text_at(const std::string& text,
       }
       continue;
     }
-    out = std::max(out, font_at(font, c, (x * scale - pen) * squeeze, y * scale + LETTER_MIDDLE - down));
+    out = std::max(out,
+                   font_at(font, c, (x * scale - pen) * squeeze, y * scale + LETTER_MIDDLE - down));
     pen += width(c);
   }
   return out;
@@ -856,11 +873,9 @@ void add_font_glyphs(std::vector<u32>& pixels) {
     const float x = float(i % 3) * (CELL_WIDTH - 1);
     const float y = i < 3 ? 0 : (CAP_UP + CAP_DOWN) * 2;
     // Pieces run on past their cell so no gap shows between them.
-    add(Glyph(CAP_TOP_LEFT + i),
-        [=](float px, float py) {
-          return cap_at(px + x, py + y, cap_width, cap_height, 1);
-        },
-        true);
+    add(
+        Glyph(CAP_TOP_LEFT + i),
+        [=](float px, float py) { return cap_at(px + x, py + y, cap_width, cap_height, 1); }, true);
   }
 
   constexpr float middle_x = (CELL_WIDTH - 1) / 2.f;
@@ -937,7 +952,8 @@ std::vector<u32> draw_menu_button(const Label& label,
   const auto text = label.kind == Label::Kind::CAP ? to_game_text(label.text) : std::string();
   // Long key names get a cap as wide as the button, and smaller letters.
   const float text_size = text_width(text, width);
-  const float letters = text.empty() ? 0 : std::min(20.f, (size - 11.f) / text_size * LETTER_HEIGHT);
+  const float letters =
+      text.empty() ? 0 : std::min(20.f, (size - 11.f) / text_size * LETTER_HEIGHT);
   const float cap_height = std::max(24.f, letters + 14);
   const float cap_width =
       std::clamp(text_size * letters / LETTER_HEIGHT + 10, cap_height, float(size));
@@ -964,7 +980,8 @@ std::vector<u32> draw_menu_button(const Label& label,
       }
       case Label::Kind::MOUSE_LEFT:
       case Label::Kind::MOUSE_RIGHT:
-        return mouse_at(x + 12, y + 18, 24, 36, 1.2f, label.kind == Label::Kind::MOUSE_LEFT ? -1 : 1);
+        return mouse_at(x + 12, y + 18, 24, 36, 1.2f,
+                        label.kind == Label::Kind::MOUSE_LEFT ? -1 : 1);
       case Label::Kind::FACE_A:
         return letter('A', 0x5fd35a, x, y);
       case Label::Kind::FACE_B:

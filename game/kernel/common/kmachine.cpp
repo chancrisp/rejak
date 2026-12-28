@@ -905,9 +905,13 @@ u64 pc_prompt_label(u32 str_dest_ptr, u32 index) {
     const auto text = input_prompts::draw_menu_input(input_prompts::MenuInput(index), *prompts);
     return text.empty() ? bool_to_symbol(false) : write_prompt(str_dest_ptr, text);
   }
-  return write_prompt(str_dest_ptr, index == 16   ? input_prompts::draw(prompts->move)
-                                    : index == 17 ? input_prompts::draw(prompts->look)
-                                                  : input_prompts::draw(prompts->buttons.at(index & 15)));
+  if (index == 16) {
+    return write_prompt(str_dest_ptr, input_prompts::draw(prompts->move));
+  }
+  if (index == 17) {
+    return write_prompt(str_dest_ptr, input_prompts::draw(prompts->look));
+  }
+  return write_prompt(str_dest_ptr, input_prompts::draw(prompts->buttons.at(index)));
 }
 
 void pc_ignore_background_controller_events(u32 sym_val) {

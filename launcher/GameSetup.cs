@@ -81,7 +81,7 @@ public sealed class GameSetup(Installation installation)
 
     public SetupNeed Need()
     {
-        // A checkout without the importer keeps its old behaviour: Play names the missing files.
+        // A checkout without the importer goes straight to the menu, where Play names any missing files.
         if (!installation.IsDownload && !File.Exists(installation.Importer))
             return SetupNeed.Nothing;
         if (EditionStore.HasGameData(installation.Project) &&
@@ -240,7 +240,8 @@ public sealed class GameSetup(Installation installation)
                 make();
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException
-                                              or NotSupportedException or ArgumentException or FormatException)
+                                              or NotSupportedException or ArgumentException or FormatException
+                                              or IndexOutOfRangeException) // A damaged sound bank.
             {
                 Debug.WriteLine(error);
             }
@@ -321,7 +322,8 @@ internal sealed class JobObject : IDisposable
     {
         if (_job != IntPtr.Zero) TerminateJobObject(_job, 1);
         try { _process?.Kill(entireProcessTree: true); }
-        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception
+                                          or AggregateException) { } // Part of the tree may be exiting already.
     }
 
     public void Dispose()

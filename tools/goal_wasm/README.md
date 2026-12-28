@@ -6,7 +6,7 @@ The [local verifier](../../out/goal-wasm/index.html) boots all eight kernel obje
 2. Under **Check local TRA.DGO**, select [the training archive](../../out/jak1/iso/TRA.DGO) from this build. Expect **6,785,552 bytes verified** and **1,620 visibility offsets**. Choose the correct file again if the archive fails validation.
 3. Select **Run again** to start fresh instances and recheck the selected file offline. Reloading the page clears the selection.
 
-Keep the report and all generated files private. The report includes local kernel and engine compiler outputs. It contains hashes for the training archive and reads its contents only after selection. The separate scratch page under `out/goal-wasm/reader-check/` contains a full game archive.
+Keep the report and all generated files private. The report includes local kernel and engine compiler outputs. It contains hashes for the training archive and reads its contents only after selection.
 
 ## Rebuild
 

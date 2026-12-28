@@ -199,5 +199,4 @@ public static class FaithfulBackups
         // Not marked read-only: a restored copy would then stop the game from saving.
         File.SetLastWriteTimeUtc(path, file.Modified);
     }
-
 }

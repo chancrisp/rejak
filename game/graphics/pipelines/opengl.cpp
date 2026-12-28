@@ -840,10 +840,10 @@ void GLDisplay::render() {
   g_frame_timing.mark(FrameTiming::OVERLAY);
   if (Gfx::g_global_settings.framelimiter) {
     auto p = scoped_prof("frame-limiter");
-    g_gfx_data->frame_limiter.run(
-        Gfx::g_global_settings.target_fps, Gfx::g_global_settings.experimental_accurate_lag,
-        Gfx::g_global_settings.sleep_in_frame_limiter,
-        g_gfx_data->last_engine_time.load(std::memory_order_relaxed));
+    g_gfx_data->frame_limiter.run(Gfx::g_global_settings.target_fps,
+                                  Gfx::g_global_settings.experimental_accurate_lag,
+                                  Gfx::g_global_settings.sleep_in_frame_limiter,
+                                  g_gfx_data->last_engine_time.load(std::memory_order_relaxed));
   }
   u64 target_ns = 0;
   if (g_frame_timing.active) {
@@ -927,9 +927,8 @@ u32 gl_vsync() {
   }
   std::unique_lock<std::mutex> lock(g_gfx_data->sync_mutex);
   auto init_frame = g_gfx_data->frame_idx_of_input_data;
-  g_gfx_data->sync_cv.wait(lock, [=] {
-    return g_gfx_data->stopping || g_gfx_data->frame_idx > init_frame;
-  });
+  g_gfx_data->sync_cv.wait(
+      lock, [=] { return g_gfx_data->stopping || g_gfx_data->frame_idx > init_frame; });
   return g_gfx_data->frame_idx & 1;
 }
 
@@ -940,9 +939,8 @@ u32 gl_sync_path() {
   std::unique_lock<std::mutex> lock(g_gfx_data->sync_mutex);
   g_gfx_data->last_engine_time.store(g_gfx_data->engine_timer.getSeconds(),
                                      std::memory_order_relaxed);
-  g_gfx_data->sync_cv.wait(lock, [] {
-    return !g_gfx_data->has_data_to_render || g_gfx_data->stopping;
-  });
+  g_gfx_data->sync_cv.wait(lock,
+                           [] { return !g_gfx_data->has_data_to_render || g_gfx_data->stopping; });
   return 0;
 }
 

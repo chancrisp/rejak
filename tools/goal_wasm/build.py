@@ -78,7 +78,8 @@ def native_camera_reference(executable):
     """Run only on explicitly requested, trusted local x86-64 builds."""
     if not executable.is_file():
         raise SystemExit("Build the goal-camera-reference CMake target first")
-    result = subprocess.run([executable], cwd=ROOT, check=True, capture_output=True,
+    # stderr stays on the console so a failed reference run can be diagnosed.
+    result = subprocess.run([executable], cwd=ROOT, check=True, stdout=subprocess.PIPE,
                             text=True, timeout=30)
     samples = {}
     for line in result.stdout.splitlines():
@@ -110,7 +111,7 @@ def build_loader(exporter, clang, engine, native_camera=False):
     tests = ["test_linker.mjs", "test_dispatch.mjs"]
     if engine:
         objects = module.objects[len(KERNEL_UNITS):]
-        expected = [dict(name=name, size=len(obj))
+        manifest = [dict(name=name, size=len(obj))
                     for name, obj in zip(ENGINE_UNITS, objects, strict=True)]
         prefix = pack_fixture(b"GAME.CGO", ENGINE_UNITS, objects)
         # Record the stopping point for the offline page. verify.mjs compares
@@ -120,7 +121,7 @@ def build_loader(exporter, clang, engine, native_camera=False):
             archive.seek(len(prefix))
             header = archive.read(64)
         next_name = header[4:].rstrip(b"\0").decode("ascii") if header else None
-        loader["engine"] = dict(expected=expected, count=count, next=next_name,
+        loader["engine"] = dict(expected=manifest, count=count, next=next_name,
                                 fixture=base64.b64encode(prefix).decode("ascii"))
         if native_camera:
             loader["engine"]["camera"] = native_camera_reference(

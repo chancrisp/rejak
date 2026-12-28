@@ -11,7 +11,7 @@
 ;; As the collision is resolved, shapes are added and removed from the touching list.
 ;; Once collision is done solving, you can send events or inspect what you touched!
 
-;; The original limit was 32. Eight Dark Eco crates exploding together in Precursor Basin
+;; og:preserve-this The original limit was 32. Eight Dark Eco crates exploding together in Precursor Basin
 ;; make 28 pairs among themselves, which left too few for the player and nearby enemies.
 (defconstant TOUCHING_LIST_LENGTH 64)
 

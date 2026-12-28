@@ -96,10 +96,7 @@ public partial class MainWindow
             foreach (var device in Enum.GetValues<Device>())
             {
                 bool asking = waiting is { } wait && wait.Row == row && wait.Device == device;
-                var text = asking ? device == Device.Mouse ? "Click" : "Press"
-                    : Controls.CanAssign(action, device) ? controls.Describe(action, device, listener?.Family ?? "xbox") ?? "-"
-                    : device == Device.Controller ? action.Name.StartsWith("Move", StringComparison.Ordinal) ? "Left stick" : "Right stick"
-                    : MouseLooks && action.Name.StartsWith("Camera", StringComparison.Ordinal) ? "Mouse" : "";
+                var text = !asking ? CellText(action, device) : device == Device.Mouse ? "Click" : "Press";
                 var cell = cells[(int)device];
                 if (cell is Button button) button.Content = text;
                 else ((MenuText)cell).Text = text;
@@ -120,6 +117,15 @@ public partial class MainWindow
             _ when listener?.Connected == true => "Press a controller button / Esc to cancel",
             _ => "Connect a controller / Esc to cancel",
         };
+    }
+
+    private string CellText(GameAction action, Device device)
+    {
+        if (Controls.CanAssign(action, device))
+            return controls.Describe(action, device, listener?.Family ?? "xbox") ?? "-";
+        if (device == Device.Controller)
+            return action.Name.StartsWith("Move", StringComparison.Ordinal) ? "Left stick" : "Right stick";
+        return MouseLooks && action.Name.StartsWith("Camera", StringComparison.Ordinal) ? "Mouse" : "";
     }
 
     private void WaitFor(int row, Device device)

@@ -754,7 +754,7 @@
   (set-width! arg0 300)
   (set-height! arg0 40)
   (set! (-> arg0 flags) (font-flags shadow kerning middle middle-vert large))
-  (let ((prompt (text-id quit?)))
+  (let ((prompt (text-id quit?))) ;; og:preserve-this added for pc port
     (#when PC_PORT
       (when (= (-> this display-state) (progress-screen quit))
         (set! prompt (text-id return-to-title?))))

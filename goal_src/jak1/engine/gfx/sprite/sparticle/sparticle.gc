@@ -424,6 +424,7 @@
   (forall-particles-runner sparticle-60-to-50 *sp-particle-system-3d*)
   (none))
 
+;; og:preserve-this
 (defun set-particle-frame-time ((scaled-seconds int) (motion-ticks float))
   "Pack whole timer ticks into x, preserving fractional steps for particle motion."
   (set-vector! *sp-frame-time*

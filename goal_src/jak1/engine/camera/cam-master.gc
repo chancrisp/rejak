@@ -993,7 +993,7 @@
   (set! (-> self stringCliffHeight) 163840.0)
   (set! (-> self no-intro) (the-as uint 0))
   (set! (-> self force-blend) (the-as uint 0))
-  ;; Start at the requested distance before cam-string captures its initial limit.
+  ;; og:preserve-this added for pc port. Start at the requested distance before cam-string captures its initial limit.
   (set! (-> self drawable-target) (the-as handle #f))
   (set! *camera-distance-applied* (camera-distance-scale))
   (set! *camera-distance-step* 1.0)

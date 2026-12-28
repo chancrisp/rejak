@@ -100,10 +100,12 @@ int main(int argc, char** argv) {
 #ifdef REJAK_DESKTOP
   // Explorer launches GUI programs without console streams. fmt::print throws
   // on invalid descriptors, so provide sinks while preserving redirected logs.
-  if (_fileno(stdout) < 0)
+  if (_fileno(stdout) < 0) {
     std::freopen("NUL", "w", stdout);
-  if (_fileno(stderr) < 0)
+  }
+  if (_fileno(stderr) < 0) {
     std::freopen("NUL", "w", stderr);
+  }
 #endif
   ArgumentGuard u8_guard(argc, argv);
 
@@ -170,7 +172,8 @@ int main(int argc, char** argv) {
     // Opening it from inside the zip unpacks this file alone.
     std::error_code error;
     const auto folder = fs::path(file_util::get_current_executable_path()).parent_path();
-    const bool in_checkout = folder.filename() == "bin" && !fs::is_directory(folder / "data", error);
+    const bool in_checkout =
+        folder.filename() == "bin" && !fs::is_directory(folder / "data", error);
     if (!in_checkout && !fs::is_regular_file(folder / "launcher" / "ReJak.Launcher.exe", error)) {
       MessageBoxW(nullptr,
                   L"Unzip the whole ReJak download first, then open ReJak.exe in the new folder.",
@@ -199,7 +202,8 @@ int main(int argc, char** argv) {
       PROCESS_INFORMATION child{};
       if (!CreateProcessW(launcher.c_str(), nullptr, nullptr, nullptr, false, 0, nullptr,
                           root.c_str(), &startup, &child)) {
-        MessageBoxW(nullptr, L"Could not open the ReJak launcher. Rebuild it or run Play ReJak.cmd.",
+        MessageBoxW(nullptr,
+                    L"Could not open the ReJak launcher. Rebuild it or run Play ReJak.cmd.",
                     L"ReJak", MB_OK | MB_ICONERROR);
         return 1;
       }

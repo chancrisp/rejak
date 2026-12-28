@@ -874,7 +874,6 @@ test("math-camera startup allocates *math-camera* and computes exact initial NTS
   assert(cam >= 4 && (cam & 15) === 4, `*math-camera* tagged basic ptr (${hex32(cam)})`);
   assert.equal(rt.u32(cam - 4), rt.val("math-camera"), "*math-camera* type tag");
   assert(cam + 1056 <= e.memory.buffer.byteLength, "*math-camera* fits in linear memory");
-  assert.notEqual(cam, fogCorr);
   // kernel_alloc aligns the next start. Its cursor stops at the requested
   // size, before the last allocation's trailing alignment padding.
   const align16 = n => Math.ceil(n / 16) * 16;

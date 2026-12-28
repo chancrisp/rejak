@@ -530,5 +530,5 @@
 ;;;; process pools
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; the actor pool for PC processes! it has space for 4 processes, with 16K of space.
+;; the actor pool for PC processes! it has space for 5 processes, with 16K of space.
 (define *pc-dead-pool* (new 'global 'dead-pool 5 (* 16 1024) '*pc-dead-pool*))

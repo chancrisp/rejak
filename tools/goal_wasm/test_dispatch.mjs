@@ -149,7 +149,8 @@ function assertKernelInvariants(rt) {
   // Dynamic dead-pool-heaps & *dead-pool-list* (gkernel.gc:2456-2467).
   checkDeadPoolHeap(rt, "*nk-dead-pool*", 3 * 768, 3 * 984 * 1024);
   assert(val("*default-dead-pool*") === val("*nk-dead-pool*") && val("*pickup-dead-pool*") === val("*nk-dead-pool*"));
-  if (val("*debug-segment*") !== s7) checkDeadPoolHeap(rt, "*debug-dead-pool*", 768, 1024 * 1024);
+  assert.notEqual(val("*debug-segment*"), s7, "*debug-segment*");
+  checkDeadPoolHeap(rt, "*debug-dead-pool*", 768, 1024 * 1024);
   let pair = val("*dead-pool-list*");
   for (const name of ["*4k-dead-pool*", "*8k-dead-pool*", "*16k-dead-pool*", "*nk-dead-pool*",
     "*target-dead-pool*", "*camera-dead-pool*", "*camera-master-dead-pool*"]) {
@@ -207,7 +208,7 @@ test("boots KERNEL.CGO, verifies invariants, and runs repeated idle dispatch", (
   assert.equal(rt.e.boot(kernelArchive.length), 0, "boot failed");
   assertKernelInvariants(rt);
   const mem = rt.e.memory.buffer.byteLength;
-  const out = typeof rt.e.length === "function" ? rt.e.length() : null;
+  const out = rt.e.length();
   for (let i = 0; i < 10; i++) {
     assert.equal(rt.e.dispatch(), 0, `dispatch #${i + 1}`);
     assert.equal(rt.e.visited(), 6);
@@ -216,7 +217,7 @@ test("boots KERNEL.CGO, verifies invariants, and runs repeated idle dispatch", (
   }
   assertKernelInvariants(rt);
   assert.equal(rt.e.memory.buffer.byteLength, mem, "memory grew on idle dispatch");
-  if (out !== null) assert.equal(rt.e.length(), out, "unexpected output on idle dispatch");
+  assert.equal(rt.e.length(), out, "unexpected output on idle dispatch");
 });
 
 test("failed reload resets state and clean reboot restores invariants", () => {

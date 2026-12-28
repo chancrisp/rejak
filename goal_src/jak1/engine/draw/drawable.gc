@@ -966,7 +966,7 @@
 
 (define *screen-shot* #f)
 
-;; At 120 Hz a late swap is often followed by an early one. Carry the
+;; og:preserve-this At 120 Hz a late swap is often followed by an early one. Carry the
 ;; fractional interval across frames so that pair doesn't cost three steps.
 (define *display-120-remainder* 0)
 
@@ -991,7 +991,7 @@
   "Advance the 300 Hz clock across integral display intervals, including missed frames."
   ;; 120 Hz needs 2.5 ticks per interval. Use the parity of the clock's own
   ;; frame count so a pause cannot consume the gameplay clock's half tick.
-  ;; Keep the existing integer path for 50, 60, 100 and 150 Hz.
+  ;; 50, 60, 100 and 150 Hz have a whole number of ticks per interval.
   (if (= factor 2.5)
       (+ (* 2 intervals) (ash (+ intervals (logand previous 1)) -1))
       (* intervals (the int factor))))
@@ -1012,8 +1012,9 @@
         ((and (= (get-video-mode) 'custom) (= (-> *pc-settings* target-fps) 120))
          (set! time-ratio (the float (display-120-intervals elapsed))))
         (else
-         ;; Keep the existing jitter tolerance at other rates and discard
-         ;; any partial interval when leaving 120 Hz in the graphics menu.
+         ;; glfwSwapBuffers can return ~1 ms early, making the next frame look long, so a slightly
+         ;; slow frame counts as on time (a missed one is about 2). Also discard any partial
+         ;; interval when leaving 120 Hz in the graphics menu.
          (set! *display-120-remainder* 0)
          (if (< (/ (the float elapsed) (the float *ticks-per-frame*)) 1.3)
              (set! time-ratio 1.0)))))
