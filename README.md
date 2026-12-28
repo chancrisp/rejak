@@ -4,7 +4,7 @@
 
 **[Download ReJak for Windows](https://github.com/chancrisp/rejak/releases/latest/download/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/latest)
 
-[![Watch the ReJak trailer](docs/img/rejak/trailer.jpg)](https://github.com/chancrisp/rejak/releases/download/v0.1/ReJak-Trailer-720p.mp4)
+https://github.com/user-attachments/assets/0fbc0409-11e8-428e-b018-af665ba979f2
 
 **[Trailer in 1080p60](https://github.com/chancrisp/rejak/releases/download/v0.1/ReJak-Trailer-1080p60.mp4)**
 
