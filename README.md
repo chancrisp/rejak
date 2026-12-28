@@ -4,6 +4,10 @@
 
 **[Download ReJak for Windows](https://github.com/chancrisp/rejak/releases/latest/download/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/latest)
 
+[![Watch the ReJak trailer](docs/img/rejak/trailer.jpg)](https://github.com/chancrisp/rejak/releases/download/v0.1/ReJak-Trailer-720p.mp4)
+
+**[Trailer in 1080p60](https://github.com/chancrisp/rejak/releases/download/v0.1/ReJak-Trailer-1080p60.mp4)**
+
 Extract the entire ZIP, open `ReJak.exe`, and select an ISO from your own PS2 disc. To update, close ReJak and copy the new `ReJak` folder’s contents over your existing installation. Keep the `data` folder so the launcher can reuse your disc files.
 
 ## <img src="docs/img/rejak/island.svg" width="40" align="absmiddle" alt=""> Game modes
