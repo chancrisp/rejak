@@ -114,9 +114,7 @@ public partial class MainWindow : Window
     private void ChooseEdition(object sender, RoutedEventArgs e)
     {
         if (IsLoaded) sounds.Adjust();
-        if (section == GameTitle.Jak2)
-            Fade(Jak2Vista, Selected == Edition.Jak2Reimagined ? 1 : 0);
-        else if (section == GameTitle.Jak1)
+        if (section == GameTitle.Jak1)
         {
             bool faithful = Selected == Edition.Faithful;
             Fade(FaithfulShade, faithful ? 0 : .34);

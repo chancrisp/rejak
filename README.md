@@ -1,16 +1,16 @@
 **ReJak** brings the Jak and Daxter trilogy to Windows with [OpenGOAL](https://opengoal.dev). You’ll need an ISO from your own PS2 disc for each game you play.
 
-**[Download v0.1 for Windows · Jak 1 Faithful](https://github.com/chancrisp/rejak/releases/download/v0.1/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/tag/v0.1) · [Build the trilogy from source](#build-on-windows)
+**[Download v0.2 for Windows](https://github.com/chancrisp/rejak/releases/download/v0.2/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/tag/v0.2) · [Build from source](#build-on-windows)
 
-The v0.1 download plays *Jak and Daxter: The Precursor Legacy* in **Faithful**. Extract the entire ZIP, open `ReJak.exe`, and select your Jak 1 ISO. To update an existing download, close ReJak and copy the new `ReJak` folder’s contents over your installation. Keep the `data` folder so the launcher can reuse your disc files.
+Extract the entire ZIP and open `ReJak.exe`. Choose a game at the top and select its ISO. For Jak 3, choose **Play** first. Allow at least 4 GB free for Jak 1 and 12 GB for each sequel, in addition to your ISOs.
 
-For **Reimagined**, **Jak II**, **Jak 3**, **Atlas**, **Replay** and **The Last Seed**, [build the current source](#build-on-windows).
+To update from v0.1, close ReJak and back up your `ReJak` folder and `%APPDATA%\ReJak`. Copy the new `ReJak` folder’s contents over your installation. Keep the `data` folder so the launcher can reuse your disc files.
 
-![ReJak source launcher with Jak 1 Reimagined selected and tabs for Jak II and Jak 3](docs/img/rejak/launcher-jak1.png)
+![ReJak launcher with Jak 1 Reimagined selected and tabs for Jak II and Jak 3](docs/img/rejak/launcher-jak1.png)
 
 ## <img src="docs/img/rejak/island.svg" width="40" align="absmiddle" alt=""> Game modes
 
-| Game | What to try in the source build |
+| Game | What to try |
 | --- | --- |
 | [Jak 1](docs/rejak-windows.md#jak-1-editions) | **Faithful** keeps the original gameplay and graphics. In **Reimagined**, follow the Blue Eco platforms on Geyser Rock or take the warp pad outside Samos’s hut in Sandover Village to **Sunspire Aqueduct**. |
 | [Jak II](docs/rejak-jak2.md) | Choose **Original** or **Reimagined**. In Reimagined, try the **Slums Circuit** on a Jet-Board, race your best run or use **Photo mode** in Haven City. |

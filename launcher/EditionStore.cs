@@ -388,6 +388,8 @@ public sealed class EditionStore(Installation installation)
                                      Edition? useControlsFrom = null) => Guard(() =>
     {
         // Every check runs before the first write.
+        if (installation.IsDownload && installation.HasSource(profile.Game) && !installation.IsCurrent(profile.Game))
+            throw new IOException($"Choose {profile.Game.Label()} and select Play to finish setup.");
         if (profile.Game == GameTitle.Jak3 && installation.Jak3BuildIncomplete)
             throw new IOException("Jak 3 setup did not finish. Choose Play to rebuild from your saved disc.");
         var program = installation.GameProgram(profile.Game);
@@ -402,10 +404,9 @@ public sealed class EditionStore(Installation installation)
             var more = missing.Length > 3 ? $"\nand {missing.Length - 3} more" : "";
             throw new FileNotFoundException(
                 $"Missing or empty game files:\n{string.Join('\n', missing.Take(3))}{more}\n" +
-                (profile.Game != GameTitle.Jak1 ? $"Build the game and import your {profile.Game.Label()} disc, then try again."
-                : installation.IsDownload
+                (installation.IsDownload
                     ? "Unzip the ReJak download again, then restart ReJak."
-                    : "Build the Release game and extract the Jak 1 data, then try again."));
+                    : $"Build the game and import your {profile.Game.Label()} disc, then try again."));
         }
 
         var settings = Read(profile);

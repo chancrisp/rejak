@@ -19,6 +19,7 @@ public partial class MainWindow
 
     void OpenReplays(object sender, RoutedEventArgs args)
     {
+        if (!playing && Home.IsVisible && installation.IsDownload && NeedsJak3Setup()) return;
         if (!playing && Home.IsVisible)
             ShowReplays(lastReplay.GetValueOrDefault(Selected),false);
     }
@@ -94,7 +95,7 @@ public partial class MainWindow
         AutomationProperties.SetName(ReplayGo, $"Play {choice.Name}");
         if (replayImage == choice.Scene) return;
         replayImage = choice.Scene;
-        var file = Path.Combine(installation.Art, "Replay", section.Id(), choice.Scene + ".png");
+        var file = ReplayLibrary.SceneFile(installation.Art, section, choice.Scene);
         BitmapSource? scene = null;
         try
         {
@@ -109,7 +110,8 @@ public partial class MainWindow
         {
             System.Diagnostics.Debug.WriteLine(error);
         }
-        ReplayScene.SetScene(scene ?? TryFindResource("MenuScene") as BitmapSource, choice.Scene);
+        ReplayScene.SetScene(scene ?? Stage.TryFindResource("MenuScene") as BitmapSource,
+            Path.GetExtension(file) == ".jpg" ? "map" : choice.Scene);
     }
 
     void PageReplays(object sender, RoutedEventArgs args) => StepReplayPage(sender == ReplayPrevious ? -1 : 1);

@@ -48,8 +48,8 @@ public partial class MainWindow
     private void AskForDisc(string? problem = null, string advice = "")
     {
         bool canRetry = CurrentSetup.Need() == SetupNeed.Rebuild;
-        bool copied = section == GameTitle.Jak3 && canRetry;
-        if (copied && (problem is null || problem == DiscPrompt)) problem = "Build Jak 3 from your saved disc";
+        bool copied = section != GameTitle.Jak1 && canRetry;
+        if (copied && (problem is null || problem == DiscPrompt)) problem = $"Build {section.Label()} from your saved disc";
         problem ??= DiscPrompt;
         SetupTitle.Text = problem;
         AutomationProperties.SetName(SetupBrowse, $"Browse for your {section.Label()} ISO");
@@ -73,6 +73,7 @@ public partial class MainWindow
         {
             SetupStage.Disc => "Copying the disc",
             SetupStage.Levels => "Reading the levels",
+            SetupStage.Maps => "Preparing maps and menus",
             _ => "Building the game",
         };
         SetupPercent.Text = $"{(int)(fraction * 100)}%";
@@ -186,7 +187,7 @@ public partial class MainWindow
 
         static void Refresh(DependencyObject part)
         {
-            if (part is MenuText text) text.InvalidateVisual();
+            if (part is MenuText or MenuArt) ((UIElement)part).InvalidateVisual();
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(part); i++) Refresh(VisualTreeHelper.GetChild(part, i));
         }
     }

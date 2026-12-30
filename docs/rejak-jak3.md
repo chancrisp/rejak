@@ -1,6 +1,6 @@
 # Jak 3 on Windows
 
-After [building Jak 3](#local-builds), open [Play Jak 3.cmd](../Play%20Jak%203.cmd) or choose **Jak 3** at the top of the launcher. The first time you choose **Play**, select **Browse** and choose an ISO of your own Jak 3 PS2 disc.
+Choose **Jak 3** at the top of the launcher. The first time you choose **Play**, select **Browse** and choose an ISO of your own Jak 3 PS2 disc.
 
 ![Jak 3 home screen with Play, Replay and The Last Seed](img/rejak/launcher-jak3.png)
 
@@ -72,7 +72,7 @@ Some events require story progress. **Wasteland vehicles** → **Mounted gun** s
 
 To edit **Health**, **Orbs** or **Skull Gems**, hold **Space** on the row. Press **↑** or **↓** to change the value by one, or **→** or **←** to change it by ten. Release **Space** to navigate again.
 
-Debug Mode keeps separate saves and settings under `.rejak-jak3-debug` and disables trophies. **Play** uses `.rejak-jak3-player\OpenGOAL\jak3`. The launcher keeps copies of changed campaign saves under `.rejak-jak3-player\backups`.
+Debug Mode keeps separate saves and settings under `.rejak-jak3-debug` and disables trophies. **Play** uses `.rejak-jak3-player\OpenGOAL\jak3`. The launcher keeps copies of changed campaign saves under `.rejak-jak3-player\backups`. [Player data](rejak-windows.md#player-data) shows where to find these folders.
 
 ## Local builds
 

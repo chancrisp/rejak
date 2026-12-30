@@ -13,6 +13,10 @@
     </WindowChrome.WindowChrome>
     <Window.Resources>
         <BitmapImage x:Key="MenuScene" UriSource="Art/Menu.jpg"/>
+        <BitmapImage x:Key="Jak2Title" UriSource="Art/Jak2-Title.jpg"/>
+        <BitmapImage x:Key="Jak2Menu" UriSource="Art/Jak2-Menu.jpg"/>
+        <BitmapImage x:Key="Jak3Title" UriSource="Art/Jak3-Title.jpg"/>
+        <BitmapImage x:Key="Jak3Menu" UriSource="Art/Jak3-Menu.jpg"/>
         <SolidColorBrush x:Key="MenuTint" Color="#AB53180B"/>
         <SolidColorBrush x:Key="ControlsTint" Color="#C053180B"/>
         <SolidColorBrush x:Key="OptionsTint" Color="#9E7B210A"/>
@@ -309,61 +313,18 @@
                              AutomationProperties.Name="Reimagined" AutomationProperties.HelpText="New areas / Sunspire"
                              HorizontalAlignment="Right" Margin="0,57,0,136" Width="640" Padding="28,0,0,5" Clip="M93,0 L640,0 640,482 2,482 Z"
                              Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
-                <Grid x:Name="Jak2Scene" Visibility="Collapsed" Background="#110E12" IsHitTestVisible="False">
-                    <Image x:Name="Haven" Stretch="UniformToFill"/>
-                    <Image x:Name="Jak2Title" Stretch="UniformToFill">
-                        <Image.OpacityMask>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Offset=".60" Color="Black"/>
-                                <GradientStop Offset=".745" Color="Transparent"/>
-                            </LinearGradientBrush>
-                        </Image.OpacityMask>
-                    </Image>
+                <Grid x:Name="SequelScene" Visibility="Collapsed" Background="#100E0F" IsHitTestVisible="False">
+                    <Image x:Name="SequelTitle" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <!-- The menu sits here. This also covers the game's own Start prompt. -->
                     <Rectangle>
                         <Rectangle.Fill>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#4F080609"/>
-                                <GradientStop Color="#00080609" Offset=".17"/>
-                                <GradientStop Color="#00080609" Offset=".56"/>
-                                <GradientStop Color="#CA130D10" Offset=".81"/>
-                                <GradientStop Color="#F6100A0B" Offset="1"/>
+                                <GradientStop Offset=".55" Color="#000A0808"/>
+                                <GradientStop Offset=".76" Color="#FF100D0D"/>
+                                <GradientStop Offset="1" Color="#FF100D0D"/>
                             </LinearGradientBrush>
                         </Rectangle.Fill>
                     </Rectangle>
-                    <StackPanel x:Name="Jak2Fallback" VerticalAlignment="Center" Margin="0,0,0,125">
-                        <Image Source="Art/DarkEco.png" Width="192" Height="192"/>
-                        <local:MenuText Text="Jak II" Height="88" Margin="0,24,0,0" Width="460" Lit="True"/>
-                    </StackPanel>
-                    <Grid x:Name="Jak2Vista" Opacity="0" Background="#191218">
-                        <Image x:Name="Jak2Landscape" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                        <Rectangle>
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#E0090609"/>
-                                    <GradientStop Color="#70090609" Offset=".16"/>
-                                    <GradientStop Color="#00090609" Offset=".35"/>
-                                    <GradientStop Color="#00090609" Offset=".57"/>
-                                    <GradientStop Color="#99130C10" Offset=".76"/>
-                                    <GradientStop Color="#F410090B" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-                        <StackPanel VerticalAlignment="Top" Margin="0,65,0,0" Effect="{StaticResource Shadow}">
-                            <local:MenuText Text="Jak II" Height="102" Width="400"/>
-                            <Path Fill="#FFD468" Width="279" Height="15" Stretch="Fill"
-                                  Data="M0,7 35,5 124,3 130,9 48,10Z M140,0 149,7 140,15 131,7Z M156,3 245,5 280,7 232,10 150,9Z"/>
-                        </StackPanel>
-                    </Grid>
-                </Grid>
-                <Grid x:Name="Jak3Scene" Visibility="Collapsed" Background="#421E15" IsHitTestVisible="False">
-                    <Image Source="{DynamicResource MenuScene}" Stretch="UniformToFill"/>
-                    <Image x:Name="Jak3Title" Stretch="UniformToFill"/>
-                    <StackPanel x:Name="Jak3Logo" VerticalAlignment="Center" Margin="0,0,0,112"
-                                HorizontalAlignment="Center" Effect="{StaticResource Shadow}">
-                        <local:MenuText Text="Jak 3" Height="148" Width="536"/>
-                        <Path Fill="#FFCF69" Stretch="Uniform" Width="345" Margin="0,4,0,0"
-                              Data="M0,9 L138,4 147,12 Z M155,8 L167,0 178,8 167,17 Z M187,12 L196,4 334,9 Z"/>
-                    </StackPanel>
                 </Grid>
                 <Grid x:Name="Jak2Editions" Visibility="Collapsed" HorizontalAlignment="Center"
                       VerticalAlignment="Bottom" Width="658" Height="84" Margin="0,0,0,145">

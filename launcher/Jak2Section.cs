@@ -1,10 +1,7 @@
-using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace ReJak.Launcher;
 
@@ -27,38 +24,7 @@ public partial class MainWindow
 
         Home.IsVisibleChanged += (_, _) => UpdateGamePicker();
         Setup.IsVisibleChanged += (_, _) => UpdateGamePicker();
-        Jak2Title.Source = ReadLocalScene(GameTitle.Jak2, "Title.png");
-        Haven.Source = ReadLocalScene(GameTitle.Jak2, "Haven.png");
-        Jak2Fallback.Visibility = Jak2Title.Source is null ? Visibility.Visible : Visibility.Collapsed;
-        if (ReadLocalScene(GameTitle.Jak2, "Fortress.png") is { } prison)
-            Resources["FortressScene"] = prison;
-        Jak2Landscape.Source = ReadLocalScene(GameTitle.Jak2, "Reimagined.png") ?? Haven.Source
-            ?? Resources["FortressScene"] as ImageSource;
-        Jak3Title.Source = ReadLocalScene(GameTitle.Jak3, "Title.png");
-        Jak3Logo.Visibility = Jak3Title.Source is null ? Visibility.Visible : Visibility.Collapsed;
         ShowSection(tabs.Any(t => t.Title == start) ? start : GameTitle.Jak1);
-    }
-
-    // Disc-derived scenes stay in the local build. A source checkout also works without them.
-    private BitmapImage? ReadLocalScene(GameTitle title, string name)
-    {
-        var path = Path.Combine(installation.Work(title), "art", name);
-        if (!File.Exists(path)) return null;
-        try
-        {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.UriSource = new Uri(path);
-            bitmap.EndInit();
-            bitmap.Freeze();
-            return bitmap;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FileFormatException or NotSupportedException)
-        {
-            Debug.WriteLine(error);
-            return null;
-        }
     }
 
     private void UpdateGamePicker()
@@ -122,9 +88,11 @@ public partial class MainWindow
         section = title;
         Stage.SetValue(MenuArt.TitleProperty, title);
         Jak1Mark.Visibility = sequel ? Visibility.Collapsed : Visibility.Visible;
-        Jak2Mark.Visibility = Jak2Scene.Visibility = Jak2Editions.Visibility =
+        Jak2Mark.Visibility = Jak2Editions.Visibility =
             title == GameTitle.Jak2 ? Visibility.Visible : Visibility.Collapsed;
-        Jak3Mark.Visibility = Jak3Scene.Visibility = title == GameTitle.Jak3 ? Visibility.Visible : Visibility.Collapsed;
+        Jak3Mark.Visibility = title == GameTitle.Jak3 ? Visibility.Visible : Visibility.Collapsed;
+        SequelScene.Visibility = sequel ? Visibility.Visible : Visibility.Collapsed;
+        SequelTitle.Source = sequel ? (ImageSource)Resources[$"{title}Title"] : null;
         FirstLogo.Visibility = Embers.Visibility = Faithful.Visibility = Reimagined.Visibility = Jak1Mark.Visibility;
         Title = sequel ? $"ReJak - {title.Label()}" : "ReJak";
         foreach (var t in tabs)
@@ -132,18 +100,15 @@ public partial class MainWindow
         MutedScenery.Source = null;
         foreach (string key in new[] { "MenuScene", "MenuTint", "ControlsTint", "OptionsTint" })
             Stage.Resources.Remove(key);
+        if (sequel) Stage.Resources["MenuScene"] = Resources[$"{title}Menu"];
         if (title == GameTitle.Jak3)
         {
-            if (!Resources.Contains("SpargusScene"))
-                Resources["SpargusScene"] = (ImageSource?)ReadLocalScene(GameTitle.Jak3, "Spargus.png") ?? Wasteland.Draw();
-            Stage.Resources["MenuScene"] = Resources["SpargusScene"];
             Stage.Resources["MenuTint"] = new SolidColorBrush(Color.FromArgb(169, 31, 12, 5));
             Stage.Resources["ControlsTint"] = new SolidColorBrush(Color.FromArgb(190, 31, 12, 5));
             Stage.Resources["OptionsTint"] = new SolidColorBrush(Color.FromArgb(151, 31, 12, 5));
         }
         else if (title == GameTitle.Jak2)
         {
-            if (Resources["FortressScene"] is ImageSource scene) Stage.Resources["MenuScene"] = scene;
             Stage.Resources["MenuTint"] = new SolidColorBrush(Color.FromArgb(184, 14, 16, 18));
             Stage.Resources["ControlsTint"] = new SolidColorBrush(Color.FromArgb(198, 14, 16, 18));
             Stage.Resources["OptionsTint"] = new SolidColorBrush(Color.FromArgb(159, 14, 16, 18));

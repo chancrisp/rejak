@@ -53,7 +53,21 @@ public sealed class Installation
 
     public string Work(GameTitle title) => Path.Combine(Project, "out", $"rejak-{title.Id()}");
     public bool HasSource(GameTitle title) =>
-        !IsDownload && File.Exists(Path.Combine(Project, "goal_src", title.Id(), "game.gp"));
+        File.Exists(Path.Combine(Project, "goal_src", title.Id(), "game.gp"));
+
+    internal string AtlasReader => Path.Combine(Home, "bin", "rejak-atlas.exe");
+    internal string AtlasRecipe(GameTitle title) => Path.Combine(Project, "atlas", title.Id() + ".json");
+    internal bool IncludesAtlas => IsDownload && (File.Exists(Path.Combine(Home, "version.txt")) ||
+        Directory.Exists(Path.Combine(Project, "atlas")) || File.Exists(AtlasReader));
+    internal string BuildStamp(GameTitle title) => Path.Combine(Project, "out", title.Id(), "rejak-build.txt");
+
+    internal bool IsCurrent(GameTitle title)
+    {
+        if (!IsDownload) return true;
+        var stamp = BuildStamp(title);
+        try { return !string.IsNullOrWhiteSpace(Build) && File.Exists(stamp) && File.ReadAllText(stamp).Trim() == Build; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     internal string Jak3BuildState => Path.Combine(Work(GameTitle.Jak3), "game-build.state");
 

@@ -1,5 +1,9 @@
 #include "common/versions/revision.h"
 
+#ifndef REJAK_PACKAGE_VERSION
+#define REJAK_PACKAGE_VERSION BUILT_SHA
+#endif
+
 1 ICON "rejak.ico"
 
 1 VERSIONINFO
@@ -14,7 +18,7 @@ BEGIN
             VALUE "InternalName", "ReJak"
             VALUE "OriginalFilename", "ReJak.exe"
             VALUE "ProductName", "ReJak"
-            VALUE "ProductVersion", BUILT_SHA
+            VALUE "ProductVersion", REJAK_PACKAGE_VERSION
         END
     END
     BLOCK "VarFileInfo"

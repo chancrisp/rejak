@@ -273,6 +273,9 @@ std::string GameTextFontBank::convert_utf8_to_game_korean(const std::string& str
   while (i < str.size()) {
     char32_t cp = str_util::next_utf8_char(str, i);
     if (font_util_korean::is_korean_syllable(cp)) {
+      if (!m_korean_db.has_value()) {
+        throw std::runtime_error("Missing Korean font data: game/assets/fonts/jak2_jak3_korean_db.json");
+      }
       // flush any non-korean buffer
       if (!non_korean_buffer.empty()) {
         output += 0x3;

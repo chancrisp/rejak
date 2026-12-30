@@ -12,8 +12,9 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="tests/**/*.cs;obj/**/*.cs" />
+    <Compile Remove="tests/**/*.cs;obj/**/*.cs;CitySkyline.cs;Wasteland.cs" />
     <Resource Include="Art/Faithful.jpg;Art/Reimagined.jpg;Art/Menu.jpg;Art/ReJak.png" />
+    <Resource Include="Art/Jak2-Title.jpg;Art/Jak2-Menu.jpg;Art/Jak3-Title.jpg;Art/Jak3-Menu.jpg" />
     <Resource Include="../game/assets/jak2/app256.png" Link="Art/DarkEco.png" />
     <EmbeddedResource Include="../game/sound/common/interp_table.inc" LogicalName="interp_table.inc" />
     <EmbeddedResource Include="../goal_src/jak2/pc/debug/rejak-menu.gc" LogicalName="rejak-menu.gc" />

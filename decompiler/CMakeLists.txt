@@ -132,3 +132,9 @@ target_link_libraries(extractor
         tiny_gltf
         sound
 )
+
+if (WIN32)
+    # The Windows download builds its maps and menu from the player's own import.
+    add_executable(rejak-atlas EXCLUDE_FROM_ALL ../scripts/rejak/atlas-mesh.cpp)
+    target_link_libraries(rejak-atlas PRIVATE common fmt)
+endif ()

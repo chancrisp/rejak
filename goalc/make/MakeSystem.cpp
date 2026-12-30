@@ -416,6 +416,28 @@ void MakeSystem::restore_compiler_objects(const PackageInputs& graph, size_t cou
   }
 }
 
+// The Jak II edit driver has checked all non-GOAL inputs and products. A full
+// ISO includes text and level rules that package_inputs deliberately rejects.
+// Replay only the unchanged prefix, in make order, so an edited definition
+// cannot be observed by a later file before it has been compiled.
+void MakeSystem::restore_verified_target(const std::string& target) {
+  const auto deps = get_dependencies(m_path_map.apply_remaps(target));
+  BuildFileTimes times(m_path_map, deps.size());
+  auto& tool = dynamic_cast<CompilerTool&>(*m_tools.at("goalc"));
+  for (const auto& output : deps) {
+    auto& step = *m_output_to_step.at(output);
+    if (step.tool != "goalc") {
+      continue;
+    }
+    // The compiler is empty at this point. Check timestamps only.
+    const ToolInput input{step.input, step.deps, step.outputs, step.arg, &times};
+    if (tool.Tool::needs_run(input, m_path_map)) {
+      break;
+    }
+    tool.restore_object(step.input.at(0));
+  }
+}
+
 void MakeSystem::add_tool(std::shared_ptr<Tool> tool) {
   auto& name = tool->name();
   ASSERT(m_tools.find(name) == m_tools.end());

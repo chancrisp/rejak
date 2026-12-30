@@ -9,7 +9,7 @@ namespace ReJak.Launcher;
 /// Makes the launcher's lettering, its corner frame and the Debug Mode font from three textures on the
 /// player's own disc. Follows launcher/prepare_menu.py, so both give the same pictures.
 /// </summary>
-internal static class DiscArt
+internal static partial class DiscArt
 {
     private const int Scale = 4; // Pixels per glyph unit in the finished sheet.
     private const int Fine = 16; // Working resolution, averaged down for smooth edges.
@@ -212,17 +212,17 @@ internal static class DiscArt
         return Average(plane, Fine / Scale);
     }
 
-    private static BitmapSource Sheet(Plane[] glyphs)
+    private static BitmapSource Sheet(Plane[] glyphs, (Color Top, Color Bottom)[]? palette = null)
     {
         const int cellWidth = 28 * Scale, cellHeight = 36 * Scale, drop = 3 * Scale;
-        int width = Columns * cellWidth, height = 2 * Rows * cellHeight;
-        var pixels = new byte[width * height * 4];
-        (Color Top, Color Bottom)[] inks =
+        (Color Top, Color Bottom)[] inks = palette ??
         [
             (Color.FromRgb(0xff, 0xfb, 0xe4), Color.FromRgb(0x75, 0x87, 0x7a)),
             (Color.FromRgb(0xff, 0xf4, 0x2a), Color.FromRgb(0x25, 0x89, 0x2c)),
         ];
-        for (int mode = 0; mode < 2; mode++)
+        int width = Columns * cellWidth, height = inks.Length * Rows * cellHeight;
+        var pixels = new byte[width * height * 4];
+        for (int mode = 0; mode < inks.Length; mode++)
             for (int i = 0; i < glyphs.Length; i++)
                 for (int y = 0; y < cellHeight; y++)
                     for (int x = 0; x < cellWidth; x++)

@@ -168,6 +168,73 @@ await Check("Rebuilds after an update without the disc image", async () =>
     False(arguments.Contains("--extract"));
 });
 
+foreach (var (game, boot) in new[] { (GameTitle.Jak2, "SCUS_972.65"), (GameTitle.Jak3, "SCUS_973.30") })
+await Check($"{game} keeps a validated disc across interrupted setup and rebuilds once per update", async () =>
+{
+    var (home, _, iso) = NewSetup(game.Id(), "quiet");
+    File.WriteAllBytes(iso, Disc(boot));
+    Installation Open() => Installation.Download(home, Path.Combine(run, "safe-profiles"));
+    var install = Open();
+    False(install.HasSource(game));
+    var source = Directory.CreateDirectory(Path.Combine(install.Project, "goal_src", game.Id())).FullName;
+    Directory.CreateDirectory(Path.Combine(source, "dgos"));
+    File.WriteAllText(Path.Combine(source, "game.gp"), "project");
+    True(install.HasSource(game));
+    Same(install.Game, install.GameProgram(game));
+    var setup = new GameSetup(install, game);
+    Same(SetupNeed.Disc, setup.Need());
+    await ProblemAsync("Setup couldn't finish", () => setup.Run(iso, (_, _) => { }, default));
+    Same(SetupNeed.Rebuild, setup.Need());
+    False(File.Exists(install.BuildStamp(game)));
+    False(Directory.EnumerateDirectories(install.Work(game), "import-*").Any());
+    var savedDisc = Path.Combine(install.Work(game), "disc", game.Id());
+    var args = File.ReadAllLines(Path.Combine(install.Project, "arguments.txt"));
+    Same(savedDisc, args[0]);
+    True(args.Contains("--folder") && args.Contains("--compile") && !args.Contains("--extract"));
+    Same(game.Id(), args[Array.IndexOf(args, "--game") + 1]);
+
+    File.WriteAllText(Path.Combine(install.Project, "importer.txt"), "ok");
+    await setup.Run(null, (_, _) => { }, default);
+    Same(SetupNeed.Nothing, new GameSetup(Open(), game).Need());
+    Same("build-a", File.ReadAllText(install.BuildStamp(game)));
+    var other = Path.Combine(install.Project, "out", "jak1", "obj", "preserve.o");
+    Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+    File.WriteAllText(other, "untouched");
+    File.WriteAllText(Path.Combine(install.Project, Installation.BuildFile), "build-b");
+    setup = new GameSetup(Open(), game);
+    Same(SetupNeed.Rebuild, setup.Need());
+    await setup.Run(null, (_, _) => { }, default);
+    Same("build-b", File.ReadAllText(install.BuildStamp(game)));
+    Same(SetupNeed.Nothing, new GameSetup(Open(), game).Need());
+    Same("untouched", File.ReadAllText(other));
+    True(File.Exists(Path.Combine(savedDisc, "buildinfo.json")));
+});
+
+await Check("An incomplete trilogy download stops before rebuilding or changing the saved disc", async () =>
+{
+    var (home, _, _) = NewSetup("trilogy-files", "ok");
+    File.WriteAllText(Path.Combine(home, "version.txt"), "v0.2");
+    var install = Installation.Download(home, Path.Combine(run, "safe-profiles"));
+    var game = GameTitle.Jak2;
+    var cached = Path.Combine(install.Work(game), "disc", game.Id());
+    Directory.CreateDirectory(Path.Combine(cached, "DGO"));
+    File.WriteAllText(Path.Combine(cached, "buildinfo.json"), "original");
+    var source = Directory.CreateDirectory(Path.Combine(install.Project, "goal_src", game.Id())).FullName;
+    File.WriteAllText(Path.Combine(source, "game.gp"), "project");
+    var setup = new GameSetup(install, game);
+    foreach (var missing in new[] { install.AtlasReader, install.AtlasRecipe(game),
+                 Path.Combine(install.Project, "game", "assets", "fonts", "jak2_jak3_korean_db.json") })
+    {
+        Same(SetupNeed.Rebuild, setup.Need());
+        await ProblemAsync("Some of ReJak's files are missing", () => setup.Run(null, (_, _) => { }, default));
+        False(File.Exists(Path.Combine(install.Project, "process.txt")));
+        False(File.Exists(install.BuildStamp(game)));
+        Same("original", File.ReadAllText(Path.Combine(cached, "buildinfo.json")));
+        Directory.CreateDirectory(Path.GetDirectoryName(missing)!);
+        File.WriteAllText(missing, "fixture");
+    }
+});
+
 await Check("Explains what the importer refused", async () =>
 {
     foreach (var (code, problem) in new[]
@@ -248,6 +315,94 @@ await Check("Leaves saves, the disc image and linked folders alone", async () =>
     try { await setup.Run(iso, (_, _) => { }, default); }
     catch (UnauthorizedAccessException) { }
     Same("keep", File.ReadAllText(Path.Combine(outside, "important.txt")));
+});
+
+await Check("Never deletes a disc image kept in a folder it empties", async () =>
+{
+    foreach (var (game, boot, folder) in new[]
+             {
+                 (GameTitle.Jak1, "SCUS_971.24", "iso_data/jak1"), (GameTitle.Jak1, "SCUS_971.24", "iso_data/_temp"),
+                 (GameTitle.Jak1, "SCUS_971.24", "out/jak1/iso/USA"), (GameTitle.Jak2, "SCUS_972.65", "out/jak2/iso"),
+             })
+    {
+        var (home, _, other) = NewSetup("kept-" + folder.Replace('/', '-'), "ok");
+        var setup = game == GameTitle.Jak1 ? NewSetupIn(home) : NewSequelIn(home, game);
+        var kept = Path.Combine(home, "data", folder, "My disc.iso");
+        Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+        foreach (var disc in new[] { kept, other }) File.WriteAllBytes(disc, Disc(boot));
+        // It may be the disc being imported, or only stored there.
+        foreach (var iso in new[] { kept, other })
+            await ProblemAsync("Setup would delete your ISO", () => setup.Run(iso, (_, _) => { }, default));
+        True(File.Exists(kept));
+        False(File.Exists(Path.Combine(home, "data", "process.txt")));
+    }
+
+    // Any other place in the ReJak folder is fine. An update empties the build folders again.
+    var (updated, first, _) = NewSetup("kept-update", "ok");
+    var beside = Path.Combine(updated, "data", "iso_data", "ISOs", "My disc.iso");
+    Directory.CreateDirectory(Path.GetDirectoryName(beside)!);
+    File.WriteAllBytes(beside, Disc("SCUS_971.24"));
+    await first.Run(beside, (_, _) => { }, default);
+    Same(SetupNeed.Nothing, first.Need());
+    var stored = Path.Combine(updated, "data", "out", "jak1", "iso", "My disc.iso");
+    File.Move(beside, stored);
+    File.WriteAllText(Path.Combine(updated, "data", Installation.BuildFile), "build-b");
+    await ProblemAsync("Setup would delete your ISO", () => NewSetupIn(updated).Run(null, (_, _) => { }, default));
+    True(File.Exists(stored));
+    File.Move(stored, beside);
+    await NewSetupIn(updated).Run(null, (_, _) => { }, default);
+    Same(SetupNeed.Nothing, NewSetupIn(updated).Need());
+    True(File.Exists(beside));
+});
+
+await Check("Never empties a disc folder that leads somewhere else", async () =>
+{
+    var library = Folder("disc-library");
+    File.WriteAllText(Path.Combine(library, "important.txt"), "keep");
+    var mine = new[] { "jak1", "_temp" }.Select(folder =>
+        Path.Combine(Directory.CreateDirectory(Path.Combine(library, folder)).FullName, "mine.txt")).ToArray();
+    foreach (var file in mine) File.WriteAllText(file, "keep");
+    var (home, download, iso) = NewSetup("linked-disc", "ok");
+    var (checkout, project, disc) = NewCheckout("linked-checkout");
+    foreach (var (folder, setup, image) in new[] { (Path.Combine(home, "data"), download, iso), (checkout, project, disc) })
+    {
+        Link(Path.Combine(folder, "iso_data"), library);
+        await ProblemAsync("Setup found a redirected folder", () => setup.Run(image, (_, _) => { }, default));
+        foreach (var file in mine) Same("keep", File.ReadAllText(file));
+    }
+
+    // Project checkouts can share one disc folder, because building from it only reads it.
+    Directory.CreateDirectory(Path.Combine(library, "jak1", "DGO"));
+    File.WriteAllText(Path.Combine(library, "jak1", "buildinfo.json"), "{}");
+    Same(SetupNeed.Rebuild, project.Need());
+    await project.Run(null, (_, _) => { }, default);
+    Same(SetupNeed.Nothing, project.Need());
+    foreach (var file in mine) Same("keep", File.ReadAllText(file));
+});
+
+await Check("Replaces an incomplete disc copy and keeps the old files", async () =>
+{
+    foreach (var (game, boot, folder) in new[]
+             {
+                 (GameTitle.Jak1, "SCUS_971.24", "iso_data/jak1"), (GameTitle.Jak2, "SCUS_972.65", "out/rejak-jak2/disc/jak2"),
+             })
+    {
+        var (home, _, iso) = NewSetup("partial-" + game, "ok");
+        File.WriteAllBytes(iso, Disc(boot));
+        var setup = game == GameTitle.Jak1 ? NewSetupIn(home) : NewSequelIn(home, game);
+        var saved = Path.Combine(home, "data", folder);
+        Directory.CreateDirectory(saved);
+        // The importer never touches a sequel's folder, so even an ISO is safe there.
+        string[] mine = game == GameTitle.Jak1 ? ["half.bin", "My disc.7z"] : ["half.bin", "My disc.7z", "My disc.iso"];
+        foreach (var file in mine) File.WriteAllText(Path.Combine(saved, file), "keep");
+        Same(SetupNeed.Disc, setup.Need());
+        await setup.Run(iso, (_, _) => { }, default);
+        Same(SetupNeed.Nothing, setup.Need());
+        True(File.Exists(Path.Combine(saved, "buildinfo.json")));
+        False(File.Exists(Path.Combine(saved, "half.bin")));
+        var old = Directory.GetDirectories(Path.GetDirectoryName(saved)!, Path.GetFileName(saved) + "-incomplete-*").Single();
+        foreach (var file in mine) Same("keep", File.ReadAllText(Path.Combine(old, file)));
+    }
 });
 
 await Check("Says when Windows protects the folder", async () =>
@@ -407,6 +562,25 @@ string NewDownload(string name, string build)
 
 GameSetup NewSetupIn(string home) => new(Installation.Download(home, Path.Combine(run, "safe-profiles")));
 
+// A project checkout, with the stand-in importer in its build folder.
+(string Root, GameSetup Setup, string Iso) NewCheckout(string name)
+{
+    var (home, _, iso) = NewSetup(name, "ok");
+    var root = Path.Combine(home, "data");
+    var release = Directory.CreateDirectory(Path.Combine(root, "out", "build", "Release")).FullName;
+    Directory.Move(Path.Combine(home, "bin"), Path.Combine(release, "bin"));
+    return (root, new(Installation.Checkout(root)), iso);
+}
+
+// A sequel also needs its own project files.
+GameSetup NewSequelIn(string home, GameTitle game)
+{
+    var levels = Path.Combine(home, "data", "goal_src", game.Id(), "dgos");
+    Directory.CreateDirectory(levels);
+    File.WriteAllText(Path.Combine(Path.GetDirectoryName(levels)!, "game.gp"), "project");
+    return new(Installation.Download(home, Path.Combine(run, "safe-profiles")), game);
+}
+
 static T WithAppData<T>(string folder, Func<T> action)
 {
     var before = Environment.GetEnvironmentVariable("APPDATA");
@@ -494,6 +668,27 @@ internal static class FakeImporter
         File.WriteAllLines(Path.Combine(project, "arguments.txt"), args);
         File.WriteAllText(Path.Combine(project, "process.txt"), Environment.ProcessId.ToString());
         bool disc = args.Contains("--extract");
+        if (args.Contains("--game"))
+        {
+            var game = args[Array.IndexOf(args, "--game") + 1];
+            if (disc)
+            {
+                if (!args.Contains("--validate") || args.Contains("--compile") || !args.Contains("--extract-path")) return 1;
+                var stage = args[Array.IndexOf(args, "--extract-path") + 1];
+                Put(stage, $"{game}/DGO/GAME.CGO");
+                Put(stage, $"{game}/buildinfo.json");
+                return 0;
+            }
+            if (behaviour == "quiet") return 0;
+            foreach (var line in Output(false, 0)) Console.WriteLine(line);
+            string files = game == "jak2" ? "PRI.DGO CWI.DGO" : "WIN.DGO WCA.DGO VAGWAD.INT 0COMMON.TXT";
+            foreach (var name in ("KERNEL.CGO GAME.CGO TITLE.DGO INTROCST.DGO VAGDIR.AYB VAGWAD.ENG " + files).Split(' '))
+                Put(project, $"out/{game}/iso/{name}");
+            string rooms = game == "jak2" ? "introcst prison forexita ctywide" : "wasintro wascitya";
+            foreach (var room in ("GAME title " + rooms).Split(' ')) Put(project, $"out/{game}/fr3/{room}.fr3");
+            Put(project, "game/graphics/opengl_renderer/shaders/collision.frag");
+            return 0;
+        }
         var temporary = Path.Combine(project, "iso_data", "_temp");
         if (disc)
         {
@@ -506,6 +701,8 @@ internal static class FakeImporter
             {
                 if (behaviour.StartsWith("exit ")) return int.Parse(behaviour[5..]);
                 Directory.Delete(temporary, recursive: true);
+                var saved = Path.Combine(project, "iso_data", "jak1");
+                if (Directory.Exists(saved)) Directory.Delete(saved, recursive: true);
                 Put(project, "iso_data/jak1/DGO/GAME.CGO");
                 Put(project, "iso_data/jak1/buildinfo.json");
             }

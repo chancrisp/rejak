@@ -11,9 +11,6 @@ from pathlib import Path
 import re
 import subprocess
 
-import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
-
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / 'out/atlas-build'
 ART = ROOT / 'out/launcher/Atlas'
@@ -57,12 +54,12 @@ AREAS = {
         ('Stadium Ruins', 'stadium'), ('Metal Head Cave', 'nsta')]
 }
 
-def power_cells():
+def power_cells(recipe=False):
     """The native pause menu defines the order, task id and English objective."""
     engine = ROOT / 'goal_src/jak1/engine'
     names = dict(re.findall(r'\(([\w-]+) #x([a-f0-9]+)\)', (engine/'ui/text-h.gc').read_text(), re.I))
     ids = dict(re.findall(r'\(([\w-]+) (\d+)\)', (engine/'game/task/game-task-h.gc').read_text()))
-    phrases = {int(n, 16): s for n, s in re.findall(
+    phrases = None if recipe else {int(n, 16): s for n, s in re.findall(
         r'\(#x([\da-f]+)\s+"([^"]+)"', (ROOT/'decompiler_out/jak1/assets/game_text.txt').read_text(encoding='utf8'), re.I)}
     layout = (engine/'ui/progress/progress-static.gc').read_text().split(':level-name-id')[1:]
     assert len(layout) == len(AREAS[1])
@@ -70,7 +67,7 @@ def power_cells():
     for (_, rooms), section in zip(AREAS[1], layout):
         tasks = re.findall(r':task-id\s+\(game-task ([\w-]+)\).*?\(text-id ([\w-]+)\)', section, re.S)
         zone = rooms.split()[0]
-        areas[zone] = [dict(Task=int(ids[k]), Name=' '.join(phrases[int(names[t], 16)].split()))
+        areas[zone] = [dict(Task=int(ids[k]), Name=names[t] if recipe else ' '.join(phrases[int(names[t], 16)].split()))
                        for k, t in tasks]
     assert len({c['Task'] for cells in areas.values() for c in cells}) == 101
     return areas
@@ -174,7 +171,7 @@ def index(game):
     return areas
 
 
-def journal(game):
+def journal(game, recipe=False):
     engine = ROOT/f'goal_src/jak{game}/engine'
     level_info = (engine/'level/level-info.gc').read_text(encoding='utf8')
     routes = dict(re.findall(r"""'continue-point\s+:name\s+"([^"]+)"\s+:level\s+'([\w-]+)""", level_info))
@@ -183,7 +180,7 @@ def journal(game):
         tasks = (engine/'game/task/game-task.gc').read_text(encoding='utf8')
         labels = engine/('ui/text-id-h.gc' if game == 2 else 'ui/text-h.gc')
         label_ids = dict(re.findall(r'\(([\w-]+)\s+#x([\da-f]+)\)', labels.read_text(encoding='utf8'), re.I))
-        text = (ROOT/f'decompiler_out/jak{game}/assets/game_text.txt').read_text(encoding='utf8')
+        text = '' if recipe else (ROOT/f'decompiler_out/jak{game}/assets/game_text.txt').read_text(encoding='utf8')
         phrases = {int(n,16):s for n,s in re.findall(r'\(#x([\da-f]+)\s+"([^"]+)"',text,re.I)}
         entries = tasks.split("(new 'static 'game-task-info")[1:]
         assert len(entries) == (110 if game == 2 else 138)
@@ -193,12 +190,26 @@ def journal(game):
             if not label:
                 continue
             name = re.search(r':name "([^"]+)"',task)[1]
-            title = re.sub(r'<[^>]+>|~-?\d+H', '', phrases[int(label_ids[label[1]],16)])
+            key = label_ids[label[1]]
+            title = key if recipe else re.sub(r'<[^>]+>|~-?\d+H', '', phrases[int(key,16)])
             start = re.search(r':play-continue "([^"]+)"', task)
             node = re.search(r':play-node \(game-task-node ([\w-]+)\)',task)
             missions.append(dict(Task=i, Id=name, Name=title, Checkpoint=start[1] if start else '',
                                  Node=node[1] if node else ''))
     return dict(Routes=routes, Missions=missions)
+
+
+def write_recipes():
+    """Only source-defined room groups, IDs and routes. The launcher reads the player's disc."""
+    dest = ROOT / 'atlas'
+    dest.mkdir(exist_ok=True)
+    for game, groups in AREAS.items():
+        cells = power_cells(recipe=True) if game == 1 else {}
+        areas = [dict(Title=title, Rooms=rooms.split(), Objectives=cells.get(rooms.split()[0], []))
+                 for title, rooms in groups]
+        recipe = dict(Areas=areas, Journal=journal(game, recipe=True),
+                      Bonus=sunspire() if game == 1 else None)
+        (dest / f'jak{game}.json').write_text(json.dumps(recipe, separators=(',', ':')), encoding='utf8')
 
 
 def compile_reader():
@@ -212,6 +223,7 @@ def compile_reader():
 
 
 def triangles(game, zone):
+    import numpy as np
     mesh = WORK/f'jak{game}-{zone}.tri'
     src = ROOT/f'out/jak{game}/fr3/{zone}.fr3'
     if not mesh.exists() or mesh.stat().st_mtime < max(src.stat().st_mtime, MESH.stat().st_mtime):
@@ -221,6 +233,8 @@ def triangles(game, zone):
 
 
 def plate(game, area, dest):
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
     # Crop around the destination, including a little of the approach. Use the
     # same X/Z scale on both axes. The launcher uses these bounds for hit tests.
     places = np.array([[p[k] for k in 'XYZ'] for p in area['Markers']], np.float32)
@@ -308,8 +322,13 @@ def main():
     parser.add_argument('--catalog-only', action='store_true', help='Keep the existing terrain plates')
     parser.add_argument('--dest', type=Path, default=ART)
     parser.add_argument('--reader', type=Path, help='Use an already built local FR3 helper')
+    parser.add_argument('--recipes', type=Path, help='Build disc-free setup recipes inside a staged data folder')
     args = parser.parse_args()
-    global MESH
+    global MESH, ROOT
+    if args.recipes:
+        ROOT = args.recipes.resolve(strict=True)
+        write_recipes()
+        return
     WORK.mkdir(parents=True,exist_ok=True)
     if args.reader:
         MESH = args.reader.resolve(strict=True)

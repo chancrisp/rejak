@@ -306,7 +306,7 @@ include_directories(third-party/glad/include)
 include_directories(third-party/SDL/include)
 build_third_party_lib(imgui imgui)
 
-# only Jak X has video files, so the Jak 1 download leaves this out
+# Only Jak X has video files, so the Windows trilogy download leaves this out.
 option(VIDEO_PLAYBACK "Play videos with the prebuilt FFmpeg libraries" ON)
 if(VIDEO_PLAYBACK)
     add_subdirectory(third-party/ffmpeg)

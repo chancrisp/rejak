@@ -65,6 +65,7 @@ class MakeSystem {
   std::optional<PackageInputs> package_inputs(const std::string& target) const;
   void enable_dgo_cache();
   void restore_compiler_objects(const PackageInputs& graph, size_t count);
+  void restore_verified_target(const std::string& target);
   std::vector<std::string> filter_dependencies(const std::vector<std::string>& all_deps);
 
   bool make(const std::string& target, bool force, bool verbose, bool gen_report);

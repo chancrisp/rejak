@@ -8,7 +8,7 @@ namespace ReJak.Launcher;
 
 public enum SetupNeed { Nothing, Rebuild, Disc }
 
-public enum SetupStage { Disc, Levels, Game }
+public enum SetupStage { Disc, Levels, Game, Maps }
 
 /// <summary>Follows the importer's own output. The shares of the bar come from a timed 63-second import.</summary>
 public sealed partial class ImportProgress(long discBytes, int levelFiles = 25)
@@ -78,7 +78,7 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
     {
         get
         {
-            if (!SeparateBuild) return installation.Importer;
+            if (!SeparateBuild || installation.IsDownload) return installation.Importer;
             var native = Path.Combine(Work, "native", "bin", "extractor.exe");
             if (File.Exists(native)) return native;
             var local = Path.Combine(Work, "bin", "extractor.exe");
@@ -87,11 +87,14 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
     }
     private bool HasData => EditionStore.HasGameData(installation.Project, title);
     private string TemporaryDisc => Path.Combine(installation.Project, "iso_data", "_temp");
+    // Building from a disc folder that project checkouts share must leave the rest of it alone.
+    private bool ClearsTemporaryDisc(bool newDisc) => !SeparateBuild && (newDisc || installation.IsDownload);
     private string GameFolder => Path.Combine(installation.Project, "out", title.Id());
+    private string[] BuildFolders => [.. new[] { "iso", "obj", "fr3" }.Select(name => Path.Combine(GameFolder, name))];
     private string Textures => Path.Combine(installation.Art, "textures");
 
     // Written last, inside the folder it vouches for. An interrupted setup never has one.
-    private string Stamp => Path.Combine(GameFolder, "rejak-build.txt");
+    private string Stamp => installation.BuildStamp(title);
 
     private static bool DiscComplete(string path) =>
         new FileInfo(Path.Combine(path, "buildinfo.json")) is { Exists: true, Length: > 0 } &&
@@ -103,7 +106,7 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
         if (!installation.IsDownload && !File.Exists(Importer))
             return SetupNeed.Nothing;
         if (HasData && (title != GameTitle.Jak3 || !installation.Jak3BuildIncomplete) &&
-            (!installation.IsDownload || File.Exists(Stamp) && File.ReadAllText(Stamp).Trim() == installation.Build))
+            installation.IsCurrent(title))
             return SetupNeed.Nothing;
         // The importer writes buildinfo.json after everything else on the disc.
         return DiscComplete(DiscFolder) ? SetupNeed.Rebuild : SetupNeed.Disc;
@@ -112,7 +115,10 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
     /// <summary>Imports a disc image, or rebuilds from the disc data already here when <paramref name="iso"/> is null.</summary>
     public async Task Run(string? iso, Action<SetupStage, double> report, CancellationToken cancel)
     {
-        if (!File.Exists(Importer))
+        if (!File.Exists(Importer) || installation.IncludesAtlas &&
+            (!installation.HasSource(title) || !File.Exists(installation.AtlasRecipe(title)) ||
+             !File.Exists(installation.AtlasReader) || SeparateBuild &&
+             !File.Exists(Path.Combine(installation.Project, "game", "assets", "fonts", "jak2_jak3_korean_db.json"))))
             throw new SetupException("Some of ReJak's files are missing", "Unzip the whole download again");
         long discBytes = 0;
         if (iso is not null)
@@ -123,17 +129,19 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
         CheckFolder(SeparateBuild ? (iso is null ? 7_000_000_000 : 12_000_000_000) : iso is null ? RebuildSpace : DiscSpace);
         cancel.ThrowIfCancellationRequested();
 
+        KeepLinkedFolders(iso is not null);
+        KeepDiscImages(iso);
+        using var importLock = installation.IsDownload || title == GameTitle.Jak3 ? LockImport() : null;
         if (SeparateBuild)
         {
             // The stock extractor replaces its destination. Only give it a new, private
             // staging folder. A rebuild reads the existing validated disc in folder mode.
-            if (!installation.HasSource(title)) throw new SetupException($"{title.Label()} needs the source checkout", "Open ReJak from the project folder");
-            // The three checkout shortcuts have independent windows, but share one Jak 3 output.
-            using var importLock = title == GameTitle.Jak3 ? LockImport() : null;
+            if (!installation.HasSource(title)) throw new SetupException($"{title.Label()} setup files are missing",
+                installation.IsDownload ? "Unzip the whole download again" : "Open ReJak from the project folder");
             string? stage = null;
             if (iso is not null)
             {
-                if (Directory.Exists(DiscFolder) || File.Exists(DiscFolder))
+                if (DiscComplete(DiscFolder) || File.Exists(DiscFolder))
                     throw new SetupException($"A {title.Label()} disc folder already exists", "Keep that folder safe and use Try again to rebuild");
                 stage = Path.Combine(Work, $"import-{Guid.NewGuid():N}");
                 Directory.CreateDirectory(stage);
@@ -142,18 +150,28 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
                 ? Directory.EnumerateFiles(Path.Combine(installation.Project, "goal_src", title.Id(), "dgos"), "*.gd").Count()
                 : 147;
             var progress = new ImportProgress(discBytes, levels);
-            if (title == GameTitle.Jak3)
+            if (title == GameTitle.Jak3 || installation.IsDownload)
             {
                 if (stage is not null)
                 {
                     // Save the validated copy so an interrupted build can reuse it.
-                    await Import(iso, progress, report, cancel, stage, extractOnly: true);
-                    FinishDisc(stage);
+                    try
+                    {
+                        await Import(iso, progress, report, cancel, stage, extractOnly: true);
+                        FinishDisc(stage);
+                    }
+                    finally
+                    {
+                        // This unique staging directory never contains an existing disc.
+                        await RemoveTemporaryDisc(stage);
+                    }
                 }
                 cancel.ThrowIfCancellationRequested();
-                File.WriteAllText(installation.Jak3BuildState, "building");
+                if (title == GameTitle.Jak3) File.WriteAllText(installation.Jak3BuildState, "building");
+                if (installation.IsDownload) await Task.Run(PrepareBuild, cancel);
                 await Import(null, progress, report, cancel);
-                File.WriteAllText(installation.Jak3BuildState, "complete");
+                await CompleteBuild(report, cancel);
+                if (title == GameTitle.Jak3) File.WriteAllText(installation.Jak3BuildState, "complete");
             }
             else
             {
@@ -164,30 +182,72 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
             return;
         }
 
-        await Task.Run(() =>
-        {
-            Directory.CreateDirectory(GameFolder); // Not there yet in a new download.
-            File.Delete(Stamp);
-            // Unzipped files can be older than the game built from the last version, and the
-            // importer only compares dates. Start clean so an update can't leave old code behind.
-            if (installation.IsDownload)
-                foreach (var name in new[] { "iso", "obj", "fr3" })
-                    Remove(Path.Combine(GameFolder, name));
-            Directory.CreateDirectory(Textures);
-        }, cancel);
+        await Task.Run(PrepareBuild, cancel);
+        Directory.CreateDirectory(Textures);
 
         try
         {
+            // The importer deletes the folder it replaces. It made any complete copy itself, but not always a partial one.
+            if (iso is not null && !DiscComplete(DiscFolder)) SetDiscAside();
             await Import(iso, new ImportProgress(discBytes), report, cancel);
             await Task.Run(MakeArt, cancel);
-            if (installation.Build is { } build)
-                await File.WriteAllTextAsync(Stamp, build, cancel);
+            await CompleteBuild(report, cancel);
             report(SetupStage.Game, 1);
         }
         finally
         {
-            await RemoveTemporaryDisc();
+            if (ClearsTemporaryDisc(iso is not null)) await RemoveTemporaryDisc(TemporaryDisc);
         }
+    }
+
+    private void PrepareBuild()
+    {
+        // A ZIP preserves old timestamps. Discard only generated output for this game,
+        // never a validated disc, launcher profile or another game's files.
+        Directory.CreateDirectory(GameFolder);
+        File.Delete(Stamp);
+        if (installation.IsDownload)
+            foreach (var folder in BuildFolders) Remove(folder);
+    }
+
+    // Setup and the importer empty folders inside these, so none may lead somewhere else.
+    private void KeepLinkedFolders(bool newDisc)
+    {
+        string[] disc = [Path.GetDirectoryName(DiscFolder)!, DiscFolder];
+        string[] folders = installation.IsDownload ? [Path.Combine(installation.Project, "out"), Work, GameFolder, installation.Art, .. disc]
+            : newDisc && !SeparateBuild ? disc : [];
+        foreach (var path in folders)
+            if (new DirectoryInfo(path).LinkTarget is not null)
+                throw new SetupException("Setup found a redirected folder", installation.IsDownload
+                    ? "Unzip ReJak into a new local folder"
+                    : $"Replace {Path.GetRelativePath(installation.Project, path).Replace('\\', '/')} with a normal folder");
+    }
+
+    // Players put their ISO in these folders too, and setup or the importer empties them.
+    private void KeepDiscImages(string? iso)
+    {
+        var emptied = new List<string>();
+        if (ClearsTemporaryDisc(iso is not null)) emptied.Add(TemporaryDisc);
+        if (iso is not null && !SeparateBuild) emptied.Add(DiscFolder);
+        if (installation.IsDownload) emptied.AddRange(BuildFolders);
+        var search = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var folder in emptied.Where(Directory.Exists))
+            if (iso is not null && Path.GetFullPath(iso).StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+                Directory.EnumerateFiles(folder, "*.iso", search).Any())
+                throw new SetupException("Setup would delete your ISO",
+                    $"Move it out of {Path.GetRelativePath(installation.Home, folder).Replace('\\', '/')} and try again");
+    }
+
+    private async Task CompleteBuild(Action<SetupStage, double> report, CancellationToken cancel)
+    {
+        if (installation.Build is not { } build) return;
+        if (installation.IncludesAtlas)
+        {
+            report(SetupStage.Maps, .98);
+            await Task.Run(() => new DownloadAssets(installation, title).Build(
+                fraction => report(SetupStage.Maps, .98 + .019 * fraction), cancel), cancel);
+        }
+        await File.WriteAllTextAsync(Stamp, build, cancel);
     }
 
     private FileStream LockImport()
@@ -196,7 +256,7 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
         try { return File.Open(Path.Combine(Work, "import.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None); }
         catch (IOException error)
         {
-            throw new SetupException("Jak 3 setup is busy", "Close the other setup window and try again", error);
+            throw new SetupException($"{title.Label()} setup is busy", "Close the other setup window and try again", error);
         }
     }
 
@@ -205,7 +265,15 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
         var source = Path.Combine(stage, title.Id());
         if (!DiscComplete(source)) throw Unfinished();
         Directory.CreateDirectory(Path.GetDirectoryName(DiscFolder)!);
+        SetDiscAside();
         Directory.Move(source, DiscFolder);
+    }
+
+    // Nothing can be built from a copy with files missing, but it isn't this class's to delete.
+    private void SetDiscAside()
+    {
+        if (Directory.Exists(DiscFolder))
+            Directory.Move(DiscFolder, $"{DiscFolder}-incomplete-{DateTime.Now:yyyyMMdd-HHmmss}");
     }
 
     private async Task Import(string? iso, ImportProgress progress, Action<SetupStage, double> report,
@@ -326,12 +394,12 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
             }
     }
 
-    private async Task RemoveTemporaryDisc()
+    private static async Task RemoveTemporaryDisc(string path)
     {
         for (int attempt = 0; attempt < 10; attempt++)
             try
             {
-                await Task.Run(() => Remove(TemporaryDisc));
+                await Task.Run(() => Remove(path));
                 return;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)

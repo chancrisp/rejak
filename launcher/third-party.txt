@@ -1,4 +1,4 @@
-ReJak.exe and extractor.exe include these libraries.
+ReJak.exe, extractor.exe and rejak-atlas.exe include these libraries.
 
 ================================================================================
 BS::thread_pool

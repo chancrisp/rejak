@@ -37,6 +37,7 @@ public partial class MainWindow
     void OpenAtlas(object sender, RoutedEventArgs args)
     {
         if (playing || !Home.IsVisible) return;
+        if (installation.IsDownload && NeedsJak3Setup()) return;
         try
         {
             regions = AtlasIndex.Read(AtlasFolder, section, Selected == Edition.Reimagined);

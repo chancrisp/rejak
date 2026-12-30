@@ -656,7 +656,7 @@ TextureAnimator::TextureAnimator(ShaderLibrary& shaders,
       for (size_t i = 0; i < anim.src_textures.size(); i++) {
         const auto& it = name_to_slot.find(anim.def.layers.at(i).tex_name);
         if (it != name_to_slot.end()) {
-          lg::error("Patching ref to {} in {}", it->first, anim.def.tex_name);
+          lg::debug("Patching ref to {} in {}", it->first, anim.def.tex_name);
           anim.src_textures[i].is_anim_slot = true;
           anim.src_textures[i].idx = it->second;
         }

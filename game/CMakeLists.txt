@@ -457,6 +457,10 @@ if (WIN32)
     target_include_directories(ReJak PRIVATE ${rejak_assets})
     set_property(SOURCE ${rejak_assets}/rejak.rc APPEND PROPERTY
                  OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${rejak_assets}/rejak.ico")
+    if (REJAK_PACKAGE_VERSION)
+        set_property(SOURCE ${rejak_assets}/rejak.rc APPEND PROPERTY
+                     COMPILE_DEFINITIONS "REJAK_PACKAGE_VERSION=\"${REJAK_PACKAGE_VERSION}\"")
+    endif ()
     set_target_properties(ReJak PROPERTIES VS_DPI_AWARE "PerMonitor")
     if (NOT MINGW)
         target_link_options(ReJak PRIVATE "LINKER:/ENTRY:mainCRTStartup")

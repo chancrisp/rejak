@@ -105,7 +105,9 @@ foreach (var edition in Enum.GetValues<Edition>())
     var dir = Path.Combine(content,"Atlas",id);
     var atlas = AtlasIndex.Read(dir,title,edition == Edition.Reimagined);
     var options = ReplayLibrary.Open(title,atlas,GameJournal.Read(dir));
-    Check(options.All(c => File.Exists(Path.Combine(content,"Replay",id,c.Scene+".png"))),"Missing chapter art");
+    Check(options.All(c => File.Exists(ReplayLibrary.SceneFile(content,title,c.Scene))),"Missing chapter art");
+    Check(options.Select(c => ReplayLibrary.SceneFile(content,title,c.Scene)).Distinct().Count() == options.Length,
+        "Two chapters use the same scene");
     Check(options.Any(c => c.Scene=="sunspire") == (edition == Edition.Reimagined),"Wrong Sunspire edition");
     var choices = options.SelectMany(c => c.Entries).ToArray();
     var card = Path.Combine(store.ProfilePath(edition),"OpenGOAL",id);

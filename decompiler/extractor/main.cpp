@@ -194,7 +194,7 @@ ExtractorErrorCode compile(const fs::path& iso_data_path,
       }
       try {
         if (restore) {
-          compiler.make_system().restore_compiler_objects("GROUP:iso", request == "warm");
+          compiler.make_system().restore_verified_target("GROUP:iso");
         }
         first = false;
         if (!compiler.make_system().make("GROUP:iso", false, false, false)) {

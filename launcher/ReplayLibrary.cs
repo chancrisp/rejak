@@ -8,6 +8,35 @@ internal sealed record ReplayChapter(string Title, string Scene, ReplayChoice[] 
 
 internal static class ReplayLibrary
 {
+    // Prefer an existing local capture. A download uses the matching level's
+    // terrain instead, including chapters that have no collectible map.
+    internal static string SceneRoom(GameTitle game, string scene) => (game, scene) switch
+    {
+        (GameTitle.Jak2, "fortress") => "prison",
+        (GameTitle.Jak2, "palace") => "palcab",
+        (GameTitle.Jak2, "slums") => "ctymarkb",
+        (GameTitle.Jak2, "tomb") => "tomba",
+        (GameTitle.Jak2, "haven") => "ctyport",
+        (GameTitle.Jak3, "spargus") => "wascitya",
+        (GameTitle.Jak3, "desert") => "desertb",
+        (GameTitle.Jak3, "temple") => "templex",
+        (GameTitle.Jak3, "return") => "ctyport",
+        (GameTitle.Jak3, "battle") => "ctyindb",
+        (GameTitle.Jak3, "artifacts") => "nstb",
+        (GameTitle.Jak3, "factory") => "factoryb",
+        (GameTitle.Jak3, "makers") => "stadium",
+        _ => scene
+    };
+
+    internal static string SceneFile(string art, GameTitle game, string scene)
+    {
+        var photo = Path.Combine(art, "Replay", game.Id(), scene + ".png");
+        if (File.Exists(photo)) return photo;
+        var room = SceneRoom(game, scene);
+        var map = Path.Combine(art, "Atlas", game.Id(), room + ".jpg");
+        return File.Exists(map) ? map : Path.Combine(art, "Replay", game.Id(), room + ".jpg");
+    }
+
     // Sections follow the original story order. Keep the numeric gaps in the
     // task IDs. The unused play-list entries are not playable missions.
     private static readonly (int Begin, string Title, string Scene)[] Haven =

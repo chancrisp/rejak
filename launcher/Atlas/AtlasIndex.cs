@@ -26,8 +26,9 @@ internal sealed record AtlasArea(string Id, string Title, double[] Bounds, Atlas
 
 internal static class AtlasIndex
 {
-    static readonly JsonSerializerOptions Options = new()
+    internal static readonly JsonSerializerOptions Options = new()
     {
+        IgnoreReadOnlyProperties = true,
         Converters = { new JsonStringEnumConverter<AtlasKind>(allowIntegerValues: false) }
     };
 

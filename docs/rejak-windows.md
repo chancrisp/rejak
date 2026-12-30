@@ -1,8 +1,8 @@
 # Play ReJak on Windows
 
-The [v0.1 download](https://github.com/chancrisp/rejak/releases/tag/v0.1) includes Jak 1 Faithful. The following instructions cover the current source. For a fresh checkout, start with [the Windows build](#building-the-windows-launcher). See the [Jak II](rejak-jak2.md#local-build) and [Jak 3](rejak-jak3.md#local-builds) guides for their build commands.
+The [v0.2 download](https://github.com/chancrisp/rejak/releases/tag/v0.2) plays all three games. Extract the entire ZIP to a writable folder such as `C:\Games` and open `ReJak.exe`. To build from source instead, start with [the Windows build](#building-the-windows-launcher). See the [Jak II](rejak-jak2.md#local-build) and [Jak 3](rejak-jak3.md#local-builds) guides for their build commands.
 
-Open `out/build/Release/bin/ReJak.exe`, select the game at the top, choose an edition if offered, then select **Play**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
+Select the game at the top. The first time, choose **Browse** and pick an ISO of your own PS2 disc. For Jak 3, choose **Play** first. When setup finishes, choose an edition if offered, then select **Play**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
 
 ## Jak 1 editions
 
@@ -82,7 +82,7 @@ The mouse moves the camera around Jak, with no top speed, and it stays where you
 
 The controls are saved in the mode's `input-settings.json`. The game's pause menu has its own list under the input options, which changes the same file for the connected controller. Debug Mode has a separate profile and keeps its own controls.
 
-The shortcut opens `ReJak.exe` directly, without a console. You can pin this app to the taskbar. It uses the previously extracted game data in `out/jak1`. Keep the executable with its DLLs. If you move this checkout, recreate the shortcut pointing to the executable with no arguments. [Play ReJak.cmd](../Play%20ReJak.cmd) remains available for console diagnostics and missing-file checks.
+In a source build, the shortcut opens `ReJak.exe` directly, without a console. You can pin this app to the taskbar. It uses the previously extracted game data in `out/jak1`. Keep the executable with its DLLs. If you move this checkout, recreate the shortcut pointing to the executable with no arguments. [Play ReJak.cmd](../Play%20ReJak.cmd) remains available for console diagnostics and missing-file checks.
 
 To rebuild from a Windows x64 developer shell, run `cmake --build out/build/Release --target ReJak gk --parallel 4`. The [vector artwork](../game/assets/jak1/rejak.svg) has a [256px PNG](../game/assets/jak1/rejak.png) for SDL and a [multisize ICO](../game/assets/jak1/rejak.ico) embedded in the Windows executable.
 
@@ -104,7 +104,13 @@ Debug Mode uses its own profile under `.rejak-debug`. It starts at the selected 
 
 ## Player data
 
+The download keeps campaign profiles in `%APPDATA%\ReJak`. Debug Mode, Replay and The Last Seed use separate profiles in the `data` folder beside `ReJak.exe`. A source build keeps all of them in the project folder.
+
 Profiles live under `.rejak-player/OpenGOAL/jak1/` for Faithful and `.rejak-reimagined/OpenGOAL/jak1/` for Reimagined. The launcher never copies saves between editions. For a 60 Hz display or a slower PC, try **Faithful → Settings → 60 FPS**.
+
+### Updating
+
+Close ReJak and back up your `ReJak` folder and `%APPDATA%\ReJak`. Extract the new ZIP separately and copy the contents of the new `ReJak` folder over the old one, keeping the existing `data` folder. Each game rebuilds on first use from its own saved disc. A new folder without disc data asks for the ISO again.
 
 ### Local trophies
 
@@ -197,7 +203,7 @@ Open `out/build/Release/bin/ReJak.exe`. The first time, choose **Browse** and pi
 
 ### Menu art and Atlas maps
 
-After importing a game, close the launcher. Use x64 Developer PowerShell from the project root with Python 3.14, Pillow, NumPy and `clang-cl`. The map reader links against `common.lib` and `fmt.lib` in `out/build/Release/lib` from the shared build above.
+The download makes these during setup. In a source build, close the launcher after importing a game. Use x64 Developer PowerShell from the project root with Python 3.14, Pillow, NumPy and `clang-cl`. The map reader links against `common.lib` and `fmt.lib` in `out/build/Release/lib` from the shared build above.
 
 ```powershell
 python scripts/rejak/Prepare-MenuArt.py --game 1
@@ -260,7 +266,9 @@ The Jak 1 **Reimagined** launch passes `-reimagined` after `--` to enable the [G
 
 The separate `--reimagined-terrain` option before `--` enables the optional path in [tfrag3.frag](../game/graphics/opengl_renderer/shaders/tfrag3.frag). It reconstructs close texture samples, adds a small amount of texture-aligned grain and contrast, then fades back to the usual filtering with distance. It skips tiny textures and backs off near transparency. Launch Faithful to return to the original filtering. To compare the two editions, match the FPS and MSAA settings first.
 
-The backgrounds in [launcher/Art](../launcher/Art) come from in-game screenshots. To replace them, run `python launcher/prepare_scenes.py FAITHFUL.png REIMAGINED.png MENU.png` with three clean 16:9 captures and rebuild the launcher. It needs Python 3.14, Pillow and the game lettering. The ReJak wordmark can be rebuilt with `python launcher/draw_wordmark.py`. The guides use captures of the running launcher in [docs/img/rejak](img/rejak).
+The backgrounds in [launcher/Art](../launcher/Art) come from in-game screenshots. To replace them, run `python launcher/prepare_scenes.py FAITHFUL.png REIMAGINED.png MENU.png` with three clean 16:9 captures and rebuild the launcher. It needs Python 3.14 and Pillow. The ReJak wordmark can be rebuilt with `python launcher/draw_wordmark.py`, and the GitHub link preview with `python launcher/prepare_cover.py CAPTURES_FOLDER`; the script lists the files it needs. The guides use captures of the running launcher in [docs/img/rejak](img/rejak).
+
+Jak II and Jak 3 use `Jak2-Title.jpg` and `Jak3-Title.jpg` on the home screen, with `Jak2-Menu.jpg` and `Jak3-Menu.jpg` behind the other pages. These are in-game screenshots too. To replace one, save a 16:9 capture under the same name and rebuild the launcher.
 
 The lettering and frame come from your own disc and stay local in `out/launcher/scenes`. The launcher makes them during setup. To regenerate them, run `python launcher/prepare_menu.py` after extracting Jak 1.
 
@@ -270,11 +278,20 @@ Debug Mode also uses `out/launcher/scenes/DebugLettering.png` from `python launc
 
 ### Making the download
 
-Run `launcher/package.ps1` in an x64 Developer PowerShell. It builds a copy of the game that needs no other software and writes `ReJak.zip` to a new folder under `out/package`. Nothing is uploaded.
+Run `launcher/package.ps1` in an x64 Developer PowerShell with Python 3 on the build machine. Each run writes `ReJak.zip` and `ReJak.zip.sha256` under a new `out/package/v0.2-*` folder. Nothing is uploaded. The last step checks the compressed contents, version and checksum. To repeat that check, run `python -B launcher/tests/verify-package.py path/to/ReJak.zip v0.2` from the project root.
 
-The zip holds the game program, the launcher with .NET, the Jak 1 project files and the licenses. The script stops if it finds disc files, saves, your Windows or Git name, or a program that won't start by itself.
+The [v0.2 package](releases/v0.2.md) includes one Windows x64 game program, the self-contained launcher, importer, map reader, trilogy project files and licenses. The packager generates room lists and text IDs from the staged source. It checks for disc files, saves, local identities and missing native runtime dependencies. Players need no Python or development tools. Each game builds its own maps, mission list and menu artwork from the player's disc.
 
-A downloaded copy keeps its profiles in `%APPDATA%\ReJak`, so deleting or replacing its folder leaves the saves alone. Debug Mode's profile stays in `data/.rejak-debug`. To update a copy, unzip the new version over it. The launcher then rebuilds the game from the disc data already there. A copy in a new folder asks for the ISO again.
+For a local release check, extract the ZIP in a separate folder and use a fresh test profile. Verify that each game tab is available before importing anything. Set up each game, reopen the launcher and check that setup stays complete. From the project root, point the launcher checks at the downloaded build's generated maps and lettering.
+
+```powershell
+$data = 'C:\Games\ReJak\data' # Replace with the isolated test installation.
+dotnet run --project launcher/tests/SetupChecks.csproj -c Release -- "$data/out/launcher/textures"
+dotnet run --project launcher/tests/TypographyChecks.csproj -c Release -- "$data"
+dotnet run --project launcher/tests/AtlasChecks.csproj -c Release -- "$data/out/launcher/Atlas"
+dotnet run --project launcher/tests/ReplayChecks.csproj -c Release -- "$data/out/launcher"
+dotnet run --project launcher/tests/ReplayChecks.csproj -c Release -- "$data/out/launcher" --seed
+```
 
 ## Testing native changes
 

@@ -1,6 +1,6 @@
 # Jak II on Windows
 
-Jak II is available in the [source build](#local-build). Open [Play Jak II Reimagined.cmd](../Play%20Jak%20II%20Reimagined.cmd) for the new lighting, wet streets, moving vehicle lights, free camera and time trials. [Play Jak II.cmd](../Play%20Jak%20II.cmd) opens the original edition. You can also switch editions on the Jak II home screen. Each edition has its own campaign saves, controls and trophies.
+Choose **Jak II** at the top of the launcher. The first time, select **Browse** and choose an ISO of your own Jak II PS2 disc. Pick **Reimagined** for the new lighting, wet streets, moving vehicle lights, free camera and time trials, or **Original** for the original edition. Each edition has its own campaign saves, controls and trophies.
 
 Choose **Play** for the campaign. Press Enter at the title screen, then click **New Game** or **Load Game**. You can also use the arrow keys and Enter. Right-click to go back.
 
@@ -82,7 +82,7 @@ Jumping to a later area leaves earlier missions unfinished. Some events need sto
 
 ## Saves
 
-The original campaign uses `.rejak-jak2-player` and Reimagined uses `.rejak-jak2-reimagined`. Each stores its settings, saves and trophy markers under `OpenGOAL\jak2`. The launcher checks for changed save data before and after **Play** and keeps verified copies under `backups\jak2-saves-*` in that profile. Identical backups are skipped. Debug files live under `.rejak-jak2-debug`, with records and ghost paths in `OpenGOAL\jak2\trials`.
+The original campaign uses `.rejak-jak2-player` and Reimagined uses `.rejak-jak2-reimagined`. Each stores its settings, saves and trophy markers under `OpenGOAL\jak2`. The launcher checks for changed save data before and after **Play** and keeps verified copies under `backups\jak2-saves-*` in that profile. Identical backups are skipped. Debug files live under `.rejak-jak2-debug`, with records and ghost paths in `OpenGOAL\jak2\trials`. [Player data](rejak-windows.md#player-data) shows where to find these folders.
 
 ## Local build
 
@@ -93,6 +93,8 @@ With the [Windows build tools](setup/system/windows.md) and .NET 10 SDK installe
 .\scripts\rejak\Build-Jak2.ps1 -Part Launcher
 & '.\Play Jak II.cmd'
 ```
+
+[Play Jak II.cmd](../Play%20Jak%20II.cmd) opens the original edition. [Play Jak II Reimagined.cmd](../Play%20Jak%20II%20Reimagined.cmd) opens Reimagined.
 
 Choose **Browse** and select an ISO of your own Jak II PS2 disc. Setup keeps the extracted files in `out\rejak-jak2\disc\jak2` and the compiled game in `out\jak2`. Once setup finishes, [prepare Jak II’s menu art and Atlas maps](rejak-windows.md#menu-art-and-atlas-maps) with `--game 2`.
 

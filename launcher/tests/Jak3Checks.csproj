@@ -17,6 +17,7 @@
     <EmbeddedResource Include="../../goal_src/jak3/pc/debug/rejak-menu.gc" LogicalName="rejak-menu-jak3.gc" />
     <EmbeddedResource Include="../../goal_src/jak3/engine/level/level-info.gc" LogicalName="jak3-level-info.gc" />
     <Compile Include="../TrophyStore.cs;../GameSetup.cs;../DiscArt.cs;../DiscSounds.cs" />
+    <Compile Include="../Download/*.cs;../Atlas/*.cs;../ReplayLibrary.cs" />
     <EmbeddedResource Include="../../game/sound/common/interp_table.inc" LogicalName="interp_table.inc" />
     <EmbeddedResource Include="../../game/external/jak3_trophies.inc" LogicalName="jak3_trophies.inc" />
   </ItemGroup>
