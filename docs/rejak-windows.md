@@ -46,25 +46,25 @@ Once the game opens, click the title screen or press **Enter**. Choose **New Gam
 
 ## Controls
 
-| Action | Default keyboard and mouse control |
-| --- | --- |
-| Start or pause | Enter or Esc |
-| Move | W A S D |
-| Camera | Mouse, or I J K L |
-| Jump | Space |
-| Spin | E or left click |
-| Punch | F or right click |
-| Crouch or roll | Q or O |
-| Look around or skip a supported cutscene | R |
-| Show health and collectibles | 1 or P |
-| Select a menu row | Mouse wheel, W/S or Up/Down |
-| Adjust a value or choose yes/no | A/D or Left/Right |
-| Select or confirm | Click the option, Enter or keypad Enter |
-| Back out or cancel an edit | Right-click or Esc |
-| Pause overview | Enter opens Options, Esc resumes |
-| Freeze the game | ' |
-| Take a screenshot | F2 |
-| Toggle fullscreen | Alt + Enter |
+| Action | Keyboard and mouse | Xbox | PlayStation |
+| --- | --- | --- | --- |
+| Start or pause | Enter or Esc | Menu or Start | Options or Start |
+| Move | W A S D | Left stick | Left stick |
+| Camera | Mouse, or I J K L | Right stick | Right stick |
+| Jump | Space | A | Cross |
+| Spin | E or left click | B | Circle |
+| Punch | F or right click | X | Square |
+| Crouch or roll | Q or O | LB or RB | L1 or R1 |
+| Look around or skip a supported cutscene | R | Y | Triangle |
+| Show health and collectibles | 1 or P | LT or RT | L2 or R2 |
+| Select a menu row | Mouse wheel, W/S or Up/Down | Left stick or D-pad | Left stick or D-pad |
+| Adjust a value or choose yes/no | A/D or Left/Right | Left stick or D-pad | Left stick or D-pad |
+| Select or confirm | Click the option, Enter or keypad Enter | A | Cross |
+| Back out or cancel an edit | Right-click or Esc | X | Square |
+| Pause overview | Enter opens Options, Esc resumes | B opens Options, Menu resumes | Circle opens Options, Options resumes |
+| Freeze the game | ' |  |  |
+| Take a screenshot | F2 |  |  |
+| Toggle fullscreen | Alt + Enter |  |  |
 
 To change a slider, click the setting, click a position on the bar, then click **Confirm**. **Cancel** restores the previous value.
 

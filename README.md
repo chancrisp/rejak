@@ -1,75 +1,43 @@
-**ReJak** brings the Jak and Daxter trilogy to Windows with [OpenGOAL](https://opengoal.dev). You’ll need an ISO from your own PS2 disc for each game you play.
+**ReJak** is a fan project that brings all three PS2 Jak and Daxter games to Windows in one launcher. Play them the way they were, or try Reimagined, which adds new places and things to do. You need an ISO from your own PS2 disc for each game.
 
-**[Download Beta 0.2 for Windows](https://github.com/chancrisp/rejak/releases/download/v0.2-beta/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/tag/v0.2-beta) · [Build from source](#build-on-windows)
-
-Extract the entire ZIP and open `ReJak.exe`. Choose a game at the top and select its ISO. For Jak 3, choose **Play** first. Allow at least 4 GB free for Jak 1 and 12 GB for each sequel, in addition to your ISOs.
-
-To update from v0.1, close ReJak and back up your `ReJak` folder and `%APPDATA%\ReJak`. Copy the new `ReJak` folder’s contents over your installation. Keep the `data` folder so the launcher can reuse your disc files.
+**[Download Beta 0.2 for Windows](https://github.com/chancrisp/rejak/releases/download/v0.2-beta/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/tag/v0.2-beta) · [Guide](docs/rejak-windows.md)
 
 ![ReJak launcher with Jak 1 Reimagined selected and tabs for Jak II and Jak 3](docs/img/rejak/launcher-jak1.png)
 
-## <img src="docs/img/rejak/island.svg" width="40" align="absmiddle" alt=""> Game modes
+## Play
 
-| Game | What to try |
-| --- | --- |
-| [Jak 1](docs/rejak-windows.md#jak-1-editions) | **Faithful** keeps the original gameplay and graphics. In **Reimagined**, follow the Blue Eco platforms on Geyser Rock or take the warp pad outside Samos’s hut in Sandover Village to **Sunspire Aqueduct**. |
-| [Jak II](docs/rejak-jak2.md) | Choose **Original** or **Reimagined**. In Reimagined, try the **Slums Circuit** on a Jet-Board, race your best run or use **Photo mode** in Haven City. |
-| [Jak 3](docs/rejak-jak3.md) | Play the campaign, or jump straight into a drive with **Debug Mode → Wasteland vehicles → Turtle → Launch**. |
+1. Extract the whole ZIP and open `ReJak.exe`.
+2. Pick a game and choose its ISO. For Jak 3, choose **Play** first.
+3. When setup finishes, choose **Play**.
 
-From the launcher home screen, open [**Atlas** (F5)](docs/rejak-windows.md#atlas-and-replay) to find missing collectibles or **Replay** (F6) to revisit missions and boss fights. Each edition keeps its own campaign saves.
+You need 4 GB free for Jak 1 and 12 GB for each sequel, plus your ISOs. Already have v0.1? See [Updating](docs/rejak-windows.md#updating).
 
-**[The Last Seed](docs/rejak-windows.md#the-last-seed)** (F7) starts in Sandover Village. Choose sun or rain, follow the tree into Jak II and turn the key in Jak 3. You can replay the other path without losing your first ending. Chapter progress is separate from your campaign.
+## Games
 
-## Jak 1 Faithful trailer
+- **[Jak 1](docs/rejak-windows.md#jak-1-editions):** the Faithful original, or Reimagined with the new Sunspire Aqueduct area.
+- **[Jak II](docs/rejak-jak2.md):** Original, or Reimagined with Jet-Board races and Photo mode.
+- **[Jak 3](docs/rejak-jak3.md):** the full campaign, plus quick starts in the Wasteland vehicles.
+- **[The Last Seed](docs/rejak-windows.md#the-last-seed):** a short story that carries your choices across all three games.
+
+## How it differs from OpenGOAL
+
+[OpenGOAL](https://opengoal.dev) did the hard part: it turned the original games into native PC games. ReJak is an independent fork built on that work. It adds:
+
+- Reimagined editions of Jak 1 and Jak II, with their own saves
+- One launcher for all three games, with settings, controls and trophies
+- Atlas, which maps the collectibles you’re missing
+- Replay, for going back to any supported mission or boss fight
+
+## Trailer
 
 https://github.com/user-attachments/assets/0fbc0409-11e8-428e-b018-af665ba979f2
 
-**[Trailer in 1080p60](https://github.com/chancrisp/rejak/releases/download/v0.1/ReJak-Trailer-1080p60.mp4)**
+## What’s next
 
-## <img src="docs/img/rejak/pad.svg" width="40" align="absmiddle" alt=""> Jak 1 controls
+ReJak is in beta, so expect some rough edges. The main goal is to grow Jak 1 Reimagined with bigger, more ambitious outdoor areas that still look and feel like the first game. Some [early ideas](docs/rejak-reimagined-ideas.md) are written down, but nothing there is promised.
 
-[Jak II controls](docs/rejak-jak2.md#default-controls) · [Jak 3 controls](docs/rejak-jak3.md#default-controls) · [Driving and mounted guns](docs/rejak-jak3.md#driving-and-mounted-guns)
+## More
 
-| Action | Keyboard and mouse | Xbox | PlayStation |
-| --- | --- | --- | --- |
-| Move | W A S D | Left stick | Left stick |
-| Camera | Mouse or I J K L | Right stick | Right stick |
-| Jump | Space | A | Cross |
-| Spin | E or left click | B | Circle |
-| Punch | F or right click | X | Square |
-| Crouch or roll | Q or O | LB or RB | L1 or R1 |
-| Look around | R | Y | Triangle |
-| Show items | 1 or P | LT or RT | L2 or R2 |
-| Start or pause | Enter or Esc | Menu or Start | Options or Start |
-| Select a menu row | Mouse wheel, W/S or Up/Down | Left stick or D-pad | Left stick or D-pad |
-| Adjust a value or choose yes/no | A/D or Left/Right | Left stick or D-pad | Left stick or D-pad |
-| Select or confirm | Left click or Enter | A | Cross |
-| Back out or cancel an edit | Right click or Esc | X | Square |
-| Open Options from pause | Enter | B | Circle |
-| Resume from pause | Esc | Menu or Start | Options or Start |
-| Fullscreen | Alt + Enter | | |
+Controls: [Jak 1](docs/rejak-windows.md#controls) · [Jak II](docs/rejak-jak2.md#default-controls) · [Jak 3](docs/rejak-jak3.md#default-controls)
 
-Space still confirms in lists. The game shows the buttons of whatever you used last. Pick up a controller or go back to the keyboard at any time and the prompts change with you.
-
-To change them, select **Controls** in the launcher or press **F4**. Pick a control, then press the new key, mouse button or controller button.
-
-## <img src="docs/img/rejak/sliders.svg" width="40" align="absmiddle" alt=""> Settings
-
-In the launcher, press **F1** on the keyboard or **X** on an Xbox controller.
-
-- **Camera X** inverts horizontal camera movement when set to Original.
-- **Camera distance** moves the camera back by 15% on Far or 30% on Farther.
-- **Smooth movement** gives you finer control over walking speed.
-- **Saturation** adjusts color intensity. Choose **PS2** for softer colors at 75% or set it to 100% for the default colors.
-
-In the pause menu, **Quit Game** takes you back to the launcher. **Return to Title** keeps the game open.
-
-## <img src="docs/img/rejak/tools.svg" width="40" align="absmiddle" alt=""> Build on Windows
-
-Start with a source checkout, the [Windows build tools](docs/setup/system/windows.md) and the .NET 10 SDK. Use x64 Developer PowerShell from the project root.
-
-1. Follow the [Windows build guide](docs/rejak-windows.md#building-the-windows-launcher) for the shared tools and Jak 1 launcher.
-2. For [Jak II](docs/rejak-jak2.md#local-build) or [Jak 3](docs/rejak-jak3.md#local-builds), build that game’s runtime and launcher, then open its launch script and choose your ISO.
-3. [Prepare the menu lettering and Atlas maps](docs/rejak-windows.md#menu-art-and-atlas-maps) from the extracted files. Your disc data stays local.
-
-[Windows controls and saves](docs/rejak-windows.md) · [OpenGOAL developer guide](OPENGOAL.md) · [ISC license](LICENSE)
+[Settings](docs/rejak-windows.md#settings) · [Build from source](docs/rejak-windows.md#building-the-windows-launcher) · [OpenGOAL developer guide](OPENGOAL.md) · [ISC license](LICENSE)
