@@ -219,8 +219,7 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
         foreach (var path in folders)
             if (new DirectoryInfo(path).LinkTarget is not null)
                 throw new SetupException("Setup found a redirected folder", installation.IsDownload
-                    ? "Unzip ReJak into a new local folder"
-                    : $"Replace {Path.GetRelativePath(installation.Project, path).Replace('\\', '/')} with a normal folder");
+                    ? "Unzip ReJak into a new local folder" : "Replace the linked disc folder with a normal one");
     }
 
     // Players put their ISO in these folders too, and setup or the importer empties them.
@@ -234,8 +233,7 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
         foreach (var folder in emptied.Where(Directory.Exists))
             if (iso is not null && Path.GetFullPath(iso).StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
                 Directory.EnumerateFiles(folder, "*.iso", search).Any())
-                throw new SetupException("Setup would delete your ISO",
-                    $"Move it out of {Path.GetRelativePath(installation.Home, folder).Replace('\\', '/')} and try again");
+                throw new SetupException("Setup would delete your ISO", "Move it out of the ReJak folder and try again");
     }
 
     private async Task CompleteBuild(Action<SetupStage, double> report, CancellationToken cancel)

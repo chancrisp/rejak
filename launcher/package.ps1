@@ -16,13 +16,16 @@ function Invoke-Tool([string]$tool, [string[]]$arguments) {
 
 # The everyday build needs the Visual C++ runtime and a folder of DLLs. This one only needs Windows.
 if (!$SkipNativeBuild) {
+    $options = @()
     if (!(Test-Path "$native/build.ninja") -or
         !(Select-String -LiteralPath "$native/CMakeCache.txt" -Pattern "^REJAK_PACKAGE_VERSION:STRING=v$([regex]::Escape($version))$" -Quiet)) {
-        Invoke-Tool cmake @('-S', $root, '-B', $native, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
+        $options = '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
             '-DCMAKE_C_COMPILER=clang', '-DCMAKE_CXX_COMPILER=clang++', '-DSTATICALLY_LINK=ON',
             '-DZYDIS_BUILD_SHARED_LIB=OFF', '-DVIDEO_PLAYBACK=OFF', '-DINSTALL_GTEST=OFF', '-DCMAKE_POLICY_DEFAULT_CMP0091=NEW',
-            '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded', "-DREJAK_PACKAGE_VERSION:STRING=v$version")
+            '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded', "-DREJAK_PACKAGE_VERSION:STRING=v$version"
     }
+    # Always configure, because that is what writes the current commit into the programs.
+    Invoke-Tool cmake (@('-S', $root, '-B', $native) + $options)
     Invoke-Tool cmake @('--build', $native, '--target', 'ReJak', 'extractor', 'rejak-atlas', '--parallel', '8')
 }
 if ((Get-Item -LiteralPath "$native/bin/ReJak.exe").VersionInfo.ProductVersion -ne "v$version") {
