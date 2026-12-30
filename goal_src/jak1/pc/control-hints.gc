@@ -64,9 +64,10 @@
   (none))
 
 (defbehavior control-hints-draw control-hints ()
-  (let ((subtitle? (and *subtitle* (-> *pc-settings* subtitles?) (-> *subtitle* 0 want-subtitle)))
+  ;; the voices here are hints, which have their own subtitle setting
+  (let ((above-subtitle? (and *subtitle* (-> *subtitle* 0 want-subtitle) (subtitle? (-> *subtitle* 0 hint-subtitle?))))
         (font (-> self font)))
-    (set-origin! font 6 (if subtitle? 146 172))
+    (set-origin! font 6 (if above-subtitle? 146 172))
     (set-width! font 500)
     (set-height! font 24)
     (set-scale! font 0.8)
