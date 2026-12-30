@@ -294,6 +294,12 @@
                    2048.0
                    (+ -1024.0 (-> *math-camera* hvdf-off z))
                    (-> *math-camera* hvdf-off w)))
+    ;; og:preserve-this
+    ;; The port narrows screen sprites on wide screens to keep their shape. Widen
+    ;; the black backdrop to match, or the village shows on both sides of it.
+    (#when PC_PORT
+      (if (not (-> *pc-settings* use-vis?))
+        (set! (-> *part-id-table* 2860 init-specs 3 initial-valuef) (* (meters 15) (-> *pc-settings* aspect-ratio-scale)))))
     (let ((f0-9 (fmin 1.0 (* 0.008333334 (- 1000.0 (ja-aframe-num 0))))))
       (set! (-> *part-id-table* 2860 init-specs 8 initial-valuef) (* 128.0 f0-9))
       (cond

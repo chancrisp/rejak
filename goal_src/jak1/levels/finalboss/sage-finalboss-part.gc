@@ -17,7 +17,9 @@
    (sp-item 2824 :flags (start-dead))
    (sp-item 2824 :flags (start-dead))
    (sp-item 2826)
-   (sp-item 2827)))
+   ;; og:preserve-this one backdrop per frame, like the opening. Without this it
+   ;; covers the haze at frame rates other than 60.
+   (sp-item 2827 :flags (bit6))))
 
 (defpart 2825
   :init-specs
