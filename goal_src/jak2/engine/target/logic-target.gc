@@ -1567,7 +1567,15 @@
         )
       )
     )
-  (when (and (cpad-pressed? (-> self control cpad number) r3)
+  (when (and (= *rejak-checkpoints* #t) (-> self current-level)
+             (zero? (-> self control remaining-ctrl-iterations))
+             (not (focus-test? self dead teleporting))
+             (not (logtest? (-> *kernel-context* prevent-from-run) (process-mask movie))))
+    (rejak-watch-checkpoints (-> self current-level name) (-> self control trans)))
+  ;; The launcher debug session reserves R3 for its menu, including input
+  ;; history replayed by extra control iterations at high frame rates.
+  (when (and (not *rejak-debug-checkpoint*)
+             (cpad-pressed? (-> self control cpad number) r3)
              (zero? (-> self control remaining-ctrl-iterations))
              (not (logtest? (-> *kernel-context* prevent-from-run) (process-mask movie)))
              (not *pause-lock*)

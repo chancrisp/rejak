@@ -35,6 +35,14 @@ Shader::Shader(const std::string& shader_name, GameVersion version) : m_name(sha
     ASSERT(frag_src.starts_with("#version") && version_end != std::string::npos);
     frag_src.insert(version_end + 1, "#define REJAK_REIMAGINED 1\n#line 2\n");
   }
+  if (version == GameVersion::Jak2 && Gfx::g_global_settings.jak2_reimagined &&
+      (shader_name == "tfrag3" || shader_name == "merc2" || shader_name == "ocean_common")) {
+    for (auto* source : {&vert_src, &frag_src}) {
+      const auto version_end = source->find('\n');
+      ASSERT(source->starts_with("#version") && version_end != std::string::npos);
+      source->insert(version_end + 1, "#define REJAK_JAK2_REIMAGINED 1\n#line 2\n");
+    }
+  }
 
   m_vert_shader = glCreateShader(GL_VERTEX_SHADER);
   const char* src = vert_src.c_str();

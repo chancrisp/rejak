@@ -1,6 +1,9 @@
 #version 410 core
 
-out vec4 color;
+layout(location = 0) out vec4 color;
+#ifdef REJAK_JAK2_REIMAGINED
+layout(location = 1) out vec2 surface_info;
+#endif
 
 in vec4 fragment_color;
 in vec3 tex_coord;
@@ -15,6 +18,9 @@ in float fog;
 uniform sampler2D tex_T0;
 
 void main() {
+#ifdef REJAK_JAK2_REIMAGINED
+  surface_info = vec2(gl_FragCoord.z, -1.);
+#endif
   vec4 T0 = texture(tex_T0, tex_coord.xy / tex_coord.z);
   if (bucket == 0) {
     color.rgb = fragment_color.rgb * T0.rgb;

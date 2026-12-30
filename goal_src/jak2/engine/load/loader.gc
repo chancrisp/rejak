@@ -218,9 +218,12 @@
               (let ((v1-8 (get-art-group-by-name (-> *level* level s3-1) (-> s4-0 master-art-group-name))))
                 (when v1-8
                   (countdown (a0-5 (-> v1-8 length))
-                    (if (= (-> v1-8 data a0-5) s4-0)
-                        (goto cfg-24)
-                        )
+                    ;; The scene player revisits active streams as new levels
+                    ;; come online. An exact match is already linked in this
+                    ;; level. Keep looking for masters in the other levels.
+                    (when (= (-> v1-8 data a0-5) s4-0)
+                      (set! s2-0 #t)
+                      (goto cfg-24))
                     )
                   (cond
                     ((and (< (-> s4-0 master-art-group-index) (-> v1-8 length))

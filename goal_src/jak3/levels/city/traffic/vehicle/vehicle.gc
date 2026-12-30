@@ -185,6 +185,25 @@
   (none)
   )
 
+(defun rejak-drive-keys ()
+  ;; The native pad supplies just the keyboard part of the movement axis.
+  ;; A stick still leans the vehicle, and W/S never synthesize jump or punch.
+  (if (and (= *master-mode* 'game) (not *rejak-menu-mode*))
+      (the-as int (-> *cpad-list* cpads 0 dummy 1))
+      0))
+
+(defun rejak-read-vehicle-input! ((controls vehicle-controls))
+  (let ((pad (-> *cpad-list* cpads 0))
+        (drive (rejak-drive-keys)))
+    (set! (-> controls steering) (analog-input (the-as int (-> pad leftx)) 128.0 48.0 110.0 -1.0))
+    (set! (-> controls lean-z)
+          (if (zero? drive) (analog-input (the-as int (-> pad lefty)) 128.0 48.0 110.0 -1.0) 0.0))
+    (set! (-> controls throttle)
+          (if (= drive 1) 1.0 (fmin 1.0 (* 0.023529412 (the float (-> pad abutton (abutton-idx x)))))))
+    (set! (-> controls brake)
+          (if (= drive 2) 1.0 (fmin 1.0 (* 0.023529412 (the float (-> pad abutton (abutton-idx square))))))))
+  (none))
+
 (defmethod vehicle-method-88 ((this vehicle) (arg0 vehicle-controls))
   0
   (none)

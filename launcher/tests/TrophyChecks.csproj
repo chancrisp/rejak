@@ -18,8 +18,11 @@
     <Compile Include="../EditionStore.cs" Link="EditionStore.cs" />
     <Compile Include="../Controls.cs" Link="Controls.cs" />
     <Compile Include="../DebugCheckpoints.cs" Link="DebugCheckpoints.cs" />
+    <Compile Include="../Jak2Checkpoints.cs" Link="Jak2Checkpoints.cs" />
+    <EmbeddedResource Include="../../goal_src/jak2/pc/debug/rejak-menu.gc" LogicalName="rejak-menu.gc" />
     <Compile Include="../Installation.cs" Link="Installation.cs" />
     <Compile Include="../TrophyStore.cs" Link="TrophyStore.cs" />
+    <EmbeddedResource Include="../../game/external/jak2_trophies.inc" LogicalName="jak2_trophies.inc" />
     <Compile Include="../TrophyArtwork.cs" Link="TrophyArtwork.cs" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />

@@ -3,6 +3,66 @@
 (bundles "ENGINE.CGO" "GAME.CGO")
 (require "engine/gfx/hw/display.gc")
 (require "engine/camera/camera.gc")
+(require "engine/collide/collide-cache-h.gc")
+(require "engine/target/target-h.gc")
+
+;; og:preserve-this. A long fall beside a Sunspire terrace can clear the
+;; floor several frames before the normal follow spline clears the lip.
+;; Look a little way down the fall, never through the landing surface.
+(defun sunspire-bank-blocked? ((at vector) (eye vector) (fraction float))
+  (let ((arm (new-stack-vector0)))
+    (vector-! arm eye at)
+    (set! (-> arm x) (* (-> arm x) fraction))
+    (set! (-> arm z) (* (-> arm z) fraction))
+    (>= (fill-and-probe-using-line-sphere *collide-cache* at arm (meters 0.24)
+                                         (collide-kind background) (the-as process #f)
+                                         (new 'stack-no-clear 'collide-tri-result)
+                                         (new 'static 'pat-surface :nocamera #x1 :nolineofsight #x1))
+        0.0)))
+
+(defun sunspire-frame-drop! ((eye vector) (previous vector) (follow vector))
+  ;; Shorten only the final horizontal arm. Preserve player-controlled yaw,
+  ;; camera height and the native follow spline, including its steering.
+  (let* ((at (new-stack-vector0))
+         (ctrl (-> *target* control))
+         (feet (-> ctrl trans))
+         (height (- (-> eye y) (-> feet y)))
+         (fall (fmax 0.0 (- (-> ctrl transv y))))
+         (radius (vector-vector-xz-distance eye feet))
+         (before (vector-vector-xz-distance previous feet))
+         (room radius))
+    (when (and (> radius (meters 0.95)) (> before (meters 0.45)))
+      (when (and (> height (meters 3))
+                 (or (> fall (meters 1.7)) (> height (meters 7.25))))
+        (set! (-> at quad) (-> feet quad))
+        (set! (-> at y)
+              (+ (meters 1.15)
+                 (fmax (meters 29.35)
+                       (fmax (fmin (-> feet y) (-> ctrl shadow-pos y))
+                             (- (-> feet y) (fmin (meters 3.2) (* 0.22 fall)))))))
+        ;; A sloping ray's first contact is not the free horizontal reach
+        ;; above a vertical face. Refine that limit only on a blocked view.
+        (when (sunspire-bank-blocked? at eye 1.0)
+          (let ((lo 0.0) (hi 1.0))
+            (dotimes (i 4)
+              (let ((mid (* 0.5 (+ lo hi))))
+                (if (sunspire-bank-blocked? at eye mid) (set! hi mid) (set! lo mid))))
+            (set! room (fmax (meters 0.95) (* lo radius))))))
+      (let* ((dt (seconds-per-frame))
+             ;; Ease in more gently as the view pitches down over the player.
+             (rate (if (< room before) (fmin (meters 41) (* 5.65 before)) (meters 13)))
+             (reach (seek-with-smooth before room (* rate dt) (fmin 1.0 (* dt 18.5)) (meters 0.14))))
+        (when (and (< reach radius) (< (- radius before) (meters 16)))
+          (let ((k (/ reach radius)))
+            (set! (-> eye x) (lerp (-> feet x) (-> eye x) k))
+            (set! (-> eye z) (lerp (-> feet z) (-> eye z) k)))
+          ;; While close, aim at the falling player instead of the last
+          ;; smoothed ground height. Blend back as soon as there is room.
+          (set! (-> at quad) (-> feet quad))
+          (set! (-> at y) (fmax (meters 32) (+ (-> feet y) (meters 1.35))))
+          (vector-lerp-clamp! follow follow at
+                              (parameter-ease-sin-clamp (/ (- radius reach) (meters 4.5))))))))
+  (none))
 
 ;; DECOMP BEGINS
 
@@ -222,6 +282,11 @@
                  (cond
                    ((= (-> self tracking-status) 1)
                     (cam-calc-follow! (-> self tracking) (-> self trans) #t)
+                    (when (and *target* (-> *target* current-level)
+                               (= (-> *target* current-level name) 'sunspire)
+                               (-> s5-0 0 next-state) (= (-> s5-0 0 next-state name) 'cam-string)
+                               (not (or *mouse-camera?* (paused?) (movie?))))
+                      (sunspire-frame-drop! (-> self trans) gp-0 (-> self tracking follow-pt)))
                     (slave-set-rotation! (-> self tracking) (-> self trans) (the-as float (-> self tracking-options)) (-> self fov) #t)
                     (let* ((v1-143 (-> self inv-camera-rot))
                            (a3-8 (-> self tracking))

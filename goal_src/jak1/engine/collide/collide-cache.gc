@@ -12,6 +12,9 @@
 (require "engine/collide/collide-shape-h.gc")
 (require "engine/debug/debug.gc")
 
+(define-extern *rejak-adventure* symbol)
+(define-extern pc-seed-collision (function bounding-box collide-cache-tri int pat-surface int))
+
 ;; DECOMP BEGINS
 
 (defmethod debug-draw ((obj collide-cache))
@@ -121,7 +124,7 @@
      (dotimes (s3-0 (-> *level* length))
        (let ((v1-21 (-> *level* level s3-0)))
          (if (= (-> v1-21 status) 'active) (bsp-find-mesh-func (-> v1-21 bsp) 0 *collide-list*))))))
-  (when (> (-> *collide-list* num-items) 0)
+  (when (or (> (-> *collide-list* num-items) 0) (= *rejak-adventure* #t))
     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
     ;; Step 2: Upload to VU0 Data
     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -135,6 +138,10 @@
         (unpack-background-collide-mesh obj (-> frag mesh) (-> frag inst) 0)
         ;; from scratchpad to collide-cache memory.
         (import-mesh-func obj (-> frag mesh))))
+    ;; These surfaces are also present where the original cache was empty.
+    (when (= *rejak-adventure* #t)
+      (+! (-> obj num-tris)
+          (pc-seed-collision (-> obj collide-box) (-> obj tris 0) (-> obj num-tris) (-> obj ignore-mask))))
     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
     ;; Fake it as a prim
     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

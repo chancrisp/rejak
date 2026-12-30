@@ -551,6 +551,8 @@
   (set! (-> this rotx)
         (the float (sar (shl (the int (+ (-> this rotx) (* (-> this rotxv) (seconds-per-frame)))) 48) 48))
         )
+  (when (and (-> this enable-controls) (>= (-> *camera-combiner* interp-val) 1.0))
+    (rejak-aim-turret! this 1.0 1.0))
   (cond
     ((>= (-> this rotx) (-> this rotx-max))
      (set! (-> this rotx) (-> this rotx-max))
@@ -1315,7 +1317,8 @@
 
 (defmethod deactivate ((this target-turret))
   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
-  (if (valid? (-> this hud) (the-as type #f) "" #t 0)
+  ;; Validate the pointer alone. handle->process checks the PID in the upper half.
+  (if (and (-> this hud process) (valid? (-> this hud process) (the-as type #f) "" #t 0))
       (send-event (handle->process (-> this hud)) 'hide-and-die)
       )
   (sound-stop (-> this sound-id 0))

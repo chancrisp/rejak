@@ -1547,10 +1547,12 @@
                     (new 'static 'continue-point
                       :name "ctygenb-stadium"
                       :level 'ctygenb
-                      :trans (new 'static 'vector :x 51438.797 :y 32752.436 :z -1317939.2 :w 1.0)
-                      :camera-trans (new 'static 'vector :x 90268.47 :y 53846.836 :z -1284564.1 :w 1.0)
-                      :quat (new 'static 'vector4h :data (new 'static 'array int16 4 -42 #x6fca -19 -15950))
-                      :camera-rot (new 'static 'array int16 9 -21354 0 #x6112 -3004 #x7f0c -2582 -24666 -3961 -21200)
+                      ;; Face the stadium from the city side. The original camera was outside
+                      ;; ctygenb's BSP, leaving a direct start waiting for visibility forever.
+                      :trans (new 'static 'vector :x 1501184.0 :y 33792.0 :z -1384448.0 :w 1.0)
+                      :camera-trans (new 'static 'vector :x 1507874.9 :y 50776.473 :z -1349289.3 :w 1.0)
+                      :quat (new 'static 'vector4h :data (new 'static 'array int16 4 -39 #x7fa6 -19 -2382))
+                      :camera-rot (new 'static 'array int16 9 -32190 0 #x17d8 -1041 #x7e1a -5504 -6012 -5603 -31718)
                       :on-goto #f
                       :vis-nick 'ctygenb
                       :vehicle-type #x1b
@@ -8729,8 +8731,9 @@
                       :vehicle-type #x1b
                       :want-count 2
                       :want (new 'static 'inline-array level-buffer-state-small 2
-                        (new 'static 'level-buffer-state-small :name 'forestb :display? 'display)
+                        ;; A direct start must load the master before its child.
                         (new 'static 'level-buffer-state-small :name 'foresta :display? 'display)
+                        (new 'static 'level-buffer-state-small :name 'forestb :display? 'display)
                         )
                       :want-sound (new 'static 'array symbol 3 'forest1 'forest2 'forest3)
                       )
@@ -16989,8 +16992,9 @@
                       :name "templex-top"
                       :level 'templex
                       :flags (continue-flags no-auto race)
-                      :trans (new 'static 'vector :x 17308740.0 :y 1084131.8 :z 16235471.0 :w 1.0)
-                      :camera-trans (new 'static 'vector :x 17349566.0 :y 1105249.1 :z 16266326.0 :w 1.0)
+                      ;; Launch above the temple's glider platform inside its visibility cells.
+                      :trans (new 'static 'vector :x 16974390.0 :y 1196032.0 :z 16767722.0 :w 1.0)
+                      :camera-trans (new 'static 'vector :x 17015216.0 :y 1217149.3 :z 16798577.0 :w 1.0)
                       :quat (new 'static 'vector4h :data (new 'static 'array int16 4 0 #x7421 0 -13775))
                       :camera-rot (new 'static 'array int16 9 -19755 0 #x661a -3214 #x7f05 -2428 -25938 -4027 -19607)
                       :on-goto #f
@@ -16998,12 +17002,14 @@
                       :vehicle-type #x9
                       :want-count 3
                       :want (new 'static 'inline-array level-buffer-state-small 4
+                        ;; The summit starts in the glider. Stream the flight route
+                        ;; and its sound banks as at hanga-start, keeping the summit spawn.
                         (new 'static 'level-buffer-state-small :name 'templex :display? 'display)
                         (new 'static 'level-buffer-state-small :name 'hanga :display? 'display)
-                        (new 'static 'level-buffer-state-small :name 'templea :display? 'special)
+                        (new 'static 'level-buffer-state-small :name 'hangb :display? 'display)
                         (new 'static 'level-buffer-state-small)
                         )
-                      :want-sound (new 'static 'array symbol 3 'wasall1 'temple1 'temple6)
+                      :want-sound (new 'static 'array symbol 3 'hang1 'hang2 'hang3)
                       )
                     (new 'static 'continue-point
                       :name "hanga-preplay"
@@ -17250,9 +17256,10 @@
                       :vehicle-type #x1b
                       :want-count 3
                       :want (new 'static 'inline-array level-buffer-state-small 4
+                        ;; The trial can be launched without first walking into the temple.
+                        (new 'static 'level-buffer-state-small :name 'templea :display? 'display)
                         (new 'static 'level-buffer-state-small :name 'templeb :display? #f)
                         (new 'static 'level-buffer-state-small :name 'templec :display? #f)
-                        (new 'static 'level-buffer-state-small :name 'templea :display? 'display)
                         (new 'static 'level-buffer-state-small)
                         )
                       :want-sound (new 'static 'array symbol 3 'temple3 'temple5 'temple4)

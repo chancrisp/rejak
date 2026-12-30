@@ -201,6 +201,7 @@
   "autosplit-h.o" ;; added
   "autosplit.o" ;; added
   "speedruns.o" ;; added
+  "rejak-sessions.o"
   "pckernel-common.o" ;; added
   "pckernel.o" ;; added
   "mood-tables.o"
@@ -347,4 +348,5 @@
   "ropebridge.o"
   "ticky.o"
   "hud-classes-pc.o" ;; added
+  "last-seed.o"
  ))

@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>../../out/rejak-jak2/obj/checks/</BaseIntermediateOutputPath>
+    <BaseOutputPath>../../out/rejak-jak2/checks/bin/</BaseOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Jak2Checks.cs;../Controls.cs;../DebugCheckpoints.cs;../DiscImage.cs;../EditionStore.cs;../FaithfulBackups.cs;../Installation.cs;../Jak2Checkpoints.cs" />
+    <EmbeddedResource Include="../../goal_src/jak2/pc/debug/rejak-menu.gc" LogicalName="rejak-menu.gc" />
+    <Compile Include="../TrophyStore.cs" />
+    <EmbeddedResource Include="../../game/external/jak2_trophies.inc" LogicalName="jak2_trophies.inc" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>

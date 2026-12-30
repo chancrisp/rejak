@@ -20,6 +20,8 @@ struct LevelVis {
 };
 
 class EyeRenderer;
+class Jak2Lighting;
+
 /*!
  * The main renderer will contain a single SharedRenderState that's passed to all bucket renderers.
  * This allows bucket renders to share textures and shaders.
@@ -27,9 +29,11 @@ class EyeRenderer;
 struct SharedRenderState {
   explicit SharedRenderState(std::shared_ptr<TexturePool> _texture_pool,
                              std::shared_ptr<Loader> _loader,
-                             GameVersion _version)
-      : shaders(_version), texture_pool(_texture_pool), loader(_loader), version(_version) {}
+                             GameVersion _version);
+  ~SharedRenderState();
+
   ShaderLibrary shaders;
+  std::unique_ptr<Jak2Lighting> jak2_lighting;
   std::shared_ptr<TexturePool> texture_pool;
   std::shared_ptr<Loader> loader;
 

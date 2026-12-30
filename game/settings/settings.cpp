@@ -145,7 +145,9 @@ void InputSettings::load_settings() {
   try {
     controller_default_binds = DEFAULT_CONTROLLER_BINDS;
     keyboard_binds = DEFAULT_KEYBOARD_BINDS;
-    mouse_binds = DEFAULT_MOUSE_BINDS;
+    mouse_binds = (g_game_version == GameVersion::Jak2 || g_game_version == GameVersion::Jak3)
+                      ? JAK2_MOUSE_BINDS
+                      : DEFAULT_MOUSE_BINDS;
     std::string file_path =
         (file_util::get_user_settings_dir(g_game_version) / "input-settings.json").string();
     if (!file_util::file_exists(file_path)) {

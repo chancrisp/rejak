@@ -1,5 +1,6 @@
 #include "extract_level.h"
 
+#include <algorithm>
 #include <set>
 #include <thread>
 
@@ -155,6 +156,53 @@ std::vector<level_tools::TextureRemap> extract_tex_remap(const ObjectFileDB& db,
   bsp_header.read_from_file(bsp_file.linked_data, db.dts, db.version(), true);
 
   return bsp_header.texture_remap_table;
+}
+
+// LWIDEC and LASHGRD omit remaps for some effects of shared guard models.
+// Use the same art groups' complete BSP tables on this disc. Local remaps win.
+static void complete_jak2_guard_remaps(const ObjectFileDB& db,
+                                       const TextureDB& tex_db,
+                                       const std::string& dgo_name,
+                                       std::vector<level_tools::TextureRemap>& remaps) {
+  const bool wide = dgo_name == "LWIDEC.DGO";
+  if (!wide && dgo_name != "LASHGRD.DGO") {
+    return;
+  }
+  const auto source = wide ? "CAS.DGO" : "CTYASHA.DGO";
+  const auto local = tex_db.texture_ids_per_level.find(dgo_name);
+  if (!db.obj_files_by_dgo.count(source) || local == tex_db.texture_ids_per_level.end()) {
+    return;
+  }
+
+  for (auto entry : extract_tex_remap(db, source)) {
+    const u32 page = entry.original_texid >> 20;
+    const u32 index = (entry.original_texid >> 8) & 0xfff;
+    // Robot debris and reflections, then the four dark guard materials at each LOD.
+    const bool needed =
+        wide ? (page == 3441 || (page == 1170 && index >= 28)) : (page == 1455 && index >= 26);
+    if (!needed || std::any_of(remaps.begin(), remaps.end(), [&](const auto& r) {
+          return r.original_texid == entry.original_texid;
+        })) {
+      continue;
+    }
+    const auto id = ((entry.new_texid >> 20) << 16) | ((entry.new_texid >> 8) & 0xfff);
+    const auto donor = tex_db.textures.find(id);
+    if (donor == tex_db.textures.end() || tex_db.textures.count((page << 16) | index)) {
+      continue;
+    }
+    // All robot materials already exist locally. Reuse only exact matches, since
+    // a different model in LWIDEC has same-named guard textures with different pixels.
+    const auto& texture = donor->second;
+    for (const auto local_id : local->second) {
+      const auto& candidate = tex_db.textures.at(local_id);
+      if (candidate.name == texture.name && candidate.w == texture.w && candidate.h == texture.h &&
+          candidate.rgba_bytes == texture.rgba_bytes) {
+        entry.new_texid = ((local_id >> 16) << 20) | ((local_id & 0xfff) << 8);
+        break;
+      }
+    }
+    remaps.push_back(entry);
+  }
 }
 
 level_tools::BspHeader extract_bsp_from_level(const ObjectFileDB& db,
@@ -367,6 +415,9 @@ void extract_from_level(const ObjectFileDB& db,
 
   // the bsp header file data
   auto bsp_header = extract_bsp_from_level(db, tex_db, dgo_name, config, level_data);
+  if (db.version() == GameVersion::Jak2) {
+    complete_jak2_guard_remaps(db, tex_db, dgo_name, bsp_header.texture_remap_table);
+  }
   extract_art_groups_from_level(db, tex_db, bsp_header.texture_remap_table, dgo_name, level_data,
                                 art_group_data);
 

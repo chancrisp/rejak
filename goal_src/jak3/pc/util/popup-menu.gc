@@ -167,6 +167,8 @@
                                        )
               *pc-encoded-temp-string*))
           )
+        ;; These prompts are built at draw time instead of going through lookup-text!.
+        (pc-prompt-text! *pc-encoded-temp-string* *pc-encoded-temp-string* 0 #f)
         (set! (-> font-ctx origin x) (- 25.0 (-> font-ctx origin x)))
         (set! (-> font-ctx origin y) (+ 10.0 (-> font-ctx origin y)))
         (let ((old-x (-> font-ctx origin x))

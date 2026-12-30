@@ -92,13 +92,20 @@
   )
 (hash-table-set! *file-entry-map* "dir-tpages.go" #f)
 
+;; The Last Seed consumes the engine API. Edits to its effects and prompts
+;; should only rebuild this one object and the game archive.
+(goal-src "../common/last-seed.gc" "main" "hud-classes" "rejak-sessions" "target-part")
+(hash-table-set! *file-entry-map* "last-seed.o" #f)
+
 (cgo-file "game.gd" '("$OUT/obj/gcommon.o" "$OUT/obj/gstate.o" "$OUT/obj/gstring.o" "$OUT/obj/gkernel.o"))
 
 ;; note: some of these dependencies are slightly wrong because cgo-file doesn't really handle
 ;; the case of a .o appearing in multiple dgos. But, if we depend on the last item in both lists, it
 ;; works out.
 
-(define common-dep '("$OUT/obj/default-menu-pc.o"))
+;; Level code uses the enemy and debris types after the menu in GAME.
+;; Keep the standalone Last Seed and debugging objects off this chain.
+(define common-dep '("$OUT/obj/shield-sphere.o" "$OUT/obj/default-menu-pc.o"))
 
 ;; wascity
 (cgo-file "waschase.gd" common-dep)
@@ -111,7 +118,8 @@
 (cgo-file "wascast.gd" common-dep)
 (cgo-file "cwi.gd" common-dep) ;; ctywide
 (cgo-file "wasleapr.gd" common-dep)
-(cgo-file "wasall.gd" common-dep)
+;; Wasteland vehicles share the pilot types from CWI and the race state.
+(cgo-file "wasall.gd" (cons "$OUT/obj/pilot-states.o" (cons "$OUT/obj/race-manager.o" common-dep)))
 (cgo-file "desresc.gd" common-dep)
 (cgo-file "wsd.gd" common-dep) ;; wasdoors (garage)
 (cgo-file "waspgame.gd" common-dep)
@@ -124,7 +132,8 @@
 ; ;; desert
 (cgo-file "desa.gd" common-dep)
 (cgo-file "desb.gd" common-dep)
-(cgo-file "desbattl.gd" common-dep)
+;; Scorpion gun uses the vehicle manager and Sig's rider declaration.
+(cgo-file "desbattl.gd" (cons "$OUT/obj/wasall-tasks.o" common-dep))
 (cgo-file "desbcst.gd" common-dep)
 (cgo-file "desc.gd" common-dep)
 (cgo-file "deschase.gd" common-dep)
@@ -156,7 +165,8 @@
 (cgo-file "nsa.gd" common-dep)
 (cgo-file "nsb.gd" common-dep)
 ; ;; temple
-(cgo-file "tema.gd" common-dep)
+;; The shared bipedal enemy checks the vehicle type before LFORM loads the city.
+(cgo-file "tema.gd" (cons "$OUT/obj/vehicle-h.o" common-dep))
 (cgo-file "temb.gd" common-dep)
 (cgo-file "temc.gd" common-dep)
 (cgo-file "temd.gd" common-dep)
@@ -236,7 +246,9 @@
 (cgo-file "factorya.gd" common-dep)
 (cgo-file "facb.gd" common-dep)
 (cgo-file "facc.gd" common-dep)
-(cgo-file "facd.gd" common-dep)
+;; The bomb bot spawns krimson-wall-break. Load that definition and the
+;; preceding squad types even when another map imports just the bomb bot.
+(cgo-file "facd.gd" (cons "$OUT/obj/krimson-wall.o" common-dep))
 ; ;; tower
 (cgo-file "towb.gd" common-dep)
 (cgo-file "towera.gd" common-dep)
@@ -319,7 +331,7 @@
 (cgo-file "lbombbot.gd" common-dep)
 (cgo-file "lcitysml.gd" common-dep)
 (cgo-file "lctyass.gd" common-dep)
-(cgo-file "lctyblow.gd" common-dep)
+(cgo-file "lctyblow.gd" (cons "$OUT/obj/ctywide-part.o" (cons "$OUT/obj/bombbot.o" common-dep)))
 (cgo-file "lctydest.gd" common-dep)
 (cgo-file "lctyhijk.gd" common-dep)
 (cgo-file "lctypalt.gd" common-dep)

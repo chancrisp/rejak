@@ -896,7 +896,15 @@
                                      (function "Elevator" "citadel-elevator" dm-rejak-travel))
                                (menu "Final Boss"
                                      (function "Boss entrance" "finalboss-start" dm-rejak-travel)
-                                     (function "Boss fight" "finalboss-fight" dm-rejak-travel)))
+                                     (function "Boss fight" "finalboss-fight" dm-rejak-travel))
+                               (menu "Sunspire Aqueduct"
+                                     (function "Arrival overlook" "sunspire-start" dm-rejak-travel)
+                                     (function "East landing" "sunspire-east" dm-rejak-travel)
+                                     (function "Lookout island" "sunspire-rest" dm-rejak-travel)
+                                     (function "Sanctuary steps" "sunspire-dial" dm-rejak-travel)
+                                     (function "Upper aqueduct" "sunspire-high" dm-rejak-travel)
+                                     (function "Western sluice" "sunspire-head" dm-rejak-travel)
+                                     (function "Waterfall garden" "sunspire-garden" dm-rejak-travel)))
                          (function "Retry spot" #f dm-rejak-travel)))))
     ;; Stock auto-sizing measures a numeric value without its label. Reserve
     ;; enough room for the longest label and the widest three-digit value.

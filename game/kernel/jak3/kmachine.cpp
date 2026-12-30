@@ -4,6 +4,9 @@
 
 #include "common/symbols.h"
 
+#include "game/external/rejak_debug.h"
+#include "game/external/rejak_journey.h"
+#include "game/external/rejak_trophies.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gfx.h"
 #include "game/graphics/jak3_texture_remap.h"
@@ -269,7 +272,7 @@ int InitMachine() {
   // if (scePadInit(0) != 1) {
   //   MsgErr("dkernel: !init pad\n");
   // }
-  if (MasterDebug != 0) {
+  if (MasterDebug != 0 && rejak::debug::checkpoint().empty()) {
     InitGoalProto();
   } else {
     ee::sceDeci2Disable();  // added
@@ -489,7 +492,23 @@ void InitMachine_PCPort() {
   make_function_symbol_from_c("pc-sr-mode-dump-new-custom-category",
                               (void*)kmachine_extras::pc_sr_mode_dump_new_custom_category);
 
-  // setup string constants
+  make_function_symbol_from_c("pc-earn-trophy", (void*)rejak::trophies::earn);
+  make_function_symbol_from_c("pc-seed-branch", (void*)rejak::journey::branch);
+  make_function_symbol_from_c("pc-seed-tick", (void*)rejak::journey::tick);
+  make_function_symbol_from_c("pc-seed-guide", (void*)rejak::journey::guide);
+  make_function_symbol_from_c("pc-seed-collision", (void*)rejak::journey::add_collision);
+  intern_from_c(-1, 0, "*rejak-adventure*")->value() =
+      rejak::journey::active() ? s7.offset + jak2_symbols::FIX_SYM_TRUE : s7.offset;
+
+  // A launcher debug session runs locally, without a compiler listener.
+  const auto& checkpoint = rejak::debug::checkpoint();
+  intern_from_c(-1, 0, "*rejak-debug-checkpoint*")->value() =
+      checkpoint.empty() ? s7.offset : make_string_from_c(checkpoint.c_str());
+  const auto& mission = rejak::session::mission();
+  intern_from_c(-1, 0, "*rejak-mission*")->value() =
+      mission.empty() ? s7.offset : make_string_from_c(mission.c_str());
+  intern_from_c(-1, 0, "*rejak-practice*")->value() =
+      mission.empty() ? s7.offset : s7.offset + jak2_symbols::FIX_SYM_TRUE;
   auto user_dir_path = file_util::get_user_config_dir();
   intern_from_c(-1, 0, "*pc-user-dir-base-path*")->value() =
       make_string_from_c(user_dir_path.string().c_str());

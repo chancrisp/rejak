@@ -923,7 +923,8 @@ additionally, some texture pages have a chunk system that allows more specific c
         )
       )
     )
-  (set! (-> tpage dram-size) (-> tpage size))
+  ;; Each allocator records its own DRAM use. The temporary font upload
+  ;; and permanent VRAM uploads have already released their image data.
   tpage
   )
 
@@ -1998,16 +1999,12 @@ additionally, some texture pages have a chunk system that allows more specific c
 
 (defmethod setup-font-texture ((this texture-pool))
   "Do relocations of font textures."
-  (local-vars (sv-16 int) (sv-20 int))
+  (local-vars (sv-20 int))
   (let ((s3-0 (-> this font-palette)))
-    (set! sv-16 (-> this cur))
     (set! sv-20 (/ s3-0 64))
     (let ((s5-0
-            (texture-page-login (new 'static 'texture-id :index #x1 :page #xc04) texture-page-default-allocate global)
+            (texture-page-login (new 'static 'texture-id :index #x1 :page #xc04) texture-page-font-allocate global)
             )
-          )
-      (if (and s5-0 (-> s5-0 page))
-          (set! sv-16 (the-as int (-> s5-0 page segment 0 dest)))
           )
       (let ((s4-0 *txt-dma-list*))
         (let ((v1-6 s4-0))
@@ -2077,10 +2074,19 @@ additionally, some texture pages have a chunk system that allows more specific c
           )
         )
       (dma-sync (the-as pointer #x10009000) 0 0)
-      (if (and s5-0 (-> s5-0 page) (= (-> this cur) (+ sv-16 (-> s5-0 page size))))
-          (set! (-> this cur) sv-16)
-          (format 0 "ERROR: could not resize texture pool to remove gamefont.~%")
+      ;; A boot font is staged in the preallocated common segment. Only
+      ;; a separately allocated page at the top of VRAM can be popped.
+      (when (and s5-0 (-> s5-0 page))
+        (let* ((page (-> s5-0 page))
+               (start (the-as int (-> page segment 0 dest))))
+          (when (!= start (the-as int (-> this segment-common dest)))
+            (if (= (-> this cur) (+ start (-> page size)))
+                (set! (-> this cur) start)
+                (format 0 "ERROR: could not resize texture pool to remove gamefont.~%")
+                )
+            )
           )
+        )
       )
     )
   0

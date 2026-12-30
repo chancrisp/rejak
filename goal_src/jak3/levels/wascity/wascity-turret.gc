@@ -394,6 +394,10 @@
               )
           )
         )
+      ;; Preserve the ocean/city limits and the scripted turn between sides.
+      (when (and (-> this enable-controls) (not (-> this reset-facing)) *camera-combiner*
+                 (>= (-> *camera-combiner* interp-val) 1.0))
+        (rejak-aim-turret! this f28-0 f30-0))
       (when (or (-> this reset-facing) (not (-> this enable-controls)))
         (set! f30-0 0.0)
         (set! f28-0 0.0)

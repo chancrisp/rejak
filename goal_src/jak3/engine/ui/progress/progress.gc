@@ -389,7 +389,10 @@
     )
   )
 
+(define *rejak-ring-pending* -1)
+
 (defbehavior progress-init-by-other progress ((arg0 symbol))
+  (set! *rejak-ring-pending* -1)
   (set! (-> self progress-id)
         (the-as uint (add-process *gui-control* self (gui-channel progress) (gui-action play) "progress" -99.0 0))
         )
@@ -982,6 +985,113 @@
   )
 
 ;; WARN: Return type mismatch int vs object.
+;; Coordinates for a two-choice prompt are taken from the actual font context.
+;; Discard them each draw so they can never apply to an underlying save slot.
+(define *rejak-choice-menu* (the-as menu-option-list #f))
+(define *rejak-choice-center* (new 'global 'vector))
+
+(defun rejak-choice-position! ((menu progress) (fnt font-context))
+  (set! *rejak-choice-menu* (-> menu current-options))
+  (set! (-> *rejak-choice-center* x) (+ (-> fnt origin x) (* 0.5 (-> fnt width))))
+  (set! (-> *rejak-choice-center* y) (+ (-> fnt origin y) (* 0.5 (-> fnt height))))
+  (none))
+
+(defun rejak-pointer-x ()
+  (if (-> *pc-settings* use-vis?)
+      (-> *menu-pointer* x)
+      (+ 256.0 (/ (- (-> *menu-pointer* x) 256.0) (-> *pc-settings* aspect-ratio-reciprocal)))))
+
+(defun rejak-click! ()
+  (when (> (-> *menu-pointer* z) 0.0)
+    (logior! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons confirm))
+    (set! (-> *menu-pointer* z) 0.0))
+  (none))
+
+(defun rejak-ring-pointer! ((menu progress))
+  ;; The ten spokes rotate by 36 degrees per selection. Wait for the original
+  ;; animation to finish before giving the chosen option its confirm press.
+  (cond
+    ((cpad-pressed? 0 up down l-analog-up l-analog-down triangle start confirm)
+     (set! *rejak-ring-pending* -1))
+    ((and (> (-> *menu-pointer* z) 0.0) (>= (-> *menu-pointer* x) 0.0))
+     (let* ((dx (* 1.0833334 (- (rejak-pointer-x) 256.0)))
+            (dy (- 198.0 (-> *menu-pointer* y)))
+            (r2 (+ (* dx dx) (* dy dy))))
+       (set! *rejak-ring-pending* -1)
+       (cond
+         ((< r2 (* 127.0 127.0)) (rejak-click!))
+         ((< r2 (* 198.0 198.0))
+          (let ((hit (mod (the int (/ (+ (degrees 378.0) (atan dx dy)) (degrees 36.0))) 10)))
+            (when (< hit (length (-> menu current-options options)))
+              (cond
+                ((= hit (-> menu option-index)) (rejak-click!))
+                (else
+                  (set! (-> menu want-option-index) 0)
+                  (set! (-> menu option-index) hit)
+                  (set! *rejak-ring-pending* hit)
+                  (sound-play "ring-select")))))))))
+    ((>= *rejak-ring-pending* 0)
+     (when (= *rejak-ring-pending* (-> menu option-index))
+       (logior! (cpad-pressed 0) (pad-buttons confirm)))
+     (set! *rejak-ring-pending* -1)))
+  (none))
+
+;; Use the last drawn rectangles. Jak 3 moves the rows with its scissor window,
+;; and removes Secrets until it is unlocked. Unpainted rows have no hit area.
+(defconstant REJAK-MAX-ROWS 16)
+(define *rejak-rows* (the-as (inline-array vector) (malloc 'global (* 16 REJAK-MAX-ROWS))))
+(define *rejak-row-menu* (the-as menu-option-list #f))
+
+(defun rejak-register-row! ((row int) (left float) (top float) (right float) (bottom float))
+  (when (and (>= row 0) (< row REJAK-MAX-ROWS))
+    (set-vector! (-> *rejak-rows* row) left top right bottom))
+  (none))
+
+(defun rejak-progress-pointer! ((menu progress))
+  (let ((opts (-> menu current-options))
+        (x (rejak-pointer-x))
+        (y (-> *menu-pointer* y)))
+    (cond
+      ((= *rejak-choice-menu* opts)
+       (let ((dx (- (-> *menu-pointer* x) (-> *rejak-choice-center* x))))
+         (when (and (< (fabs (- y (-> *rejak-choice-center* y))) 16.0) (< (fabs dx) 64.0))
+           (set! (-> menu yes-no-choice) (< dx 0.0))
+           (rejak-click!))))
+      ((and (= opts *rejak-row-menu*) (not (-> menu selected-option)))
+       (dotimes (i (min REJAK-MAX-ROWS (length (-> opts options))))
+         (let ((row (-> *rejak-rows* i)))
+           (when (and (>= x (-> row x)) (< x (-> row z)) (>= y (-> row y)) (< y (-> row w)))
+             (when (!= i (-> menu option-index))
+               (set! (-> menu want-option-index) 0)
+               (set! (-> menu option-index) i)
+               (sound-play "roll-over"))
+             (rejak-click!)))))))
+  (none))
+
+;; The idle state captures its trans and post functions before the PC file loads.
+;; Keep input and hit areas in sync in both versions of those functions.
+(defun rejak-progress-input! ((menu progress))
+  (set! *rejak-menu-mode* (if (= (-> menu current) 'main) 'pause 'progress))
+  (when (or (!= *rejak-menu-mode* 'pause) (!= (-> menu next) 'none)
+            (cpad-pressed? 0 triangle start up down l-analog-up l-analog-down))
+    (set! *rejak-ring-pending* -1))
+  (none))
+
+(defun rejak-progress-draw! ((menu progress))
+  (set! *rejak-choice-menu* #f)
+  (set! *rejak-row-menu* (-> menu current-options))
+  (dotimes (i REJAK-MAX-ROWS)
+    (set! (-> *rejak-rows* i quad) (the-as uint128 0)))
+  (none))
+
+(defun rejak-progress-dispatch! ((menu progress))
+  (when (= (-> menu next) 'none)
+    (cond
+      ((or (= (-> menu current-options) *main-options*) (= (-> menu current-options) *main-options-debug*))
+       (rejak-ring-pointer! menu))
+      ((>= (-> *menu-pointer* x) 0.0) (rejak-progress-pointer! menu))))
+  (none))
+
 (defmethod respond-to-cpad ((this progress))
   (mc-get-slot-info 0 *progress-save-info*)
   (memcard-unlocked-secrets? this #f)
@@ -999,6 +1109,7 @@
   (when (-> this current-options)
     (let ((s5-0 (-> this current-options options)))
       (when (and s5-0 (and (= (-> this menu-transition) 0.0) (< (-> this option-index) (-> s5-0 length))))
+        (rejak-progress-dispatch! this)
         (respond-progress
           (-> s5-0 (-> this option-index))
           this
@@ -1099,6 +1210,7 @@
   )
 
 (defbehavior progress-trans progress ()
+  (rejak-progress-input! self)
   (cond
     ((and (= (-> self next) 'none) (or (= (-> self starting-state) 'main) (= (-> self anim-frame) 1.0)))
      (set! (-> self menu-transition)
@@ -1434,6 +1546,7 @@
   )
 
 (defbehavior progress-post progress ()
+  (rejak-progress-draw! self)
   (when (-> self current-options)
     (set-selected-color self)
     (set! (-> self scissor-count) -1)
@@ -1543,6 +1656,8 @@
     0
     )
   :trans (behavior ()
+    ;; Release the gameplay mouse as soon as the ring starts to open.
+    (set! *rejak-menu-mode* (if (= (-> self starting-state) 'main) 'pause 'progress))
     (let ((f30-0 (if (= (-> self starting-state) 'main)
                      0.0
                      0.2
@@ -3000,6 +3115,10 @@
 
 (defmethod respond-progress ((this menu-bigmap-option) (arg0 progress) (arg1 symbol))
   (handle-cpad-input *bigmap*)
+  (when (and (loaded? *bigmap*) (!= (-> *menu-pointer* w) 0.0))
+    ;; The map draw routine already clamps the scroll to the current map and zoom.
+    (-! (-> *bigmap* scroll y) (* 32.0 (-> *menu-pointer* w)))
+    (cpad-clear! 0 up down))
   (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons confirm))
   (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons confirm))
   0

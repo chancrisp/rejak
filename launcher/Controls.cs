@@ -32,6 +32,9 @@ public sealed class Controls
     ];
 
     private static readonly Binding[] MouseDefaults = [Button(1, 13), Button(3, 15)];
+    private static readonly Binding[] SequelMouseDefaults =
+        [Button(1, 11), Button(3, 13), Button(2, 15), Button(4, 9), Button(5, 8)];
+    private readonly Binding[] mouseDefaults;
 
     private static readonly Binding[] ControllerDefaults =
     [
@@ -48,14 +51,17 @@ public sealed class Controls
     private readonly bool[] _changed = new bool[3];
 
     /// <param name="modernCamera">The game reverses the horizontal camera for the Original setting.</param>
-    public Controls(string? json, bool modernCamera)
+    public Controls(string? json, bool modernCamera, GameTitle title = GameTitle.Jak1, bool swapTriggers = false)
     {
+        bool sequel = title != GameTitle.Jak1;
+        bool jak3 = title == GameTitle.Jak3;
+        mouseDefaults = sequel ? SequelMouseDefaults : MouseDefaults;
         try
         {
             _file = json is null ? new() { ["keyboard_enabled"] = true }
                 : JsonNode.Parse(json, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip })!.AsObject();
             _bindings[(int)Device.Keyboard] = Read(_file["keyboard_binds"], KeyboardDefaults);
-            _bindings[(int)Device.Mouse] = Read(_file["mouse_binds"], MouseDefaults);
+            _bindings[(int)Device.Mouse] = Read(_file["mouse_binds"], mouseDefaults);
             _bindings[(int)Device.Controller] = Read(CurrentPad(), ControllerDefaults);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or
@@ -68,14 +74,16 @@ public sealed class Controls
         [
             new("Move forward", LeftY, true, true), new("Move back", LeftY, true),
             new("Move left", LeftX, true, true), new("Move right", LeftX, true),
-            new("Jump / Confirm", 14), new("Spin / Confirm", 13), new("Punch / Back", 15),
-            new("Crouch / Roll", 10), new("Crouch 2", 11), new("Look around / Back", 12),
+            new("Jump / Confirm", 14), new(sequel ? "Spin" : "Spin / Confirm", 13), new(sequel ? "Punch" : "Punch / Back", 15),
+            new("Crouch / Roll", 10), new(sequel ? "Fire weapon" : "Crouch 2", swapTriggers ? 9 : 11),
+            new(sequel ? "Interact / Back" : "Look around / Back", 12),
             new("Camera up", RightY, true, true), new("Camera down", RightY, true),
             new("Camera left", RightX, true, modernCamera), new("Camera right", RightX, true, !modernCamera),
-            new("Pause menu", 3), new("Freeze game", 0),
-            new("Show items", 8), new("Show items 2", 9),
-            new("Menu up", 4), new("Menu down", 6), new("Menu left", 7), new("Menu right", 5),
-            new("L3", 1), new("R3", 2),
+            new("Pause menu", 3), new(sequel ? "Select" : "Freeze game", 0),
+            new(jak3 ? "Dark / Light Jak" : sequel ? "Dark Jak" : "Show items", 8), new(sequel ? "Jet-Board" : "Show items 2", swapTriggers ? 11 : 9),
+            new(jak3 ? "Red gun / Up" : sequel ? "Scatter Gun / Up" : "Menu up", 4), new(jak3 ? "Yellow gun / Down" : sequel ? "Blaster / Down" : "Menu down", 6),
+            new(jak3 ? "Blue gun / Left" : sequel ? "Vulcan Fury / Left" : "Menu left", 7), new(jak3 ? "Dark gun / Right" : sequel ? "Peace Maker / Right" : "Menu right", 5),
+            new("L3", 1), new(sequel ? "Look / Debug menu" : "R3", 2),
         ];
     }
 
@@ -85,6 +93,14 @@ public sealed class Controls
 
     /// <summary>The mouse moves the camera and a controller's sticks stay as they are, so neither has directions to assign.</summary>
     public static bool CanAssign(GameAction action, Device device) => device == Device.Keyboard || !action.Stick;
+
+    public static string? Jak3DrivingAction(GameAction action) => action switch
+    {
+        { Stick: true, Index: LeftY, Low: true } => "Gas",
+        { Stick: true, Index: LeftY } => "Brake",
+        { Stick: true, Index: LeftX } => "Steer",
+        _ => null,
+    };
 
     /// <summary>What's assigned, or null. Two or more are joined with a slash.</summary>
     public string? Describe(GameAction action, Device device, string family = "xbox")
@@ -129,7 +145,7 @@ public sealed class Controls
     public void Reset()
     {
         _bindings[(int)Device.Keyboard] = [.. KeyboardDefaults];
-        _bindings[(int)Device.Mouse] = [.. MouseDefaults];
+        _bindings[(int)Device.Mouse] = [.. mouseDefaults];
         _bindings[(int)Device.Controller] = [.. ControllerDefaults];
         Array.Fill(_changed, true);
     }

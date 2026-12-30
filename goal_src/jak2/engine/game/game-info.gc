@@ -9,6 +9,8 @@
 
 (define-extern demo? (function symbol))
 (define-extern task-resolution-close! (function game-task symbol))
+(define-extern rejak-check-missions (function game-info none))
+(define-extern rejak-check-collectibles (function game-info none))
 (define-extern *lightning-darkjak-pill* lightning-spec)
 (define-extern lightning-probe-callback (function lightning-tracker none))
 (define-extern process-drawable-shock-effect (function process-drawable lightning-spec (function lightning-tracker none) sparticle-launcher int int float object)) ;; guess
@@ -168,6 +170,13 @@
     )
   )
 
+;; Restore an edited health value after an explicit debug trip only. A normal
+;; death or checkpoint change must still use the game's own health rules.
+(define *rejak-edited-health* 0)
+(define *rejak-travel-pending* #f)
+(define-extern rejak-open-mission (function none))
+(define-extern rejak-prepare-retry (function symbol game-save none))
+
 (defmethod get-continue-by-name ((this game-info) (arg0 string))
   (if (not arg0)
       (return (the-as continue-point #f))
@@ -295,6 +304,7 @@
 
 (defmethod initialize! ((this game-info) (arg0 symbol) (arg1 game-save) (arg2 string))
   (local-vars (v0-3 int))
+  (rejak-prepare-retry arg0 arg1)
   (case arg0
     (('dead 'life)
      (+! (-> this total-deaths) 1)
@@ -351,6 +361,10 @@
      (set! (-> this death-time) (-> *display* game-clock frame-counter))
      )
     )
+  ;; Travel and Retry spot reset actors like a respawn, but should not record
+  ;; a death, advance mission failure counts, or change difficulty scaling.
+  (when (= arg0 'rejak-travel)
+    (set! arg0 'life))
   (kill-current-talker (the-as symbol '()) '() 'die)
   (case arg0
     (('game)
@@ -529,6 +543,8 @@
                          (stop arg0)
                          (reset-actors arg1)
                          (close! (-> *game-info* sub-task-list (game-task-node fortress-escape-start)) 'event)
+                         (when (and (= arg1 'game) (not arg3))
+                           (rejak-open-mission))
                          (set-continue! *game-info* arg2 #f)
                          (when arg3
                            (load-game *game-info* arg3)
@@ -581,6 +597,7 @@
       (('gem)
        (when (< 0.0 arg1)
          (+! (-> this gem-total) arg1)
+         (rejak-check-collectibles this)
          (let ((v1-7 (handle->process arg2)))
            (if (and v1-7 (-> v1-7 entity))
                (toggle-status (-> v1-7 entity) (entity-perm-status save) #t)
@@ -590,9 +607,9 @@
        (set! (-> this gem) (+ (-> this gem) arg1))
        )
       (('skill)
-       (if (< 0.0 arg1)
-           (+! (-> this skill-total) arg1)
-           )
+       (when (< 0.0 arg1)
+         (+! (-> this skill-total) arg1)
+         (rejak-check-collectibles this))
        (set! (-> this skill) (+ (-> this skill) arg1))
        )
       (('karma)
@@ -626,6 +643,7 @@
            (set! (-> this unknown-array1 task) (-> *display* game-clock frame-counter))
            (+! (-> this fuel) 1.0)
            (logior! (-> this task-perm-list data task status) (entity-perm-status complete))
+           (rejak-check-missions this)
            (task-resolution-close! (the-as game-task task))
            )
          )
@@ -1635,6 +1653,8 @@
             *PC-MIRROR-MODE-SET*)
     (set! (-> this leftx) (- 255 (the-as int (-> this leftx))))
     (set! (-> this rightx) (- 255 (the-as int (-> this rightx))))
+    (when (= this (-> *cpad-list* cpads 0))
+      (set! (-> *mouse-look* x) (- (-> *mouse-look* x))))
     ;; while in the progress menu, invert left/right as well
     (when *progress-process*
       ;; right = 5th bit and 1st index for pressure

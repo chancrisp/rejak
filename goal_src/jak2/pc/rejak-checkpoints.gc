@@ -1,0 +1,141 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; Temporary poses deliberately have no registered name, scripts, or level
+;; requests. Saving, mission restarts and level loading keep the stock continue.
+(define *rejak-retry-pose* (the-as continue-point #f))
+(define *rejak-retry-start* (the-as string #f))
+(define *rejak-retry-node* (game-task-node none))
+(define *rejak-retry-step* 0)
+(define *rejak-retry-ammo* (new 'static 'array float 4))
+(define *rejak-retry-pending* #f)
+(define *rejak-retry-flash* 0)
+
+(defun rejak-clear-retry ()
+  (set! *rejak-retry-pose* (the-as continue-point #f))
+  (set! *rejak-retry-start* (the-as string #f))
+  (set! *rejak-retry-node* (game-task-node none))
+  (set! *rejak-retry-step* 0)
+  (set! *rejak-retry-pending* #f)
+  (set! *rejak-retry-flash* 0)
+  (none))
+
+(defun rejak-prepare-retry ((reason symbol) (save game-save))
+  (when *rejak-retry-start*
+    (cond
+      ((and (not save) (= *rejak-checkpoints* #t) (= (-> *game-info* mode) 'play)
+            (or (= reason 'life) (= reason 'dead) (= reason 'try)))
+       (set! *rejak-retry-pending* #t))
+      (else (rejak-clear-retry))))
+  (none))
+
+(defun rejak-respawn-pose ((original continue-point))
+  (when *rejak-retry-pending*
+    (set! *rejak-retry-pending* #f)
+    (cond
+      ((and *rejak-retry-start* *rejak-retry-pose* (string= *rejak-retry-start* (-> original name))
+            (task-node-open? *rejak-retry-node*))
+       ;; A failed attempt may not burn through the entire stock earned on
+       ;; approach. Never take away the normal death refill.
+       (dotimes (i 4)
+         (set! (-> *game-info* gun-ammo i)
+               (fmax (-> *game-info* gun-ammo i) (-> *rejak-retry-ammo* i))))
+       (format #t "ReJak: resumed checkpoint ~D at ~A~%" *rejak-retry-step* *rejak-retry-start*)
+       (return *rejak-retry-pose*))
+      (else (rejak-clear-retry))))
+  original)
+
+(defun rejak-drill-progress ()
+  (if (= *rejak-retry-node* (game-task-node drill-ship-resolution))
+      *rejak-retry-step*
+      0))
+
+(define *rejak-drill-landing*
+  (new 'static 'continue-point
+    :trans (new 'static 'vector :x 229171.2 :y 49553.408 :z -90112.0 :w 1.0)
+    :quat (new 'static 'vector :y 0.707107 :w 0.707107)
+    :camera-trans (new 'static 'vector :x 194560.0 :y 65363.968 :z -90112.0 :w 1.0)
+    :camera-rot (new 'static 'inline-array vector3s 3
+      (new 'static 'vector3s :data (new 'static 'array float 3 0.0 0.0 -1.0))
+      (new 'static 'vector3s :data (new 'static 'array float 3 0.182964 0.98312 0.0))
+      (new 'static 'vector3s :data (new 'static 'array float 3 0.98312 -0.182964 0.0)))))
+
+(defun rejak-reach-wave ((wave int))
+  ;; Keep all state in GAME. A level-local string or process would be
+  ;; invalid once the platform unloaded.
+  (when (and (> wave (rejak-drill-progress)) (task-node-open? (game-task-node drill-ship-resolution)))
+    (when (zero? (rejak-drill-progress))
+      (rejak-clear-retry)
+      (dotimes (i 4)
+        (set! (-> *rejak-retry-ammo* i) (-> *game-info* gun-ammo i))))
+    (set! *rejak-retry-start* "drill-warp-gunship")
+    (set! *rejak-retry-node* (game-task-node drill-ship-resolution))
+    (set! *rejak-retry-step* wave)
+    (set! *rejak-retry-pose* *rejak-drill-landing*)
+    (set-time! *rejak-retry-flash*)
+    (format #t "ReJak: banked ~D waves on the Drill Platform~%" wave))
+  (none))
+
+(defun rejak-reach-marker ((node game-task-node) (base string) (step int) (pose continue-point)
+                           (here vector) (range float))
+  (when (and (or (!= *rejak-retry-node* node) (> step *rejak-retry-step*))
+             (< (vector-vector-distance here (-> pose trans)) range)
+             (-> *game-info* current-continue)
+             (string= base (-> *game-info* current-continue name)))
+    (set! *rejak-retry-node* node)
+    (set! *rejak-retry-start* base)
+    (set! *rejak-retry-step* step)
+    (set! *rejak-retry-pose* pose)
+    (dotimes (i 4)
+      (set! (-> *rejak-retry-ammo* i) (-> *game-info* gun-ammo i)))
+    (set-time! *rejak-retry-flash*)
+    (format #t "ReJak: reached checkpoint ~D at ~A~%" step base))
+  (none))
+
+;; Centre of the planks after the first bend, then the cross-dock and
+;; the turn towards the last footbridge. Cameras face along the route.
+(define *rejak-slums-1*
+  (new 'static 'continue-point
+    :trans (new 'static 'vector :x 2883584.0 :y 26935.296 :z -2310144.0 :w 1.0)
+    :quat (new 'static 'vector :y -0.630075 :w 0.776534)
+    :camera-trans (new 'static 'vector :x 2925669.469153 :y 45572.096 :z -2319004.098769 :w 1.0)
+    :camera-rot (new 'static 'inline-array vector3s 3
+      (new 'static 'vector3s :data (new 'static 'array float 3 0.20601 0.0 0.97855))
+      (new 'static 'vector3s :data (new 'static 'array float 3 -0.220228 0.974346 0.046364))
+      (new 'static 'vector3s :data (new 'static 'array float 3 -0.953446 -0.225056 0.200725)))))
+
+(define *rejak-slums-2*
+  (new 'static 'continue-point
+    :trans (new 'static 'vector :x 2220032.0 :y 35803.136 :z -2195456.0 :w 1.0)
+    :quat (new 'static 'vector :y -0.311123 :w 0.95037)
+    :camera-trans (new 'static 'vector :x 2245465.368445 :y 54439.936 :z -2230137.866062 :w 1.0)
+    :camera-rot (new 'static 'inline-array vector3s 3
+      (new 'static 'vector3s :data (new 'static 'array float 3 0.806405 0.0 0.591364))
+      (new 'static 'vector3s :data (new 'static 'array float 3 -0.13309 0.974346 0.181486))
+      (new 'static 'vector3s :data (new 'static 'array float 3 -0.576193 -0.225056 0.785717)))))
+
+(define *rejak-slums-3*
+  (new 'static 'continue-point
+    :trans (new 'static 'vector :x 1855488.0 :y 31350.784 :z -1875968.0 :w 1.0)
+    :quat (new 'static 'vector :y 0.113157 :w 0.993577)
+    :camera-trans (new 'static 'vector :x 1845817.242336 :y 49987.584 :z -1917874.616544 :w 1.0)
+    :camera-rot (new 'static 'inline-array vector3s 3
+      (new 'static 'vector3s :data (new 'static 'array float 3 0.974391 0.0 -0.22486))
+      (new 'static 'vector3s :data (new 'static 'array float 3 0.050606 0.974346 0.219292))
+      (new 'static 'vector3s :data (new 'static 'array float 3 0.219091 -0.225056 0.949394)))))
+
+(defun rejak-watch-checkpoints ((room symbol) (here vector))
+  (when (and *rejak-retry-start* (not (task-node-open? *rejak-retry-node*)))
+    (rejak-clear-retry))
+  (case room
+    (('drillmid 'drill)
+     (let ((node (game-task-node drill-ship-resolution)))
+       (when (and (> (-> here y) (meters 11)) (task-node-open? node))
+         (rejak-reach-marker node "drill-warp-gunship" 1 *rejak-drill-landing* here (meters 4.5)))))
+    (('ctyslumc)
+     (let ((node (game-task-node city-protect-water-slums-resolution)))
+       (when (and (> (-> here y) (meters 3)) (task-node-open? node))
+         (rejak-reach-marker node "ctyslumc-slums" 1 *rejak-slums-1* here (meters 13))
+         (rejak-reach-marker node "ctyslumc-slums" 2 *rejak-slums-2* here (meters 13))
+         (rejak-reach-marker node "ctyslumc-slums" 3 *rejak-slums-3* here (meters 13))))))
+  (none))

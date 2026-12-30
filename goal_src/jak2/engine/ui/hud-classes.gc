@@ -8,6 +8,19 @@
 ;; DECOMP BEGINS
 
 (defmethod draw ((this hud-map))
+  (when (and (nonzero? *rejak-retry-flash*) (not (hidden? this)))
+    (let ((elapsed (- (current-time) *rejak-retry-flash*)))
+      (cond
+        ((or (< elapsed 0) (>= elapsed (seconds 1.65))) (set! *rejak-retry-flash* 0))
+        (else
+         (let ((font (new 'stack 'font-context *font-default-matrix* 256 49 0.0
+                          (font-color yellow) (font-flags shadow kerning large middle))))
+           (set! (-> font scale) 0.58)
+           (set! (-> font alpha)
+                 (fmin 1.0 (/ (the float (- (seconds 1.65) elapsed)) (the float (seconds 0.4)))))
+           (with-dma-buffer-add-bucket
+             ((buf (-> *display* frames (-> *display* on-screen) global-buf)) (bucket-id progress))
+             (draw-string "CHECKPOINT" buf font)))))))
   (set-hud-piece-position!
     (-> this sprites 1)
     (the int (+ 492.0 (* 140.0 (-> this offset))))

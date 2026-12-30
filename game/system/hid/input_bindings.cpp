@@ -134,6 +134,18 @@ const InputBindingGroups DEFAULT_MOUSE_BINDS =
                        {{SDL_BUTTON_LEFT, {InputBinding(PadData::ButtonIndex::CIRCLE)}},
                         {SDL_BUTTON_RIGHT, {InputBinding(PadData::ButtonIndex::SQUARE)}}});
 
+// The Morph Gun, Jet-Board and Dark Jak are independent actions in the sequel.
+// Keep the keyboard alternatives accessible even on a two-button mouse.
+const InputBindingGroups JAK2_MOUSE_BINDS =
+    InputBindingGroups(MOUSE,
+                       {},
+                       {},
+                       {{SDL_BUTTON_LEFT, {InputBinding(PadData::ButtonIndex::R1)}},
+                        {SDL_BUTTON_RIGHT, {InputBinding(PadData::ButtonIndex::CIRCLE)}},
+                        {SDL_BUTTON_MIDDLE, {InputBinding(PadData::ButtonIndex::SQUARE)}},
+                        {SDL_BUTTON_X1, {InputBinding(PadData::ButtonIndex::R2)}},
+                        {SDL_BUTTON_X2, {InputBinding(PadData::ButtonIndex::L2)}}});
+
 std::vector<InputBindingInfo> InputBindingGroups::lookup_analog_binds(PadData::AnalogIndex idx,
                                                                       bool only_minimum_binds) {
   // First see if it's in the cache, if it is return it

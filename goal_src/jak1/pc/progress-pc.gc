@@ -1929,7 +1929,8 @@
                 (font-color default)
                 (font-flags shadow kerning large)))
         (let ((s2-1 draw-string-xy))
-          (format (clear *temp-string*) "~D" (the int (+ 0.5 (-> *target* game fuel))))
+          (format (clear *temp-string*) "~D" (if (sunspire-page? (-> this display-level-index))
+                                               *sunspire-cell-count* (the int (+ 0.5 (-> *target* game fuel)))))
           (s2-1 *temp-string*
                 s3-0
                 (the int (+ *PC-CELL-TEXT-X-ADJUST* 456.0 (the float (adjust-pos s5-0 50)) f30-0))
@@ -1937,7 +1938,8 @@
                 (font-color default)
                 (font-flags shadow kerning large)))
         (let ((s2-2 draw-string-xy))
-          (format (clear *temp-string*) "~D" (the int (+ 0.5 (-> *target* fact buzzer))))
+          (format (clear *temp-string*) "~D" (if (sunspire-page? (-> this display-level-index))
+                                               *sunspire-fly-count* (the int (+ 0.5 (-> *target* fact buzzer)))))
           (s2-2 *temp-string*
                 s3-0
                 (the int (+ *PC-BUZZER-TEXT-X-ADJUST* 469.0 (the float (adjust-pos s5-0 100)) f30-0))
@@ -2570,7 +2572,7 @@
             (when (= (-> obj display-state) (progress-screen music-player))
               (sound-group-pause (sound-group music))
               (progress-reset-music-parms))
-            (load-level-text-files (-> *level-task-data* (-> obj display-level-index) text-group-index))
+            (load-level-text-files (-> (progress-page-info (-> obj display-level-index)) text-group-index))
             (set! (-> obj next-display-state) (progress-screen invalid)))))
         ((or (cpad-pressed? 0 x) (cpad-pressed? 0 circle))
          ;; pressed x or circle. advance!
@@ -2612,7 +2614,7 @@
                   (when (= (-> obj display-state) (progress-screen music-player))
                     (sound-group-pause (sound-group music))
                     (progress-reset-music-parms))
-                  (load-level-text-files (-> *level-task-data* (-> obj display-level-index) text-group-index))
+                  (load-level-text-files (-> (progress-page-info (-> obj display-level-index)) text-group-index))
                   (set! (-> obj next-display-state) (progress-screen invalid)))
                  ;; LEVEL SELECT
                  (((text-id training-level-name))
@@ -2921,7 +2923,8 @@
               (((game-option-type language-text))
                (let ((lang (assoc (the binteger (-> *text-languages* (-> *progress-carousell* int-backup))) *language-remap-info-pc*)))
                  (set! (-> *pc-settings* text-language) (the pc-language (/ (the int (cadr lang)) 8))))
-               (if (not (-> *progress-carousell* transition)) (load-level-text-files (-> obj display-level-index))))
+               (if (not (or (-> *progress-carousell* transition) (sunspire-page? (-> obj display-level-index))))
+                 (load-level-text-files (-> obj display-level-index))))
               (((game-option-type speaker))
                ;; same thing.
                (case (-> *progress-carousell* int-backup)
@@ -3686,7 +3689,7 @@
           (set! (-> *progress-scroll* last-screen) (-> self display-state)))
         ;; draw the menus!!
         (let* ((a1-0 (-> self display-level-index))
-               (gp-0 (-> *level-task-data* a1-0))
+               (gp-0 (progress-page-info a1-0))
                (unk #t)
                (stats? #f))
           (case (-> self display-state)
@@ -3781,7 +3784,7 @@
               (set-width! s5-1 328)
               (set-height! s5-1 45)
               (set! (-> s5-1 flags) (font-flags shadow kerning middle middle-vert large))
-              (print-game-text-scaled (lookup-text! *common-text* (-> gp-0 level-name-id) #f) f30-0 s5-1 (the int (* 128.0 f30-0))))))
+              (print-game-text-scaled (progress-page-name gp-0) f30-0 s5-1 (the int (* 128.0 f30-0))))))
         (case (-> self display-state)
           (((progress-screen fuel-cell) (progress-screen money) (progress-screen buzzer)) (draw-progress self)))
         ;; Leave the last line clear for the controls, including while a scroll arrow flashes.
@@ -3819,7 +3822,7 @@
 (set! (-> progress-normal code)
       (lambda :behavior progress ()
         (loop
-          (when (and (cpad-hold? 0 l1) (cpad-hold? 0 r1) *cheat-mode*)
+          (when (and (cpad-hold? 0 l1) (cpad-hold? 0 r1) *cheat-mode* (not (sunspire-page? (-> self display-level-index))))
             (when (and (< (-> self task-index) (-> *level-task-data* (-> self display-level-index) nb-of-tasks))
                        (>= (-> self task-index) 0))
               (let ((gp-0 (-> *level-task-data* (-> self display-level-index) task-info (-> self task-index) task-id)))

@@ -386,6 +386,7 @@ void InputManager::refresh_prompts() {
   device.style = m_prompt_style;
   device.mouse_buttons = m_mouse_enabled;
   device.mouse_look = m_mouse.is_camera_being_controlled();
+  device.include_mouse_alternates = (g_game_version == GameVersion::Jak2 || g_game_version == GameVersion::Jak3);
   const InputBindingGroups* controller = nullptr;
   const std::lock_guard<std::mutex> lock(m_pad_mutex);
   if (m_prompt_style != Style::KEYBOARD) {
@@ -461,7 +462,8 @@ void InputManager::read_menu_pointer(bool active, float* out) {
   // Only deliver fresh motion, so a stationary pointer cannot undo keyboard navigation.
   if (active && m_menu_active && m_pointer.moved) {
     out[0] = m_pointer.x * 512.f;
-    out[1] = m_pointer.y * 224.f;
+    // The sequels' progress menus use the full 416-line NTSC coordinate space.
+    out[1] = m_pointer.y * (g_game_version == GameVersion::Jak1 ? 224.f : 416.f);
     out[2] = float(m_pointer.button);
   }
   if (active && m_menu_active) {
@@ -824,7 +826,7 @@ void InputManager::set_wait_for_bind(const InputDeviceType device_type,
             .at(m_available_controllers.at(m_controller_port_mapping.at(0))->get_guid())
             .lookup_button_binds(PadData::CROSS);
   }
-  if (g_game_version == GameVersion::Jak1) {
+  if (g_game_version != GameVersion::JakX) {
     auto keyboard_circle_binds = m_settings->keyboard_binds.lookup_button_binds(PadData::CIRCLE);
     m_waiting_for_bind->keyboard_confirmation_binds.insert(
         m_waiting_for_bind->keyboard_confirmation_binds.end(), keyboard_circle_binds.begin(),
@@ -832,7 +834,9 @@ void InputManager::set_wait_for_bind(const InputDeviceType device_type,
     // Enter confirms in menus whatever it is bound to, so letting go of it must not bind it.
     for (const u32 key : {SDLK_RETURN, SDLK_KP_ENTER}) {
       m_waiting_for_bind->keyboard_confirmation_binds.push_back(
-          InputBindingInfo(InputBinding(PadData::CIRCLE), InputDeviceType::KEYBOARD, key, false));
+          InputBindingInfo(InputBinding(g_game_version == GameVersion::Jak1 ? PadData::CIRCLE
+                                                                            : PadData::CROSS),
+                           InputDeviceType::KEYBOARD, key, false));
     }
     if (m_controller_port_mapping.find(0) != m_controller_port_mapping.end() &&
         m_controller_port_mapping.at(0) < (int)m_available_controllers.size() &&
@@ -873,7 +877,10 @@ void InputManager::reset_input_bindings_to_defaults(const int port,
       m_settings->keyboard_binds.set_bindings(DEFAULT_KEYBOARD_BINDS);
       break;
     case InputDeviceType::MOUSE:
-      m_settings->mouse_binds.set_bindings(DEFAULT_MOUSE_BINDS);
+      m_settings->mouse_binds.set_bindings(
+          (g_game_version == GameVersion::Jak2 || g_game_version == GameVersion::Jak3)
+              ? JAK2_MOUSE_BINDS
+              : DEFAULT_MOUSE_BINDS);
       break;
   }
 }

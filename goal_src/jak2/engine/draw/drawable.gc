@@ -1312,6 +1312,74 @@
 (set-vector! (-> *hud-lights* color 2) 0.5 0.5 0.5 1.0)
 (set-vector! (-> *hud-lights* ambient) 0.5 0.5 0.5 1.0)
 
+;; The ReJak debug menu changes rendering only. Keep the HUD processes running
+;; so timers, map markers and visibility rules are current when the view returns.
+(define *rejak-clean-view?* #f)
+
+(defun rejak-hide-game-hud? ()
+  (or (rejak-in-photo?)
+      (and *rejak-clean-view?* *rejak-jak2-reimagined* *rejak-debug-checkpoint*
+           (or (= *master-mode* 'game) (= *master-mode* 'menu)))))
+
+;; The in-game shortcut and the ReJak debug menu use the same camera and
+;; capture path. Keep these helpers available without loading the debug menu.
+(define-extern rejak-photo-save! (function none))
+
+(defun rejak-photo-key! ((index int) (fallback string))
+  ;; These labels are already encoded for Jak II, including controller glyphs.
+  (format *temp-string* "~S" (if (pc-prompt-label! *pc-encoded-temp-string* index)
+                                 *pc-encoded-temp-string* fallback))
+  (none))
+
+(defun rejak-photo-row! ((buf dma-buffer) (y int))
+  (let ((font (new 'stack 'font-context *font-default-matrix* 256 y 0.0 (font-color white)
+                   (font-flags middle shadow kerning large))))
+    (set! (-> font scale) 1.0)
+    (set! (-> font scale) (fmin 0.4 (/ 470.0 (fmax 1.0 (-> (get-string-length *temp-string* font) length)))))
+    (draw-string *temp-string* buf font))
+  (none))
+
+(defun rejak-photo-presentation! ()
+  (cond
+    ((> *rejak-photo-capture* 0)
+     ;; Keep prompts hidden on both sides of the double-buffered capture.
+     (when (= *rejak-photo-capture* 3) (rejak-photo-save!))
+     (-! *rejak-photo-capture* 1))
+    (*rejak-photo-help?*
+     (with-dma-buffer-add-bucket ((buf (-> (current-frame) global-buf)) (bucket-id debug-no-zbuf1))
+       (dma-buffer-add-gs-set-flusha buf (alpha-1 (new 'static 'gs-alpha :b #x1 :d #x1))
+                                       (tex1-1 (new 'static 'gs-tex1 :mmag #x1 :mmin #x1)))
+       (clear *temp-string*)
+       (rejak-photo-key! 17 "RS")
+       (format *temp-string* " ORBIT    ")
+       (rejak-photo-key! 16 "LS")
+       (format *temp-string* " MOVE    ")
+       (rejak-photo-key! 4 "UP")
+       (format *temp-string* "/")
+       (rejak-photo-key! 6 "DOWN")
+       (format *temp-string* " HEIGHT    ")
+       (rejak-photo-key! 7 "LEFT")
+       (format *temp-string* "/")
+       (rejak-photo-key! 5 "RIGHT")
+       (format *temp-string* " LENS    ")
+       (rejak-photo-key! 13 "CIRCLE")
+       (case *rejak-photo-aperture*
+         ((1) (format *temp-string* " PORTRAIT"))
+         ((2) (format *temp-string* " MACRO"))
+         (else (format *temp-string* " FOCUS OFF")))
+       (rejak-photo-row! buf 22)
+       (clear *temp-string*)
+       (rejak-photo-key! 14 "X")
+       (format *temp-string* " / F2 PHOTO    ")
+       (rejak-photo-key! 12 "TRIANGLE")
+       (format *temp-string* " HIDE    ")
+       (rejak-photo-key! 15 "SQUARE")
+       (format *temp-string* " RESET    ")
+       (rejak-photo-key! 2 "R3")
+       (format *temp-string* " / F6 EXIT")
+       (rejak-photo-row! buf 42))))
+  (none))
+
 (defun dma-add-process-drawable-hud ((arg0 process-drawable) (arg1 draw-control) (arg2 float) (arg3 dma-buffer))
   "Generate DMA for a foreground-hud process-drawable."
   (local-vars (a3-4 uint128))
@@ -1320,7 +1388,8 @@
   (logclear! (-> arg1 status) (draw-control-status on-screen))
 
   ;; only draw if we're enabled
-  (when (not (logtest? (-> arg1 status) (draw-control-status no-draw no-draw-temp uninited)))
+  (when (and (not (rejak-hide-game-hud?))
+             (not (logtest? (-> arg1 status) (draw-control-status no-draw no-draw-temp uninited))))
     ;; og:preserve-this scratchpad
     ;; copy *hud-lights* to the scratchpad lights.
     (let ((v1-6 (-> (scratchpad-object foreground-work) lights))
@@ -1656,6 +1725,7 @@
         (reset! *new-joint-decompressor-stats*)
         )
       )
+    (when (rejak-in-photo?) (rejak-photo-presentation!))
     (start-perf-stat-collection)
 
     0
@@ -2179,8 +2249,48 @@
     )
   )
 
+(define-extern pause-allowed? (function symbol))
+
+(defun rejak-enter-photo! ()
+  (cond
+    ((and (rejak-photo-available?) (not *speedrun-manager*) (not *progress-process*) (not *popup-menu-open*)
+          (not *pause-lock*) (pause-allowed?))
+     (rejak-photo-reset!)
+     (set! *rejak-photo-help?* #t)
+     (set! *rejak-photo-exit?* #f)
+     (set! *rejak-photo-capture* 0)
+     (set! *rejak-photo?* #t)
+     (set-master-mode 'freeze)
+     #t)
+    (else #f)))
+
 ;; definition for function determine-pause-mode
 (defun determine-pause-mode ()
+  ;; Drain F6 even at the title, in movies and on loading screens. A rejected
+  ;; press must never open a photo after gameplay resumes.
+  (let ((toggle-photo? (nonzero? (rejak-photo-toggle?))))
+    (cond
+      ((rejak-in-photo?)
+       ;; Let a pending capture finish before resuming play. R3 here never
+       ;; falls through to first-person view or the debug menu.
+       (when (or toggle-photo? (cpad-pressed? 0 r3)) (set! *rejak-photo-exit?* #t))
+       (when (and *rejak-photo-exit?* (zero? *rejak-photo-capture*))
+         (rejak-exit-photo!))
+       (return 0))
+      ((and toggle-photo? (= *master-mode* 'game) (not *rejak-menu-mode*)
+            (not (cpad-pressed? 0 start select)) (rejak-enter-photo!))
+       (return 0))))
+  ;; R3 (period) is a shortcut only inside the launcher's isolated session.
+  (when (and *rejak-debug-checkpoint* (cpad-pressed? 0 r3)
+             (or (= *master-mode* 'game) (= *master-mode* 'menu))
+             (not *popup-menu-open*) (not *master-exit*))
+    ;; The menu activation hook reads the opening press. Consume only the
+    ;; closing edge so the first gameplay frame cannot enter first-person view.
+    ;; Keep the held bit until release, or the next poll fires R3 again.
+    (when (= *master-mode* 'menu)
+      (logclear! (cpad-pressed 0) (pad-buttons r3)))
+    (set-master-mode (if (= *master-mode* 'menu) 'game 'menu))
+    (return 0))
   (when (and (or (not *progress-process*) (can-go-back? (-> *progress-process* 0)))
              (or (!= *master-mode* 'freeze) (and *debug-segment* (cpad-pressed? 0 select start) (cpad-hold? 0 l3)))
              )

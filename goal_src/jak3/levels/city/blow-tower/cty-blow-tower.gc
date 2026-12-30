@@ -1864,6 +1864,10 @@
   (set! (-> this rotxv) (* 0.8 (-> this rotxv)))
   (+! (-> this roty) (* (-> this rotyv) (seconds-per-frame)))
   (+! (-> this rotx) (* (-> this rotxv) (seconds-per-frame)))
+  ;; This gun tracks a reticle in screen coordinates, unlike the rotating mounts.
+  (when (rejak-take-aim?)
+    (+! (-> this roty) (/ (-> *mouse-look* x) (degrees 90.0)))
+    (+! (-> this rotx) (/ (-> *mouse-look* y) (degrees 73.125))))
   (set! (-> this roty-min) 0.0)
   (set! (-> this roty-max) 1.0)
   (set! (-> this rotx-min) 0.0)

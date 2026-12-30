@@ -574,6 +574,7 @@
 ;; WARN: Return type mismatch int vs pointer.
 (defun draw-yes-no ((arg0 progress) (arg1 font-context))
   (local-vars (a0-5 string))
+  (rejak-choice-position! arg0 arg1)
   (- 1.0 (-> arg0 menu-transition))
   (cond
     ((-> *progress-state* yes-no-choice)
@@ -602,6 +603,7 @@
 ;; WARN: Return type mismatch int vs pointer.
 (defun draw-continue-retry ((arg0 progress) (arg1 font-context))
   (local-vars (a0-5 string))
+  (rejak-choice-position! arg0 arg1)
   (- 1.0 (-> arg0 menu-transition))
   (cond
     ((-> *progress-state* yes-no-choice)

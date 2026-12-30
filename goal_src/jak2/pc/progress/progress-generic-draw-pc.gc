@@ -452,8 +452,8 @@
         (set-hud-piece-position! (-> obj bar-sprite) (the int (adjust-game-x 135.0)) (+ (the int (-> font-ctx origin y)) (if (= (get-aspect-ratio) 'aspect4x3) 18 15)))
         ;; calculate the percentage of the bar based on the range
         ;; (actual + abs(range-min)) / (range-max + abs(range-min)) = percentage
-        (let* ((percentage (/ (+ slider-value (fabs (-> obj min-value)))
-                              (+ (-> obj max-value) (fabs (-> obj min-value)))))
+      (let* ((percentage (/ (- slider-value (-> obj min-value))
+                            (fmax 0.00001 (- (-> obj max-value) (-> obj min-value)))))
                ;; cursor (135 -> 365) = 230 pixels
                (cursor-x-pos (adjust-game-x-int (+ 135 (* (if (= (get-aspect-ratio) 'aspect4x3) 230.0 231.0) percentage))))
                (bar-remainder (- (adjust-game-x-int 365) cursor-x-pos)))

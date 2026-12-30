@@ -20,17 +20,22 @@ public partial class MainWindow : Window
     private readonly EditionStore store;
     private MenuSounds sounds;
     private bool playing;
-    private Edition Selected => Reimagined.IsChecked == true ? Edition.Reimagined : Edition.Faithful;
+    private Edition Selected => section switch
+    {
+        GameTitle.Jak3 => Edition.Jak3,
+        GameTitle.Jak2 => Jak2Reimagined.IsChecked == true ? Edition.Jak2Reimagined : Edition.Jak2,
+        _ => Reimagined.IsChecked == true ? Edition.Reimagined : Edition.Faithful,
+    };
+    private string EditionName => Selected.Label();
 
     public MainWindow(string root) : this(Installation.Checkout(root)) { }
 
-    public MainWindow(Installation installation)
+    public MainWindow(Installation installation, GameTitle start = GameTitle.Jak1, bool jak2Reimagined = false)
     {
         MenuText.Load(installation.Art);
         InitializeComponent();
         this.installation = installation;
         store = new(installation);
-        setup = new(installation);
         sounds = new(installation.Art);
         Closed += (_, _) => sounds.Dispose();
         Closing += FinishSetup;
@@ -40,6 +45,8 @@ public partial class MainWindow : Window
         LoadFrame();
         BuildOptions();
         Faithful.IsChecked = true;
+        (jak2Reimagined ? Jak2Reimagined : Jak2Original).IsChecked = true;
+        InitializeSections(start);
         if (SystemParameters.ClientAreaAnimation)
             AddFireflies();
         Loaded += (_, _) => StartSetup();
@@ -51,8 +58,8 @@ public partial class MainWindow : Window
         {
             usingPad = true;
             if (IgnorePad(key)) return;
-            if (key != Key.Escape || !(Home.IsVisible || Setup.IsVisible && importing is null)) Navigate(key);
-        }, repeatVertical: () => DebugMenu.IsVisible || ControlsMenu.IsVisible);
+            if (MenuNotice.IsVisible || key != Key.Escape || !(Home.IsVisible || Setup.IsVisible && importing is null && !SetupBack.IsVisible)) Navigate(key);
+        }, repeatVertical: () => DebugMenu.IsVisible || ControlsMenu.IsVisible || AtlasPage.IsVisible || ReplayPage.IsVisible);
     }
 
     // The menu frame comes from the player's own disc, so it isn't there before the import.
@@ -79,7 +86,7 @@ public partial class MainWindow : Window
     private void AddFireflies()
     {
         var random = new Random(47);
-        for (int i = 0; i < 12; i++) // Only over Faithful, so the gray side stays gray.
+        for (int i = 0; i < 18; i++)
         {
             int size = random.Next(3, 8);
             var speck = new Ellipse
@@ -87,7 +94,7 @@ public partial class MainWindow : Window
                 Width = size, Height = size, Opacity = 0,
                 Fill = new RadialGradientBrush(Colors.LightYellow, Color.FromArgb(0, 255, 180, 26))
             };
-            Canvas.SetLeft(speck, random.Next(25, 540));
+            Canvas.SetLeft(speck, random.Next(25, 1140));
             Canvas.SetTop(speck, random.Next(262, 579));
             Embers.Children.Add(speck);
             var duration = TimeSpan.FromSeconds(random.Next(4, 9));
@@ -107,28 +114,35 @@ public partial class MainWindow : Window
     private void ChooseEdition(object sender, RoutedEventArgs e)
     {
         if (IsLoaded) sounds.Adjust();
-        bool faithful = Selected == Edition.Faithful;
-        Shade(FaithfulShade, !faithful);
-        Shade(ReimaginedShade, faithful);
-        AutomationProperties.SetName(Play, $"Play {Selected}");
-        AutomationProperties.SetName(Settings, $"{Selected} settings");
-        AutomationProperties.SetName(ControlsButton, $"{Selected} controls");
-        AutomationProperties.SetName(Trophies, $"{Selected} trophies");
+        if (section == GameTitle.Jak2)
+            Fade(Jak2Vista, Selected == Edition.Jak2Reimagined ? 1 : 0);
+        else if (section == GameTitle.Jak1)
+        {
+            bool faithful = Selected == Edition.Faithful;
+            Fade(FaithfulShade, faithful ? 0 : .34);
+            Fade(ReimaginedShade, faithful ? .34 : 0);
+        }
+        AutomationProperties.SetName(Play, $"Play {EditionName}");
+        AutomationProperties.SetName(ReplayButton, $"Replay {EditionName}");
+        AutomationProperties.SetName(Settings, $"{EditionName} settings");
+        AutomationProperties.SetName(ControlsButton, $"{EditionName} controls");
+        AutomationProperties.SetName(AtlasButton, $"{EditionName} atlas");
+        AutomationProperties.SetName(Trophies, $"{EditionName} trophies");
+        AutomationProperties.SetName(DebugMode, sequel ? $"{EditionName} Debug Mode" : "Debug Mode");
     }
 
-    private static void Shade(Rectangle shade, bool dim)
+    private static void Fade(FrameworkElement layer, double target)
     {
-        double target = dim ? .34 : 0;
-        double start = shade.Opacity;
-        shade.Opacity = target;
-        if (shade.IsLoaded && SystemParameters.ClientAreaAnimation)
-            shade.BeginAnimation(OpacityProperty, new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(180))
+        double start = layer.Opacity;
+        layer.Opacity = target;
+        if (layer.IsLoaded && SystemParameters.ClientAreaAnimation)
+            layer.BeginAnimation(OpacityProperty, new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(180))
                 { FillBehavior = FillBehavior.Stop });
     }
 
-    private void CheckIdle()
+    private void CheckIdle(GameTitle? launchTitle = null)
     {
-        var folder = Path.GetDirectoryName(installation.Game)!;
+        var folder = Path.GetDirectoryName(installation.GameProgram(launchTitle ?? section))!;
         foreach (var name in new[] { "ReJak", "gk" })
         foreach (var process in Process.GetProcessesByName(name))
         {
@@ -148,17 +162,42 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Report(Exception error) =>
-        MessageBox.Show(this, error.Message, "ReJak", MessageBoxButton.OK, MessageBoxImage.Warning);
+    private IInputElement? beforeNotice;
+    private void Report(Exception error)
+    {
+        if (waiting is not null) StopWaiting();
+        if (!MenuNotice.IsVisible) beforeNotice = Keyboard.FocusedElement;
+        NoticeTitle.Text = SeedPage.IsVisible ? "The Last Seed" : EditionName;
+        NoticeDescription.Text = error.Message.ReplaceLineEndings(" ");
+        AutomationProperties.SetName(MenuNotice,error.Message);
+        MenuNotice.Visibility = Visibility.Visible;
+        NoticeBack.Focus();
+    }
+
+    private void DismissNotice(object sender, RoutedEventArgs args)
+    {
+        MenuNotice.Visibility = Visibility.Collapsed;
+        if (beforeNotice is not UIElement { IsVisible:true, IsEnabled:true } focus || !focus.Focus())
+            if (Home.IsVisible) Play.Focus();
+        beforeNotice = null;
+        sounds.Back();
+    }
 
     // Debug Mode has no edition, and nothing to protect.
     private async Task ProtectSaves(Edition? edition, bool beforePlay)
     {
-        if (edition != Edition.Faithful) return;
+        if (edition is not (Edition.Faithful or Edition.Jak2 or Edition.Jak2Reimagined or Edition.Jak3)) return;
         try
         {
             CheckIdle();
-            await Task.Run(() => FaithfulBackups.Capture(store.ProfilePath(Edition.Faithful)));
+            var profile = store.ProfilePath(edition.Value);
+            await Task.Run(() => edition switch
+            {
+                Edition.Jak3 => FaithfulBackups.CaptureJak3(profile),
+                Edition.Jak2 => FaithfulBackups.CaptureJak2(profile),
+                Edition.Jak2Reimagined => FaithfulBackups.CaptureJak2Reimagined(profile),
+                _ => FaithfulBackups.Capture(profile),
+            });
         }
         catch (IOException error)
         {
@@ -168,17 +207,27 @@ public partial class MainWindow : Window
         }
     }
 
-    private bool usingPad;
+    private bool usingPad
+    {
+        get => (bool)Stage.GetValue(MenuArt.PadProperty);
+        set
+        {
+            if (usingPad == value) return;
+            Stage.SetValue(MenuArt.PadProperty,value);
+            if (AtlasPage.IsVisible && !AtlasJournal.IsVisible) ShowMapDetail();
+        }
+    }
 
     private async void PlayGame(object sender, RoutedEventArgs e)
     {
         if (playing || !Home.IsVisible) return;
+        if (NeedsJak3Setup()) return;
         var edition = Selected;
         if (await RunGame(() => store.Prepare(edition), edition)) Play.Focus();
     }
 
     /// <summary>Hides the launcher while the game runs. Reports any failure and returns false.</summary>
-    private async Task<bool> RunGame(Func<ProcessStartInfo> prepare, Edition? edition)
+    private async Task<bool> RunGame(Func<ProcessStartInfo> prepare, Edition? edition, GameTitle? launchTitle = null)
     {
         sounds.Confirm();
         playing = true;
@@ -187,7 +236,7 @@ public partial class MainWindow : Window
         {
             await ProtectSaves(edition, beforePlay: true);
             if (!IsLoaded || Dispatcher.HasShutdownStarted) return false;
-            CheckIdle();
+            CheckIdle(launchTitle);
             var start = prepare();
             // The first button prompts match what Play was pressed with. After that the game follows the player.
             start.Environment["REJAK_INPUT"] = usingPad ? "controller" : "keyboard";
@@ -196,7 +245,7 @@ public partial class MainWindow : Window
             Hide();
             await game.WaitForExitAsync();
             var exitError = game.ExitCode == 0 ? null :
-                $"ReJak exited with code {game.ExitCode}. Check the newest Jak 1 log in {Path.Combine(installation.Project, "log")}.";
+                $"ReJak exited with code {game.ExitCode}. Check the newest {(launchTitle ?? section).Label()} log in {Path.Combine(installation.Project, "log")}.";
             try { await ProtectSaves(edition, beforePlay: false); }
             catch (IOException error) when (exitError != null)
             {
@@ -224,6 +273,7 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         var handle = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(handle)?.AddHook(SelectJak2Shortcut);
         ComponentDispatcher.ThreadFilterMessage += FilterConfirm;
         Closed += (_, _) => ComponentDispatcher.ThreadFilterMessage -= FilterConfirm;
 
@@ -245,12 +295,12 @@ public partial class MainWindow : Window
             CaptureKey(e);
             return;
         }
-        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.F1 or Key.F2 or Key.F3 or Key.F4 or Key.Escape or Key.Enter or Key.Space
-            || (Collection.IsVisible && e.Key is Key.PageUp or Key.PageDown) || (ControlsMenu.IsVisible && e.Key is Key.Delete or Key.Back))
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.F1 or Key.F2 or Key.F3 or Key.F4 or Key.F5 or Key.F6 or Key.F7 or Key.Escape or Key.Enter or Key.Space
+            || ((AtlasPage.IsVisible || ReplayPage.IsVisible || Collection.IsVisible || GamePicker.IsVisible) && e.Key is Key.PageUp or Key.PageDown) || (ControlsMenu.IsVisible && e.Key is Key.Delete or Key.Back))
         {
             e.Handled = true;
             if (!e.IsRepeat || e.Key is Key.Enter or Key.Space or Key.Left or Key.Right ||
-                ((DebugMenu.IsVisible || ControlsMenu.IsVisible) && e.Key is Key.Up or Key.Down))
+                ((AtlasPage.IsVisible || ReplayPage.IsVisible || DebugMenu.IsVisible || ControlsMenu.IsVisible) && e.Key is Key.Up or Key.Down))
                 Navigate(e.Key);
         }
     }
@@ -266,6 +316,40 @@ public partial class MainWindow : Window
 
     private void NavigateCore(Key key)
     {
+        if (MenuNotice.IsVisible)
+        {
+            if (key is Key.Escape or Key.Enter or Key.Space) DismissNotice(this,new());
+            return;
+        }
+        if (SeedPage.IsVisible) { NavigateSeed(key); return; }
+        if (ReplayPage.IsVisible) { NavigateReplays(key); return; }
+        if (AtlasPage.IsVisible) { NavigateAtlas(key); return; }
+        if (GamePicker.IsVisible && key is Key.PageUp or Key.PageDown)
+        {
+            StepGame(key == Key.PageDown);
+            return;
+        }
+        if (GamePicker.IsKeyboardFocusWithin)
+        {
+            if (key is Key.Left or Key.Right) { StepTab(key == Key.Right); return; }
+            if (key is Key.Enter or Key.Space && Keyboard.FocusedElement is Button tab)
+            {
+                tab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                return;
+            }
+            if (key is Key.Down or Key.Up)
+            {
+                if (Setup.IsVisible) (SetupRetry.IsVisible ? SetupRetry : SetupBrowse).Focus();
+                else if (key == Key.Down && Jak2Editions.IsVisible) SelectedJak2Choice.Focus();
+                else (key == Key.Down ? Play : Settings).Focus();
+                return;
+            }
+        }
+        if (Setup.IsVisible && GamePicker.IsVisible && key == Key.Up)
+        {
+            SelectedTab.Focus();
+            return;
+        }
         if (Setup.IsVisible)
         {
             NavigateSetup(key);
@@ -296,17 +380,35 @@ public partial class MainWindow : Window
             NavigateOptions(key);
             return;
         }
-        Button[] pages = [Settings, ControlsButton, Trophies, DebugMode];
+        Button[] pages = [Settings, ControlsButton, AtlasButton, Trophies, DebugMode];
         int page = Array.FindIndex(pages, button => button.IsFocused);
         switch (key)
         {
             case Key.Left:
             case Key.Right:
+                if (PrimaryActions.IsKeyboardFocusWithin)
+                {
+                    Button[] actions = [Play, ReplayButton, SeedButton];
+                    int current = Array.FindIndex(actions, button => button.IsFocused);
+                    actions[(current + (key == Key.Left ? 2 : 1)) % actions.Length].Focus();
+                    sounds.Move();
+                    break;
+                }
                 if (page >= 0)
                 {
                     var target = pages[Math.Clamp(page + (key == Key.Left ? -1 : 1), 0, pages.Length - 1)];
                     if (!target.IsFocused) sounds.Move();
                     target.Focus();
+                    break;
+                }
+                if (Jak2Editions.IsVisible)
+                {
+                    (key == Key.Left ? Jak2Original : Jak2Reimagined).Focus();
+                    break;
+                }
+                if (sequel || (GamePicker.IsVisible && key == Key.Right && Reimagined.IsChecked == true))
+                {
+                    StepGame(key == Key.Right);
                     break;
                 }
                 var choice = key == Key.Left ? Faithful : Reimagined;
@@ -316,10 +418,15 @@ public partial class MainWindow : Window
                 break;
             case Key.Up:
                 if (page >= 0) Play.Focus();
+                else if (Jak2Editions.IsVisible && !Jak2Editions.IsKeyboardFocusWithin) SelectedJak2Choice.Focus();
+                else if (GamePicker.IsVisible && (sequel || Faithful.IsFocused || Reimagined.IsFocused))
+                    SelectedTab.Focus();
                 else (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
                 break;
             case Key.Down:
-                if (Play.IsFocused) Settings.Focus();
+                if (PrimaryActions.IsKeyboardFocusWithin)
+                    (Play.IsFocused ? Settings : SeedButton.IsFocused ? Trophies : AtlasButton).Focus();
+                else if (page >= 0 && sequel) SelectedTab.Focus();
                 else if (page >= 0) (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
                 else Play.Focus();
                 break;
@@ -327,6 +434,9 @@ public partial class MainWindow : Window
             case Key.F2: OpenTrophies(this, new()); break;
             case Key.F3: OpenDebug(this, new()); break;
             case Key.F4: OpenControls(this, new()); break;
+            case Key.F5: OpenAtlas(this, new()); break;
+            case Key.F6: OpenReplays(this, new()); break;
+            case Key.F7: OpenSeed(this, new()); break;
             case Key.Escape: Close(); break;
             case Key.Space:
             case Key.Enter: PlayGame(this, new()); break;

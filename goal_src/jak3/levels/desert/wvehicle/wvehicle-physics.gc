@@ -183,7 +183,13 @@
   )
 
 (defmethod vehicle-method-97 ((this wvehicle) (arg0 float) (arg1 vehicle-physics-work))
-  (let ((sv-16 (-> this rbody)))
+  ;; The tire solver damps a fraction of slip per update. At high frame rates
+  ;; use the midpoint between its 60 Hz and actual step for both sides of the
+  ;; contact. Keep the actual step for integrating torque and body forces.
+  (let* ((sv-16 (-> this rbody))
+         (ratio (fmin 1.0 DISPLAY_FPS_RATIO))
+         (reference-step (if (> ratio 0.0) (/ arg0 ratio) arg0))
+         (response-step (* 0.5 (+ arg0 reference-step))))
     (dotimes (s3-0 (-> this info physics-model wheel-count))
       (let* ((s2-0 (-> this wheel s3-0))
              (s1-0 (-> s2-0 info))
@@ -304,7 +310,7 @@
                   )
                 (f1-29
                   (/ (* (/ (-> s2-1 inertia) 2) (-> s2-1 forward-slip-vel))
-                     (* arg0 (-> arg1 probe-work-array 0 world-normal y))
+                     (* response-step (-> arg1 probe-work-array 0 world-normal y))
                      )
                   )
                 )
@@ -316,7 +322,7 @@
           (+! (-> arg1 probe-work-array 0 ground-pos y) (-> arg1 probe-work-array 0 probe-pos w))
           )
         (set! (-> arg1 probe-work-array 0 ground-pos z)
-              (- (* -0.25 (/ 1.0 arg0) (-> s2-1 rev) (-> s2-1 inertia)) (-> arg1 probe-work-array 0 ground-pos y))
+              (- (* -0.25 (/ 1.0 response-step) (-> s2-1 rev) (-> s2-1 inertia)) (-> arg1 probe-work-array 0 ground-pos y))
               )
         (set! (-> arg1 probe-work-array 0 ground-pos w) (fabs (-> s2-1 braking-torque)))
         (set! (-> arg1 probe-work-array 0 ground-pos x)
@@ -382,15 +388,25 @@
             (+ f0-71 (* f1-59 (+ f2-29 (* f3-16 (+ f4-5 (* (square (/ 1.0 f5-0)) (-> this drive-wheel-inertia)))))))
             )
       )
-    (let* ((f3-18 (- (* (- (fmax 0.0 (* (-> this total-gear-ratio) (-> this wheel-rev))) (-> this engine-rev))
+    ;; The clutch pulls the engine toward wheel speed by a fraction per 60 Hz tick.
+    ;; Integrate that same correction over this part of a tick. Two half steps
+    ;; then leave the same slip as one full step at constant torque and grab.
+    (let* ((grab (-> this clutch-grab))
+           (fraction (cond
+                       ((>= ratio 1.0) 1.0)
+                       ((= ratio 0.5) (/ 1.0 (+ 1.0 (sqrtf (fmax 0.0 (- 1.0 grab))))))
+                       ((< grab 0.0001) ratio)
+                       ((>= grab 1.0) 1.0)
+                       (else (/ (- 1.0 (pow (- 1.0 grab) ratio)) grab))))
+           (f3-18 (- (* (- (fmax 0.0 (* (-> this total-gear-ratio) (-> this wheel-rev))) (-> this engine-rev))
                         (-> arg1 probe-work-array 0 probe-pos z)
-                        (/ 1.0 arg0)
+                        (/ 1.0 reference-step)
                         )
                      (-> this engine-torque)
                      )
                   )
            (f0-78 (-> this engine-rev))
-           (f1-69 (* arg0 (+ (-> this engine-torque) (* f3-18 (-> this clutch-grab)))))
+           (f1-69 (* reference-step fraction (+ (-> this engine-torque) (* f3-18 grab))))
            (f2-35 (-> arg1 probe-work-array 0 probe-pos z))
            )
       (set! (-> this engine-rev) (+ f0-78 (* f1-69 (/ 1.0 f2-35))))
@@ -424,7 +440,7 @@
           (vector-cross! (-> arg1 normal) (-> arg1 normal) (-> arg1 tmp))
           (set! (-> arg1 probe-work-array 0 world-normal z)
                 (/ (/ (-> s1-2 side-vel) -2)
-                   (* arg0 (+ (-> sv-16 info inv-mass) (vector-dot (-> arg1 probe-work-array 0 local-pos) (-> arg1 normal))))
+                   (* response-step (+ (-> sv-16 info inv-mass) (vector-dot (-> arg1 probe-work-array 0 local-pos) (-> arg1 normal))))
                    )
                 )
           (set! (-> arg1 probe-work-array 0 world-normal w) 0.0)
@@ -436,7 +452,7 @@
           (vector-cross! (-> arg1 normal) (-> arg1 normal) (-> arg1 tmp))
           (let ((f0-94
                   (/ (/ (-> s1-2 forward-slip-vel) -4)
-                     (* arg0 (+ (-> sv-16 info inv-mass) (vector-dot (the-as vector (&-> arg1 impulse)) (-> arg1 normal))))
+                     (* response-step (+ (-> sv-16 info inv-mass) (vector-dot (the-as vector (&-> arg1 impulse)) (-> arg1 normal))))
                      )
                   )
                 )

@@ -52,6 +52,8 @@ struct Prompts {
   std::array<Label, 16> buttons;
   std::vector<Label> move;
   std::vector<Label> look;
+  // Secondary bindings displayed alongside the keyboard in Jak II and Jak 3 tutorials.
+  std::array<Label, 16> mouse_alternates{};
 
   bool operator==(const Prompts&) const = default;
 };
@@ -63,6 +65,7 @@ struct Device {
   std::function<SDL_GamepadButtonLabel(SDL_GamepadButton)> face;
   bool mouse_buttons = false;
   bool mouse_look = false;
+  bool include_mouse_alternates = false;
 };
 
 Prompts read_bindings(const Device& device,
@@ -88,6 +91,13 @@ std::string translate(const std::string& text,
                       int text_id,
                       const Prompts& prompts,
                       const CharWidth& width = char_width);
+
+std::string translate_jak2(const std::string& text,
+                           int text_id,
+                           const Prompts& prompts,
+                           bool swap_triggers,
+                           bool jak3 = false);
+std::string draw_jak2(u32 index, const Prompts& prompts);
 
 /// One label, or a row of them, in the game's encoding.
 std::string draw(const Label& label, const CharWidth& width = char_width);

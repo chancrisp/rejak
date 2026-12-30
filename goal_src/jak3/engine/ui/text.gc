@@ -19,6 +19,16 @@
 
 (define *expanded-text-line1* (new 'global 'string 1024 (the-as string #f)))
 
+;; Text can be measured and drawn in different calls. Keep several independent
+;; lines and never mutate the language file or retain pointers into a level.
+(defconstant REJAK-PROMPT-SLOTS 12)
+(define *rejak-prompt-ids* (the-as (pointer int32) (malloc 'global (* 4 REJAK-PROMPT-SLOTS))))
+(define *rejak-prompts* (the-as (pointer string) (malloc 'global (* 4 REJAK-PROMPT-SLOTS))))
+(define *rejak-prompt-next* 0)
+(dotimes (i REJAK-PROMPT-SLOTS)
+  (set! (-> *rejak-prompt-ids* i) -1)
+  (set! (-> *rejak-prompts* i) (new 'global 'string 1024 (the-as string #f))))
+
 (define *level-text-file-load-flag* #t)
 
 (when (zero? (-> *common-text-heap* base))
@@ -221,12 +231,32 @@
       )
     ))
 
+(defun rejak-format-prompt ((text string) (id int))
+  (let ((slot 0))
+    (while (and (< slot REJAK-PROMPT-SLOTS) (!= (-> *rejak-prompt-ids* slot) id))
+      (+! slot 1))
+    (let ((known? (< slot REJAK-PROMPT-SLOTS)))
+      (unless known? (set! slot *rejak-prompt-next*))
+      (cond
+        ((pc-prompt-text! (-> *rejak-prompts* slot) text id (-> *pc-settings* controller-swap-r1-r2?))
+         (unless known?
+           (set! (-> *rejak-prompt-ids* slot) id)
+           (set! *rejak-prompt-next* (mod (+ *rejak-prompt-next* 1) REJAK-PROMPT-SLOTS)))
+         (-> *rejak-prompts* slot))
+        (else text)))))
+
 (defmethod lookup-text! ((this game-text-info) (arg0 text-id) (arg1 symbol))
   "Look up text by ID.  Will return the string.
    If the ID can't be found, and arg1 is #t, it will return #f,
    otherwise the temp string UNKNOWN ID <id number>"
   ;; og:preserve-this call custom function
-  (lookup-text-impl! this arg0 arg1 #f))
+  (let ((text (lookup-text-impl! this arg0 arg1 #f))
+        (id (the-as int arg0)))
+    ;; Jak 3 scatters button glyphs across tutorial, vehicle and power text.
+    ;; Pass through untouched strings without allocating a prompt slot.
+    (if text
+        (rejak-format-prompt text id)
+        text)))
 
 (defmethod lookup-text ((this level) (arg0 text-id) (arg1 symbol))
   (let ((v1-0 *common-text*))

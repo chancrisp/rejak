@@ -2,7 +2,7 @@
 
 ## Geyser Rock
 
-The Blue Eco platforms work in Reimagined, which is [locked in the launcher](rejak-windows.md#building-the-windows-launcher) for now. At the first Blue Eco trail, look over the edge toward the beach. Pick up Blue Eco and land near the center of the platform beside the ledge. Follow the blue sparks across to the rising platform or stay aboard for a ride down to the beach.
+In the [source build](rejak-windows.md#building-the-windows-launcher), select **Jak 1 → Reimagined → Play**. At the first Blue Eco trail, look over the edge toward the beach. Pick up Blue Eco and land near the center of the platform beside the ledge. Follow the blue sparks across to the rising platform or stay aboard for a ride down to the beach.
 
 To climb back up, walk away until the platforms reset. Collect Blue Eco on the beach and jump onto the lower platform. At the top, jump back to the main path. You can also follow the original path the whole way. The route adds no collectibles or save requirements.
 

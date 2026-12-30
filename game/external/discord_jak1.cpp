@@ -19,7 +19,9 @@ const std::map<std::string, std::string> level_names = {{"intro", "Intro"},
                                                         {"maincave", "Spider Cave"},
                                                         {"lavatube", "Lava Tube"},
                                                         {"citadel", "Gol and Maia's Citadel"},
-                                                        {"finalboss", "Final Boss"}};
+                                                        {"finalboss", "Final Boss"},
+                                                        {"sunspire", "Sunspire Aqueduct"},
+                                                        {"test-zone", "Test Zone"}};
 
 // for remapping sub-level names to the matching one in level_names
 const std::map<std::string, std::string> level_name_remap = {{"jungleb", "jungle"},

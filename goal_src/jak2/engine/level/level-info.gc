@@ -3904,7 +3904,8 @@
           (new 'static 'level-buffer-state :name #f :display? #f :force-vis? #f :force-inside? #f)
           (new 'static 'level-buffer-state :name #f :display? #f :force-vis? #f :force-inside? #f)
           )
-        :want-sound (new 'static 'array symbol 3 'fordump1 'fordump2 'fordump3)
+        ;; Only FORDUMP1 and FORDUMP2 are present on disc and in game.gp.
+        :want-sound (new 'static 'array symbol 3 'fordump1 'fordump2 #f)
         )
       (new 'static 'continue-point
         :name "fordumpa-midpoint"
@@ -3928,7 +3929,7 @@
           (new 'static 'level-buffer-state :name #f :display? #f :force-vis? #f :force-inside? #f)
           (new 'static 'level-buffer-state :name #f :display? #f :force-vis? #f :force-inside? #f)
           )
-        :want-sound (new 'static 'array symbol 3 'fordump1 'fordump2 'fordump3)
+        :want-sound (new 'static 'array symbol 3 'fordump1 'fordump2 #f)
         )
       )
     :tasks '()
@@ -4008,7 +4009,7 @@
           (new 'static 'level-buffer-state :name #f :display? #f :force-vis? #f :force-inside? #f)
           (new 'static 'level-buffer-state :name #f :display? #f :force-vis? #f :force-inside? #f)
           )
-        :want-sound (new 'static 'array symbol 3 'fordump1 'fordump2 'fordump3)
+        :want-sound (new 'static 'array symbol 3 'fordump1 'fordump2 #f)
         )
       )
     :tasks '()
@@ -12408,7 +12409,9 @@
     :dbname 'gungame
     :taskname 'city
     :packages '(gungame)
-    :music-bank 'gungame
+    ;; The shooting range has GUNGAME1.SBK in its sound list below, but no
+    ;; GUNGAME.MUS on disc or in the PC game's music manifest.
+    :music-bank #f
     :ambient-sounds '()
     :mood-func 'update-mood-gungame
     :mood-init #f

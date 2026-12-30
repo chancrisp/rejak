@@ -140,6 +140,7 @@
         (s3-0 #f)
         )
     (while (not (or (time-elapsed? s2-0 arg1) (and (time-elapsed? s2-0 arg0) s3-0)))
+      (set! *rejak-menu-mode* 'prompt)
       (if (cpad-pressed? 0 confirm)
           (set! s3-0 #t)
           )
@@ -159,6 +160,7 @@
         (s3-0 #f)
         )
     (while (not (or (time-elapsed? s2-0 arg1) (and (time-elapsed? s2-0 arg0) s3-0)))
+      (set! *rejak-menu-mode* 'prompt)
       (if (cpad-pressed? 0 r1 confirm)
           (set! s3-0 'forward)
           )
@@ -187,6 +189,7 @@
       (suspend)
       )
     (until #f
+      (set! *rejak-menu-mode* 'startup)
       (when (not (paused?))
         (cond
           ((and (kiosk?) (or (cpad-pressed? 0 square) (time-elapsed? s5-1 (seconds 60))))

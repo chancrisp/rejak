@@ -18,7 +18,7 @@ internal sealed class Gamepad
 
     // XINPUT_GAMEPAD button bits. The left stick is folded into the D-pad's.
     private const int Up = 1, Down = 2, Left = 4, Right = 8, Start = 0x10, Back = 0x20,
-        A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+        LeftShoulder = 0x100, RightShoulder = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
     private const int StickPush = 17500;
 
     [DllImport("xinput1_4.dll")]
@@ -90,6 +90,8 @@ internal sealed class Gamepad
             else if ((edge & X) != 0) press(Key.F1);
             else if ((edge & Y) != 0) press(Key.F2);
             else if ((edge & Back) != 0) press(Key.F3);
+            else if ((edge & LeftShoulder) != 0) press(Key.BrowserBack);
+            else if ((edge & RightShoulder) != 0) press(Key.BrowserForward);
             else if ((edge & Left) != 0) press(Key.Left);
             else if ((edge & Right) != 0) press(Key.Right);
             else if ((edge & Up) != 0) press(Key.Up);

@@ -2828,6 +2828,7 @@
 (defun play ((arg0 symbol) (arg1 symbol))
   "Start (or restart) the game!
    This will start up the display process, and load the initial level."
+  (local-vars (initial-point string))
   (kmemopen global "level-boot")
   (when *kernel-boot-level*
     (bg (string->symbol (the-as string *kernel-boot-level*)))
@@ -2837,7 +2838,14 @@
     (return 0)
     )
   *kernel-boot-message*
-  (let ((s5-0 (if *debug-segment*
+  ;; Keep the normal debug preload (wasall). The target's continue point supplies
+  ;; the complete level group, sound banks and vehicle when it spawns.
+  (when (and *rejak-debug-checkpoint*
+             (not (and *debug-segment* (get-continue-by-name *game-info* *rejak-debug-checkpoint*))))
+    (format #t "Unknown ReJak checkpoint ~S~%" *rejak-debug-checkpoint*)
+    (set! *rejak-debug-checkpoint* #f))
+  (set! initial-point (if *rejak-debug-checkpoint* *rejak-debug-checkpoint* (rejak-mission-start)))
+  (let ((s5-0 (if (or *debug-segment* initial-point)
                   *default-boot-level*
                   'title
                   )
@@ -2904,7 +2912,7 @@
     )
   (on #t)
   (if arg1
-      (initialize! *game-info* 'boot (the-as game-save #f) (the-as string #f) (the-as resetter-spec #f))
+      (initialize! *game-info* 'boot (the-as game-save #f) initial-point (the-as resetter-spec #f))
       )
   (kmemclose)
   (kmemclose)
@@ -3667,7 +3675,7 @@
         )
       )
     )
-  (when (and (not *display-capture-mode*) (= *cheat-mode* 'debug))
+  (when (and (not *display-capture-mode*) (= *cheat-mode* 'debug) (not *rejak-debug-checkpoint*))
     (dotimes (s5-3 (-> this length))
       (let ((v1-104 (-> this level s5-3)))
         (when (= (-> v1-104 status) 'active)

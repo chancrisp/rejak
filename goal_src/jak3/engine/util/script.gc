@@ -2134,9 +2134,13 @@
           (the-as
             symbol
             (when (-> arg0 side-effect?)
-              (if (not (-> arg0 param 2))
-                  (set! (-> arg0 param 2) (-> arg0 process))
-                  )
+              ;; Region scripts pass a position but may run on the display process.
+              ;; Only prefer a caller that can supply a position of its own.
+              (when (and (not (-> arg0 param 2)) (-> arg0 process)
+                         (or (not (-> arg0 trans))
+                             (type? (-> arg0 process) process-drawable)
+                             (-> arg0 process entity)))
+                (set! (-> arg0 param 2) (-> arg0 process)))
               (set! sv-80 (if (type? (-> arg0 param 1) string)
                               (lookup-part-group-by-name (the-as string (-> arg0 param 1)))
                               (the-as sparticle-launch-group #f)

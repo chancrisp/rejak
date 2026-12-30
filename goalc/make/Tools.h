@@ -1,6 +1,9 @@
 #pragma once
 
+#include <unordered_set>
+
 #include "common/goos/Reader.h"
+#include "common/util/DgoWriter.h"
 
 #include "goalc/make/Tool.h"
 
@@ -11,20 +14,23 @@ class CompilerTool : public Tool {
   CompilerTool(Compiler* compiler);
   bool run(const ToolInput& task, const PathMap& path_map) override;
   bool needs_run(const ToolInput& task, const PathMap& path_map) override;
+  void restore_object(const std::string& source);
 
  private:
   Compiler* m_compiler = nullptr;
+  std::unordered_set<std::string> m_restored;
 };
 
 class DgoTool : public Tool {
  public:
-  DgoTool();
+  explicit DgoTool(bool cache_objects = false);
   bool run(const ToolInput& task, const PathMap& path_map) override;
   std::vector<std::string> get_additional_dependencies(const ToolInput&,
                                                        const PathMap& path_map) override;
 
  private:
   goos::Reader m_reader;
+  std::unique_ptr<DgoObjectCache> m_cache;
 };
 
 class TpageDirTool : public Tool {

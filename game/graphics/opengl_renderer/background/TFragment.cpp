@@ -1,5 +1,11 @@
 #include "TFragment.h"
 
+#include <cmath>
+
+#include "common/util/Timer.h"
+
+#include "game/external/rejak_journey.h"
+#include "game/graphics/opengl_renderer/Jak2Lighting.h"
 #include "game/graphics/opengl_renderer/dma_helpers.h"
 
 #include "third-party/imgui/imgui.h"
@@ -205,6 +211,8 @@ void TFragment::draw_debug_window() {
 
 void TFragment::init_shaders(ShaderLibrary& shaders) {
   m_uniforms.decal = glGetUniformLocation(shaders[ShaderId::TFRAG3].id(), "decal");
+  m_uniforms.scroll = glGetUniformLocation(shaders[ShaderId::TFRAG3].id(), "texture_scroll");
+  m_jak2_materials.init(shaders[ShaderId::TFRAG3].id());
 }
 
 void TFragment::handle_initialization(DmaFollower& dma, GameVersion version) {
@@ -271,6 +279,32 @@ void TFragment::update_load(const std::vector<tfrag3::TFragmentTreeKind>& tree_k
                             const LevelData* loader_data) {
   const auto* lev_data = loader_data->level.get();
   discard_tree_cache();
+  m_jak2_materials.load(*lev_data);
+  // Resolve custom water paints once per load. Stock levels have no scrolling
+  // materials here and keep the shared shader's default zero offset.
+  m_scroll_rates.clear();
+  const bool springs = lev_data->level_name == "templex" && rejak::journey::active();
+  if (lev_data->level_name == "sunspire" || springs) {
+    m_scroll_rates.resize(lev_data->textures.size());
+    for (size_t i = 0; i < lev_data->textures.size(); ++i) {
+      const auto& name = lev_data->textures[i].debug_name;
+      if (springs && name == "temple-waterfall") {
+        m_scroll_rates[i] = {0.023f, -0.76f};
+      } else if (name == "ssp-lake") {
+        m_scroll_rates[i] = {0.016f, 0.039f};
+      } else if (name == "ssp-glints") {
+        m_scroll_rates[i] = {-0.041f, 0.012f};
+      } else if (name == "ssp-spill") {
+        m_scroll_rates[i] = {0.f, -1.16f};
+      } else if (name == "ssp-lace") {
+        m_scroll_rates[i] = {0.035f, -2.75f};
+      } else if (name == "ssp-foam") {
+        m_scroll_rates[i] = {-0.065f, -0.24f};
+      } else if (name == "ssp-canal") {
+        m_scroll_rates[i] = {0.f, -0.48f};
+      }
+    }
+  }
   for (int geom = 0; geom < GEOM_MAX; ++geom) {
     m_cached_trees[geom].clear();
   }
@@ -288,6 +322,8 @@ void TFragment::update_load(const std::vector<tfrag3::TFragmentTreeKind>& tree_k
       if (std::find(tree_kinds.begin(), tree_kinds.end(), tree.kind) != tree_kinds.end()) {
         auto& tree_cache = m_cached_trees[geom].emplace_back();
         tree_cache.kind = tree.kind;
+        tree_cache.seed_layer = rejak::journey::scenery_layer(
+            lev_data->level_name, lev_data->tfrag_trees[geom].size() - tree_idx);
         max_draws = std::max(tree.draws.size(), max_draws);
         size_t num_grps = 0;
         for (auto& draw : tree.draws) {
@@ -414,6 +450,13 @@ void TFragment::render_tree(int geom,
     return;
   }
   auto& tree = m_cached_trees.at(geom).at(settings.tree_idx);
+  rejak::journey::Pose shift{};
+  if (tree.seed_layer != rejak::journey::Layer::Still) {
+    shift = rejak::journey::pose(tree.seed_layer);
+    if (!shift.visible) {
+      return;
+    }
+  }
   [[maybe_unused]] const auto* itimes = settings.camera.itimes;
 
   if (tree.freeze_itimes) {
@@ -435,7 +478,13 @@ void TFragment::render_tree(int geom,
   glTexSubImage1D(GL_TEXTURE_1D, 0, 0, tree.colors->color_count, GL_RGBA,
                   GL_UNSIGNED_INT_8_8_8_8_REV, m_color_result.data());
 
-  first_tfrag_draw_setup(settings.camera, render_state, ShaderId::TFRAG3);
+  if (shift.height != 0.f) {
+    auto translated = settings.camera;
+    translated.trans[1] -= shift.height * 4096.f;
+    first_tfrag_draw_setup(translated, render_state, ShaderId::TFRAG3);
+  } else {
+    first_tfrag_draw_setup(settings.camera, render_state, ShaderId::TFRAG3);
+  }
 
   glBindVertexArray(tree.vao);
   glBindBuffer(GL_ARRAY_BUFFER, tree.vertex_buffer);
@@ -463,6 +512,15 @@ void TFragment::render_tree(int geom,
 
   prof.add_tri(total_tris);
 
+  static const Timer animation_clock;
+  const double seconds = m_scroll_rates.empty() ? 0.0 : animation_clock.getSeconds();
+  auto* surfaces = tree.kind == tfrag3::TFragmentTreeKind::NORMAL
+                       ? render_state->jak2_lighting.get()
+                       : nullptr;
+  if (surfaces) {
+    surfaces->begin_surfaces();
+  }
+  GLint previous_material = -1;
   for (size_t draw_idx = 0; draw_idx < tree.draws->size(); draw_idx++) {
     const auto& draw = tree.draws->operator[](draw_idx);
     const auto& multidraw_indices = m_cache.multidraw_offset_per_stripdraw[draw_idx];
@@ -486,7 +544,17 @@ void TFragment::render_tree(int geom,
       glBindTexture(GL_TEXTURE_2D, m_anim_slot_array->at(-(tex_idx + 1)));
     }
     auto double_draw = setup_tfrag_shader(render_state, draw.mode, ShaderId::TFRAG3);
+    if (surfaces && draw.mode.get_ab_enable()) {
+      glDisablei(GL_BLEND, 1);
+    }
     glUniform1i(m_uniforms.decal, draw.mode.get_decal() ? 1 : 0);
+    m_jak2_materials.bind(tex_idx, tree.kind == tfrag3::TFragmentTreeKind::NORMAL,
+                          previous_material);
+    if (!m_scroll_rates.empty()) {
+      const auto rate = tex_idx < 0 ? ScrollRate{} : m_scroll_rates.at(tex_idx);
+      glUniform2f(m_uniforms.scroll, static_cast<float>(std::fmod(rate.u * seconds, 1.0)),
+                  static_cast<float>(std::fmod(rate.v * seconds, 1.0)));
+    }
     tree.tris_this_frame += draw.num_triangles;
     tree.draws_this_frame++;
 
@@ -524,6 +592,12 @@ void TFragment::render_tree(int geom,
       default:
         ASSERT(false);
     }
+  }
+  if (surfaces) {
+    surfaces->end_surfaces();
+  }
+  if (!m_scroll_rates.empty()) {
+    glUniform2f(m_uniforms.scroll, 0.f, 0.f);
   }
   glBindVertexArray(0);
 }

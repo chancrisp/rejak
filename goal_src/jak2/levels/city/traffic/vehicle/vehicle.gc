@@ -8,6 +8,8 @@
 ;; TODO - for vehicle
 (define-extern *race-rigid-body-queue* rigid-body-queue)
 (define-extern *traffic-rigid-body-queue* rigid-body-queue)
+(define-extern *rejak-street-drive-time* time-frame)
+(define-extern rejak-stick-center (function float))
 
 ;; DECOMP BEGINS
 
@@ -343,6 +345,28 @@
   (none)
   )
 
+(defun rejak-street-driver? ((veh vehicle))
+  ;; Track, mission and AI vehicles share the base input methods.
+  (and *rejak-jak2-reimagined*
+       (logtest? (-> veh flags) (rigid-body-object-flag player-driving))
+       *target* (focus-test? *target* pilot)
+       (nonzero? (-> *target* pilot))
+       (= veh (handle->process (-> *target* pilot vehicle)))
+       (case (-> veh type symbol)
+         (('cara 'carb 'carc 'bikea 'bikeb 'bikec 'guard-bike 'hellcat) #t)
+         (else #f))))
+
+(defun rejak-street-steering ((veh vehicle) (raw int))
+  (let* ((center (rejak-stick-center))
+         (axis (analog-input raw 128.0 center (fmax 110.0 (+ center 1.0)) -1.0))
+         (request (* axis (+ 0.7 (* 0.3 axis axis))))
+         (steering (-> veh controls steering)))
+    ;; Unwind at 14 units/s instead of 8 when easing off or changing direction.
+    ;; The normal control step supplies the remaining 8, including on a key press.
+    (when (or (< (* request steering) 0.0) (< (fabs request) (fabs steering)))
+      (seek! (-> veh controls steering) request (* 6.0 (seconds-per-frame))))
+    request))
+
 (defmethod vehicle-method-94 ((this vehicle))
   (cond
     ((or (logtest? (rigid-body-object-flag player-grabbed) (-> this flags))
@@ -371,7 +395,14 @@
            )
        )
      (let ((s5-0 (new 'stack-no-clear 'vector)))
-       (set! (-> s5-0 x) (analog-input (the-as int (-> *cpad-list* cpads 0 leftx)) 128.0 48.0 110.0 -1.0))
+       (let ((raw (the-as int (-> *cpad-list* cpads 0 leftx))))
+         (cond
+           ((rejak-street-driver? this)
+            (when (not (logtest? (-> this flags) (rigid-body-object-flag in-air)))
+              (set! *rejak-street-drive-time* (-> *display* game-clock frame-counter)))
+            (set! (-> s5-0 x) (rejak-street-steering this raw)))
+           (else
+             (set! (-> s5-0 x) (analog-input raw 128.0 48.0 110.0 -1.0)))))
        (set! (-> s5-0 w) (analog-input (the-as int (-> *cpad-list* cpads 0 lefty)) 128.0 48.0 110.0 -1.0))
        (set! (-> s5-0 y) (fmin 1.0 (* 0.023529412 (the float (-> *cpad-list* cpads 0 abutton (abutton-idx x)))))) ;; og:preserve-this abutton indexing
        (set! (-> s5-0 z) (fmin 1.0 (* 0.023529412 (the float (-> *cpad-list* cpads 0 abutton (abutton-idx square)))))) ;; og:preserve-this abutton indexing

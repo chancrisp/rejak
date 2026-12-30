@@ -63,6 +63,15 @@ class InputManager {
   /// event so it can be ran from the proper thread context (the graphics thread)
   void process_ee_events();
   void register_command(const CommandBinding::Source source, const CommandBinding bind);
+  bool is_key_bound(u32 key) {
+    const std::lock_guard<std::mutex> lock(m_pad_mutex);
+    const auto& binds = m_settings->keyboard_binds;
+    const auto used = [key](const auto& group) {
+      const auto it = group.find(key);
+      return it != group.end() && !it->second.empty();
+    };
+    return used(binds.buttons) || used(binds.analog_axii) || used(binds.button_axii);
+  }
 
   /// A snapshot for the game to use. This consumes unread button taps, so only the game's pad read
   /// should call it.

@@ -7,6 +7,9 @@
 
 ;; DECOMP BEGINS
 
+(define-extern *rejak-adventure* symbol)
+(define-extern rejak-seed-frame (function none))
+
 (defun set-letterbox-frames ((arg0 time-frame))
   "Set the remaining time until letterboxing is removed.
    This uses the current clock ratio of the process and the game-clock.
@@ -851,6 +854,109 @@
   (none)
   )
 
+(define-extern rejak-trial-tick (function vector uint int int))
+(define-extern rejak-trial-value (function int int))
+(define-extern rejak-trial-action (function int none))
+
+;; Course and timing state live in the runtime. Only the previous active frame
+;; is needed here, to play a single cue and lend the board on the first start.
+(define *rejak-trial-phase* 0)
+(define *rejak-trial-gates* 0)
+(define *rejak-trial-lent-board?* #f)
+
+(defun rejak-trial-time! ((ticks int))
+  (format *temp-string* "~D:~2,'0D.~2,'0D" (/ ticks 6000) (mod (/ ticks 100) 60) (mod ticks 100))
+  (none))
+
+(defun rejak-trial-line! ((buf dma-buffer) (y int) (scale float) (color font-color))
+  (let ((font (new 'stack 'font-context *font-default-matrix* 256 y 0.0 color
+                   (font-flags middle shadow kerning large))))
+    (set! (-> font scale) scale)
+    (pc-encode-utf8-string *temp-string* *pc-encoded-temp-string*)
+    (draw-string *pc-encoded-temp-string* buf font))
+  (none))
+
+(defun rejak-draw-trial ((phase int) (gates int))
+  (with-dma-buffer-add-bucket ((buf (-> (current-frame) global-buf)) (bucket-id debug-no-zbuf1))
+    (dma-buffer-add-gs-set-flusha buf (alpha-1 (new 'static 'gs-alpha :b #x1 :d #x1))
+                                    (tex1-1 (new 'static 'gs-tex1 :mmag #x1 :mmin #x1)))
+    (clear *temp-string*)
+    (case phase
+      ((1)
+       (if (= (rejak-trial-value 4) 2)
+           (format *temp-string* "Slums Circuit")
+           (format *temp-string* "Prison Catwalk")))
+      ((2) (rejak-trial-time! (rejak-trial-value 2)))
+      ((3)
+       (case (rejak-trial-value 6)
+         ((1) (format *temp-string* "Gold  "))
+         ((2) (format *temp-string* "Silver  "))
+         ((3) (format *temp-string* "Bronze  "))
+         (else (format *temp-string* "Finished  ")))
+       (rejak-trial-time! (rejak-trial-value 2)))
+      ((4) (format *temp-string* "Off course"))
+      ((5) (format *temp-string* "No vehicles")))
+    (rejak-trial-line! buf 22 0.48 (if (> phase 3) (font-color orange) (font-color yellow)))
+    (clear *temp-string*)
+    (case phase
+      ((1)
+       (format *temp-string* "Move to start    Gold ")
+       (rejak-trial-time! (rejak-trial-value 8)))
+      ((2)
+       (format *temp-string* "Gates ~D/~D    ~D m" gates (rejak-trial-value 1) (rejak-trial-value 5))
+       (when (nonzero? (rejak-trial-value 10))
+         (let* ((delta (rejak-trial-value 9)) (amount (abs delta)))
+           (if (< delta 0) (format *temp-string* "    -") (format *temp-string* "    +"))
+           (format *temp-string* "~D.~2,'0D s" (/ amount 100) (mod amount 100)))))
+      ((3)
+       (cond
+         ((nonzero? (rejak-trial-value 7)) (format *temp-string* "New best    "))
+         ((> (rejak-trial-value 3) 0)
+          (format *temp-string* "Best ")
+          (rejak-trial-time! (rejak-trial-value 3))
+          (format *temp-string* "    ")))
+       (format *temp-string* "ReJak / Retry spot"))
+      (else (format *temp-string* "ReJak / Retry spot")))
+    (rejak-trial-line! buf 42 0.39 (font-color white)))
+  (none))
+
+(defun rejak-trial-frame ()
+  (let ((flags 0)
+        (pos *zero-vector*))
+    (when (or (!= *master-mode* 'game) *popup-menu-open* *progress-process*
+              *master-exit* (movie?) (not (-> *level* play?)))
+      (logior! flags 1))
+    (cond
+      ((and *target* (nonzero? (-> *target* control)))
+       (set! pos (-> *target* control trans))
+       (when (focus-test? *target* grabbed)
+         (logior! flags 1))
+       (when (or *rejak-travel-pending* (focus-test? *target* dead teleporting)
+                 (and (-> *target* state) (= (-> *target* state name) 'target-continue))
+                 (and (-> *target* next-state) (= (-> *target* next-state name) 'target-continue)))
+         (logior! flags 2))
+       (when (focus-test? *target* pilot)
+         (logior! flags 4)))
+      (else (logior! flags 1)))
+    (let ((phase (rejak-trial-tick pos (the-as uint (-> *display* game-clock frame-counter)) flags)))
+      (when (and (> phase 0) (zero? (logand flags 3)))
+        (let ((gates (rejak-trial-value 0)))
+          (when (and (zero? *rejak-trial-phase*) (= (rejak-trial-value 4) 2)
+                     (not (logtest? (-> *game-info* features) (game-feature board))))
+            (logior! (-> *game-info* features) (game-feature board))
+            (logior! (-> *game-info* debug-features) (game-feature board))
+            (set! *rejak-trial-lent-board?* #t))
+          (cond
+            ((and (= phase 3) (!= *rejak-trial-phase* 3))
+             (sound-play "skill-pickup" :vol 75.0 :pitch 0.5))
+            ((and (= phase 2) (> gates *rejak-trial-gates*))
+             (sound-play "pill-pickup" :vol 60.0)))
+          (set! *rejak-trial-phase* phase)
+          (set! *rejak-trial-gates* gates)
+          (unless (rejak-hide-game-hud?)
+            (rejak-draw-trial phase gates))))))
+  (none))
+
 (defun display-loop-main ((arg0 display))
   "Run the engine.
    This function is called after actors update."
@@ -912,6 +1018,13 @@
     (with-profiler 'draw-hook *profile-draw-hook-color*
       (*draw-hook*)
       )
+    (when (= *rejak-adventure* #t)
+      (rejak-seed-frame))
+
+    ;; One sample per display frame, including suspended frames. Individual
+    ;; camera, actor and HUD processes can update at different rates.
+    (when (and *rejak-jak2-reimagined* *rejak-trial?* *rejak-debug-checkpoint*)
+      (rejak-trial-frame))
 
     ;; another level load
     (if (-> *level* loading-level)

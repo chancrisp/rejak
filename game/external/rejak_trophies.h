@@ -2,15 +2,24 @@
 
 /*!
  * @file rejak_trophies.h
- * Local Jak 1 trophies. Each trophy unlocks once per edition (user config directory), regardless of
+ * Local campaign trophies. Each trophy unlocks once per game and profile, regardless of
  * save slot. Only trophy markers are used, never game saves.
  */
 
 #include <optional>
 
+#include "common/versions/versions.h"
+
 namespace rejak::trophies {
 
-// These values are stored on disk. Never renumber or reuse them.
+// Set once, before launching either the game or display threads. An in-process
+// reboot stays in the same title and keeps the current notification queue.
+void select_game(GameVersion version);
+GameVersion game();
+
+// Each game has an independent on-disk ID space with its last ID reserved for Platinum.
+constexpr int JAK3_PLATINUM = 47;
+constexpr int JAK2_PLATINUM = 41;
 enum class Id : int {
   OpenSezMe = 1,
   TheOrbist = 2,
@@ -61,7 +70,7 @@ enum class Id : int {
  */
 void earn(int id) noexcept;
 
-// On Jak 1 startup, finish an interrupted Platinum unlock from the 38 saved markers.
+// On startup, finish an interrupted Platinum unlock from all prerequisite markers.
 void recover_platinum() noexcept;
 
 /*!

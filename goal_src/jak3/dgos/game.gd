@@ -239,6 +239,8 @@
   "entity-table.o"
   "loader.o"
   "game-info.o"
+  "rejak-sessions.o"
+  "rejak-trophies.o"
   "game-task.o"
   "game-save.o"
   "settings.o"
@@ -428,6 +430,7 @@
   "anim-tester-x.o" ;; added
   "vag-player.o" ;; added
   "default-menu-pc.o" ;; added
+  "rejak-menu.o"
   "dir-tpages.go"
   "tpage-1.go"
   "tpage-2.go"
@@ -489,4 +492,5 @@
   "debris.o"
   "shield-sphere.o"
   "entity-debug.o" ;; added
+  "last-seed.o"
  ))

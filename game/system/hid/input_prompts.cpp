@@ -342,6 +342,11 @@ Prompts read_bindings(const Device& device,
   for (int i = 0; i < int(out.buttons.size()); i++) {
     if (const auto key = find_binding(keyboard.buttons, i)) {
       out.buttons[i] = key_label(key->code, key->modifiers);
+      if (device.mouse_buttons && device.include_mouse_alternates) {
+        if (const auto second = find_binding(mouse.buttons, i)) {
+          out.mouse_alternates[i] = mouse_label(second->code, second->modifiers);
+        }
+      }
     } else if (const auto button =
                    device.mouse_buttons ? find_binding(mouse.buttons, i) : std::nullopt) {
       out.buttons[i] = mouse_label(button->code, button->modifiers);

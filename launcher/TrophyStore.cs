@@ -4,7 +4,7 @@ namespace ReJak.Launcher;
 
 public sealed record Trophy(int Id, string Title, string Tier, string Icon, string Requirement, bool Earned);
 
-/// <summary>Reads an edition's local Jak 1 trophies. Never writes anything.</summary>
+/// <summary>Reads the selected campaign's local trophies. Never writes anything.</summary>
 public static class TrophyStore
 {
     // Keep in sync with Id in game/external/rejak_trophies.h, TROPHIES in game/graphics/trophy_popup.cpp
@@ -52,22 +52,58 @@ public static class TrophyStore
         new(39, "Top of the Heap", "Platinum", "top-of-the-heap.png", "Earn the other 38 trophies", false),
     ];
 
+    private static readonly Lazy<Trophy[]> Jak2Catalog = new(() => ReadCatalog(GameTitle.Jak2, 41));
+    private static readonly Lazy<Trophy[]> Jak3Catalog = new(() => ReadCatalog(GameTitle.Jak3, 47));
+
+    // Consume the native popup catalog, so names, tiers, art and saved IDs cannot drift.
+    private static Trophy[] ReadCatalog(GameTitle game, int count)
+    {
+        var prefix = game.Id().ToUpperInvariant() + "_TROPHY(";
+        using var file = typeof(TrophyStore).Assembly.GetManifestResourceStream($"{game.Id()}_trophies.inc")
+            ?? throw new InvalidDataException($"The {game.Label()} trophy list is missing.");
+        using var input = new StreamReader(file);
+        var result = new List<Trophy>();
+        while (input.ReadLine()?.Trim() is { } line)
+        {
+            if (line.Length == 0 || line.StartsWith("//", StringComparison.Ordinal)) continue;
+            if (line.Split('"') is not [var header, var art, ", ", var title, ", ", var description, ")"]
+                || !header.StartsWith(prefix, StringComparison.Ordinal)
+                || header[prefix.Length..].Split(", ") is not [var number, var tier, ""]
+                || !int.TryParse(number, out var id) || id != result.Count + 1
+                || tier is not ("Bronze" or "Silver" or "Gold" or "Platinum") || Path.GetFileName(art) != art)
+                throw new InvalidDataException($"The {game.Label()} trophy list is invalid.");
+            result.Add(new(id, title, tier, art, description, false));
+        }
+        if (result.Count != count || result[^1].Tier != "Platinum")
+            throw new InvalidDataException($"The {game.Label()} trophy list is incomplete.");
+        return [.. result];
+    }
+
     /// <summary>
     /// Returns every trophy in ID order. A path that doesn't exist yet means locked.
     /// Throws IOException if a link, a conflicting file or folder, or denied access makes the answer unreliable.
     /// </summary>
-    public static IReadOnlyList<Trophy> Read(string profilePath)
+    public static IReadOnlyList<Trophy> Read(string profilePath, bool jak2 = false) =>
+        Read(profilePath, jak2 ? GameTitle.Jak2 : GameTitle.Jak1);
+
+    public static IReadOnlyList<Trophy> Read(string profilePath, GameTitle game)
     {
         // With a trailing separator Windows would inspect a link's target instead of the link.
         var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(profilePath));
         var exists = Exists(folder, directory: true);
-        foreach (var name in new[] { "OpenGOAL", "jak1", "trophies" })
+        foreach (var name in new[] { "OpenGOAL", game.Id(), "trophies" })
         {
             folder = Path.Combine(folder, name);
             exists = exists && Exists(folder, directory: true);
         }
         // The game treats the file's existence as the unlock, so its content doesn't matter.
-        return Array.ConvertAll(Catalog, trophy => trophy with
+        var catalog = game switch
+        {
+            GameTitle.Jak2 => Jak2Catalog.Value,
+            GameTitle.Jak3 => Jak3Catalog.Value,
+            _ => Catalog,
+        };
+        return Array.ConvertAll(catalog, trophy => trophy with
         {
             Earned = exists && Exists(Path.Combine(folder, $"{trophy.Id}.trophy"), directory: false),
         });

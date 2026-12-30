@@ -17,19 +17,29 @@
 
 CompilerTool::CompilerTool(Compiler* compiler) : Tool("goalc"), m_compiler(compiler) {}
 
+// Recreate definitions in make order. The edit driver verified the existing
+// machine code. Other packages can still require sources we haven't seen yet.
+void CompilerTool::restore_object(const std::string& source) {
+  if (m_restored.insert(source).second) {
+    CompilationOptions options;
+    options.filename = source;
+    m_compiler->asm_file(options);
+  }
+}
+
 bool CompilerTool::needs_run(const ToolInput& task, const PathMap& path_map) {
   if (task.input.size() != 1) {
     throw std::runtime_error(fmt::format("Invalid amount of inputs to {} tool", name()));
   }
 
-  if (!m_compiler->knows_object_file(fs::path(task.input.at(0)).stem().string())) {
+  if (!m_restored.count(task.input.at(0)) &&
+      !m_compiler->knows_object_file(fs::path(task.input.at(0)).stem().string())) {
     return true;
   }
   return Tool::needs_run(task, path_map);
 }
 
 bool CompilerTool::run(const ToolInput& task, const PathMap& /*path_map*/) {
-  // todo check inputs
   try {
     CompilationOptions options;
     options.filename = task.input.at(0);
@@ -82,14 +92,18 @@ DgoDescription parse_desc_file(const std::string& filename, goos::Reader& reader
 }
 }  // namespace
 
-DgoTool::DgoTool() : Tool("dgo") {}
+DgoTool::DgoTool(bool cache_objects) : Tool("dgo") {
+  if (cache_objects) {
+    m_cache = std::make_unique<DgoObjectCache>();
+  }
+}
 
 bool DgoTool::run(const ToolInput& task, const PathMap& path_map) {
   if (task.input.size() != 1) {
     throw std::runtime_error(fmt::format("Invalid amount of inputs to {} tool", name()));
   }
   auto desc = parse_desc_file(task.input.at(0), m_reader);
-  build_dgo(desc, path_map.output_prefix);
+  build_dgo(desc, path_map.output_prefix, m_cache.get());
   return true;
 }
 
@@ -150,7 +164,7 @@ bool TextTool::needs_run(const ToolInput& task, const PathMap& path_map) {
   for (auto& file : files) {
     deps.push_back(path_map.apply_remaps(file.file_path));
   }
-  return Tool::needs_run({task.input, deps, task.output, task.arg}, path_map);
+  return Tool::needs_run({task.input, deps, task.output, task.arg, task.times}, path_map);
 }
 
 bool TextTool::run(const ToolInput& task, const PathMap& path_map) {
@@ -214,7 +228,7 @@ bool SubtitleTool::needs_run(const ToolInput& task, const PathMap& path_map) {
   std::vector<GameSubtitleDefinitionFile> files;
   std::vector<std::string> deps;
   enumerate_subtitle_project_files(name(), task.input.at(0), path_map, files, deps);
-  return Tool::needs_run({task.input, deps, task.output, task.arg}, path_map);
+  return Tool::needs_run({task.input, deps, task.output, task.arg, task.times}, path_map);
 }
 
 bool SubtitleTool::run(const ToolInput& task, const PathMap& path_map) {
@@ -235,7 +249,7 @@ bool SubtitleV2Tool::needs_run(const ToolInput& task, const PathMap& path_map) {
   std::vector<GameSubtitleDefinitionFile> files;
   std::vector<std::string> deps;
   enumerate_subtitle_project_files(name(), task.input.at(0), path_map, files, deps);
-  return Tool::needs_run({task.input, deps, task.output, task.arg}, path_map);
+  return Tool::needs_run({task.input, deps, task.output, task.arg, task.times}, path_map);
 }
 
 bool SubtitleV2Tool::run(const ToolInput& task, const PathMap& path_map) {
@@ -256,7 +270,7 @@ bool BuildLevelTool::needs_run(const ToolInput& task, const PathMap& path_map) {
   auto deps = get_build_level_deps(task.input.at(0));
   auto rerun = task.input.at(1) == "#t";
   std::vector in = {task.input.at(0)};
-  return rerun || Tool::needs_run({in, deps, task.output, task.arg}, path_map);
+  return rerun || Tool::needs_run({in, deps, task.output, task.arg, task.times}, path_map);
 }
 
 bool BuildLevelTool::run(const ToolInput& task, const PathMap& path_map) {
@@ -277,7 +291,7 @@ bool BuildLevel2Tool::needs_run(const ToolInput& task, const PathMap& path_map) 
   auto deps = get_build_level_deps(task.input.at(0));
   auto rerun = task.input.at(1) == "#t";
   std::vector in = {task.input.at(0)};
-  return rerun || Tool::needs_run({in, deps, task.output, task.arg}, path_map);
+  return rerun || Tool::needs_run({in, deps, task.output, task.arg, task.times}, path_map);
 }
 
 bool BuildLevel2Tool::run(const ToolInput& task, const PathMap& path_map) {
@@ -298,7 +312,7 @@ bool BuildLevel3Tool::needs_run(const ToolInput& task, const PathMap& path_map) 
   auto deps = get_build_level_deps(task.input.at(0));
   auto rerun = task.input.at(1) == "#t";
   std::vector in = {task.input.at(0)};
-  return rerun || Tool::needs_run({in, deps, task.output, task.arg}, path_map);
+  return rerun || Tool::needs_run({in, deps, task.output, task.arg, task.times}, path_map);
 }
 
 bool BuildLevel3Tool::run(const ToolInput& task, const PathMap& path_map) {
@@ -318,7 +332,7 @@ bool BuildActorTool::needs_run(const ToolInput& task, const PathMap& path_map) {
   }
   auto rerun = task.input.at(2) == "#t";
   std::vector deps{task.input.at(0)};
-  return rerun || Tool::needs_run({deps, deps, task.output, task.arg}, path_map);
+  return rerun || Tool::needs_run({deps, deps, task.output, task.arg, task.times}, path_map);
 }
 
 bool BuildActorTool::run(const ToolInput& task, const PathMap& path_map) {
@@ -368,7 +382,7 @@ bool BuildActor2Tool::needs_run(const ToolInput& task, const PathMap& path_map) 
   }
   auto rerun = task.input.at(2) == "#t";
   std::vector deps{task.input.at(0)};
-  return rerun || Tool::needs_run({deps, deps, task.output, task.arg}, path_map);
+  return rerun || Tool::needs_run({deps, deps, task.output, task.arg, task.times}, path_map);
 }
 
 bool BuildActor2Tool::run(const ToolInput& task, const PathMap& path_map) {
@@ -417,7 +431,7 @@ bool BuildActor3Tool::needs_run(const ToolInput& task, const PathMap& path_map) 
   }
   auto rerun = task.input.at(2) == "#t";
   std::vector deps{task.input.at(0)};
-  return rerun || Tool::needs_run({deps, deps, task.output, task.arg}, path_map);
+  return rerun || Tool::needs_run({deps, deps, task.output, task.arg, task.times}, path_map);
 }
 
 bool BuildActor3Tool::run(const ToolInput& task, const PathMap& path_map) {

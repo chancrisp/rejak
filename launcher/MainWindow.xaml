@@ -12,6 +12,28 @@
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
+        <BitmapImage x:Key="MenuScene" UriSource="Art/Menu.jpg"/>
+        <SolidColorBrush x:Key="MenuTint" Color="#AB53180B"/>
+        <SolidColorBrush x:Key="ControlsTint" Color="#C053180B"/>
+        <SolidColorBrush x:Key="OptionsTint" Color="#9E7B210A"/>
+        <LinearGradientBrush x:Key="SeamDark" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Offset="0" Color="#FF471E0C"/>
+            <GradientStop Offset=".72" Color="#FF471E0C"/>
+            <GradientStop Offset=".79" Color="#00471E0C"/>
+            <GradientStop Offset="1" Color="#00471E0C"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SeamGold" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Offset="0" Color="#FFDA8B40"/>
+            <GradientStop Offset=".72" Color="#FFDA8B40"/>
+            <GradientStop Offset=".79" Color="#00DA8B40"/>
+            <GradientStop Offset="1" Color="#00DA8B40"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SeamLight" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Offset="0" Color="#FFFEE59D"/>
+            <GradientStop Offset=".72" Color="#FFFEE59D"/>
+            <GradientStop Offset=".79" Color="#00FEE59D"/>
+            <GradientStop Offset="1" Color="#00FEE59D"/>
+        </LinearGradientBrush>
         <DropShadowEffect x:Key="Shadow" Color="#090404" BlurRadius="10" ShadowDepth="3" Direction="270" Opacity="1"/>
         <Style TargetType="Button" x:Key="Plain">
             <Setter Property="Background" Value="Transparent"/>
@@ -109,20 +131,68 @@
                     <ControlTemplate TargetType="RadioButton">
                         <Grid Background="Transparent">
                             <StackPanel VerticalAlignment="Bottom" Margin="{TemplateBinding Padding}">
-                                <local:MenuText x:Name="Label" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Height="57" Width="451"/>
+                                <Grid Height="57" Width="451" HorizontalAlignment="Center">
+                                    <local:MenuText x:Name="Label" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Height="57" Width="451"/>
+                                    <Path x:Name="HoverMark" Visibility="Hidden" IsHitTestVisible="False"
+                                          Height="4" Width="250" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2"
+                                          Fill="#CCFFD563" Stretch="Fill" Data="M0,4 14,1 250,0 238,3Z"/>
+                                    <Path x:Name="FocusMark" Visibility="Hidden" IsHitTestVisible="False"
+                                          Height="7" Width="330" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,1"
+                                          Fill="#FFFFE699" Stroke="#552408" StrokeThickness="1.2" Stretch="Fill"
+                                          Data="M0,5 18,1 330,0 312,5Z"/>
+                                </Grid>
                                 <local:MenuText Text="{Binding Path=(AutomationProperties.HelpText), RelativeSource={RelativeSource TemplatedParent}}"
                                                 Height="25" Width="490" Margin="0,8,0,16"/>
                             </StackPanel>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Label" Property="Height" Value="61"/>
+                                <Setter TargetName="HoverMark" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Label" Property="Lit" Value="True"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Label" Property="Lit" Value="True"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Label" Property="Height" Value="63"/>
+                                <Setter TargetName="HoverMark" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="FocusMark" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Label" Property="Lit" Value="True"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="RadioButton" x:Key="Jak2Choice">
+            <Setter Property="GroupName" Value="Jak2Edition"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent">
+                            <Path x:Name="Flare" Fill="#B0602B09" Visibility="Hidden" Margin="3,6,3,6"
+                                  Stretch="Fill" Data="M0,27 14,2 271,0 262,29 268,55 11,54Z"/>
+                            <local:MenuText x:Name="Mark" Text="{TemplateBinding Content}" Width="224" Height="39"/>
+                            <Path x:Name="Underline" Visibility="Hidden" VerticalAlignment="Bottom" Margin="46,0,46,5"
+                                  Fill="#FFD563" Stretch="Fill" Height="6" Data="M0,5 12,1 166,0 152,4Z"/>
+                            <Path x:Name="Arrows" Visibility="Hidden" Fill="#FFE08A" Stroke="#422009" StrokeThickness="1"
+                                  Stretch="Fill" Height="20" Margin="8,0" Data="M0,0 13,10 0,20 4,10Z M260,0 247,10 260,20 256,10Z"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Mark" Property="Lit" Value="True"/>
+                                <Setter TargetName="Flare" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Underline" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Arrows" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Arrows" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Mark" Property="Opacity" Value=".7"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -208,60 +278,149 @@
                 </Rectangle>
                 <Rectangle x:Name="FaithfulShade" Fill="#201C1C"/>
             </Grid>
-            <Grid Clip="M664,0 L1200,0 1200,675 536,675Z" Background="#3A3A3A">
+            <Grid Clip="M664,0 L1200,0 1200,675 536,675Z" Background="#407F78">
                 <Image Source="Art/Reimagined.jpg" HorizontalAlignment="Right" Width="720" Stretch="UniformToFill"/>
                 <Rectangle>
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Offset="0" Color="#6C0C0C0C"/>
-                            <GradientStop Offset=".22" Color="#000C0C0C"/>
-                            <GradientStop Offset=".46" Color="#000C0C0C"/>
-                            <GradientStop Offset=".70" Color="#B1121212"/>
-                            <GradientStop Offset=".81" Color="#E60E0E0E"/>
-                            <GradientStop Offset="1" Color="#F3101010"/>
+                            <GradientStop Offset="0" Color="#6C100910"/>
+                            <GradientStop Offset=".22" Color="#00100910"/>
+                            <GradientStop Offset=".46" Color="#00100910"/>
+                            <GradientStop Offset=".70" Color="#B12D0E08"/>
+                            <GradientStop Offset=".81" Color="#E61C0B09"/>
+                            <GradientStop Offset="1" Color="#F323100A"/>
                         </LinearGradientBrush>
                     </Rectangle.Fill>
                 </Rectangle>
-                <Rectangle x:Name="ReimaginedShade" Fill="#1C1C1C"/>
+                <Rectangle x:Name="ReimaginedShade" Fill="#201C1C"/>
             </Grid>
-            <Path Stroke="#471E0C" StrokeThickness="10" Data="M664,0 L536,675"/>
-            <Path Stroke="#DA8B40" StrokeThickness="5" Data="M664,0 L536,675"/>
-            <Path Stroke="#FEE59D" StrokeThickness="2" Data="M662,0 L534,675"/>
+            <Path Stroke="{StaticResource SeamDark}" StrokeThickness="10" Data="M664,0 L536,675"/>
+            <Path Stroke="{StaticResource SeamGold}" StrokeThickness="5" Data="M664,0 L536,675"/>
+            <Path Stroke="{StaticResource SeamLight}" StrokeThickness="2" Data="M662,0 L534,675"/>
             <Grid x:Name="Home">
                 <Canvas x:Name="Embers" IsHitTestVisible="False"/>
-                <Image Source="Art/ReJak.png" Width="440" VerticalAlignment="Top" Margin="0,37,0,0"
+                <Image x:Name="FirstLogo" Source="Art/ReJak.png" Width="440" VerticalAlignment="Top" Margin="0,37,0,0"
                        RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False"/>
                 <RadioButton x:Name="Faithful" Style="{StaticResource Edition}" Content="Faithful"
                              AutomationProperties.Name="Faithful" AutomationProperties.HelpText="Classic / Current saves"
                              HorizontalAlignment="Left" Margin="0,57,0,136" Width="665" Clip="M0,0 L653,0 562,482 0,482 Z"
                              Padding="0,0,93,5" Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
-                <!-- When the mode is ready, remove IsEnabled and give it a color picture. -->
-                <RadioButton x:Name="Reimagined" Style="{StaticResource Edition}" Content="Reimagined" IsEnabled="False"
-                             AutomationProperties.Name="Reimagined" AutomationProperties.HelpText="Coming soon"
+                <RadioButton x:Name="Reimagined" Style="{StaticResource Edition}" Content="Reimagined"
+                             AutomationProperties.Name="Reimagined" AutomationProperties.HelpText="New areas / Sunspire"
                              HorizontalAlignment="Right" Margin="0,57,0,136" Width="640" Padding="28,0,0,5" Clip="M93,0 L640,0 640,482 2,482 Z"
                              Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
+                <Grid x:Name="Jak2Scene" Visibility="Collapsed" Background="#110E12" IsHitTestVisible="False">
+                    <Image x:Name="Haven" Stretch="UniformToFill"/>
+                    <Image x:Name="Jak2Title" Stretch="UniformToFill">
+                        <Image.OpacityMask>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Offset=".60" Color="Black"/>
+                                <GradientStop Offset=".745" Color="Transparent"/>
+                            </LinearGradientBrush>
+                        </Image.OpacityMask>
+                    </Image>
+                    <Rectangle>
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#4F080609"/>
+                                <GradientStop Color="#00080609" Offset=".17"/>
+                                <GradientStop Color="#00080609" Offset=".56"/>
+                                <GradientStop Color="#CA130D10" Offset=".81"/>
+                                <GradientStop Color="#F6100A0B" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <StackPanel x:Name="Jak2Fallback" VerticalAlignment="Center" Margin="0,0,0,125">
+                        <Image Source="Art/DarkEco.png" Width="192" Height="192"/>
+                        <local:MenuText Text="Jak II" Height="88" Margin="0,24,0,0" Width="460" Lit="True"/>
+                    </StackPanel>
+                    <Grid x:Name="Jak2Vista" Opacity="0" Background="#191218">
+                        <Image x:Name="Jak2Landscape" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <Rectangle>
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#E0090609"/>
+                                    <GradientStop Color="#70090609" Offset=".16"/>
+                                    <GradientStop Color="#00090609" Offset=".35"/>
+                                    <GradientStop Color="#00090609" Offset=".57"/>
+                                    <GradientStop Color="#99130C10" Offset=".76"/>
+                                    <GradientStop Color="#F410090B" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <StackPanel VerticalAlignment="Top" Margin="0,65,0,0" Effect="{StaticResource Shadow}">
+                            <local:MenuText Text="Jak II" Height="102" Width="400"/>
+                            <Path Fill="#FFD468" Width="279" Height="15" Stretch="Fill"
+                                  Data="M0,7 35,5 124,3 130,9 48,10Z M140,0 149,7 140,15 131,7Z M156,3 245,5 280,7 232,10 150,9Z"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+                <Grid x:Name="Jak3Scene" Visibility="Collapsed" Background="#421E15" IsHitTestVisible="False">
+                    <Image Source="{DynamicResource MenuScene}" Stretch="UniformToFill"/>
+                    <Image x:Name="Jak3Title" Stretch="UniformToFill"/>
+                    <StackPanel x:Name="Jak3Logo" VerticalAlignment="Center" Margin="0,0,0,112"
+                                HorizontalAlignment="Center" Effect="{StaticResource Shadow}">
+                        <local:MenuText Text="Jak 3" Height="148" Width="536"/>
+                        <Path Fill="#FFCF69" Stretch="Uniform" Width="345" Margin="0,4,0,0"
+                              Data="M0,9 L138,4 147,12 Z M155,8 L167,0 178,8 167,17 Z M187,12 L196,4 334,9 Z"/>
+                    </StackPanel>
+                </Grid>
+                <Grid x:Name="Jak2Editions" Visibility="Collapsed" HorizontalAlignment="Center"
+                      VerticalAlignment="Bottom" Width="658" Height="84" Margin="0,0,0,145">
+                    <Path Fill="#E3120E10" Stroke="#33170C" StrokeThickness="5" StrokeLineJoin="Round"
+                          Data="M2,43 26,9 312,6 329,2 346,6 632,9 656,43 634,75 345,77 329,82 313,77 24,75Z"/>
+                    <Path Fill="#CA7232" Data="M3,43 26,9 315,6 303,11 28,14Z M655,43 632,9 343,6 355,11 630,14Z
+                                                       M3,43 24,75 315,77 302,72 26,71Z M655,43 634,75 343,77 356,72 632,71Z"/>
+                    <Path Fill="#FED279" Data="M15,27 26,9 277,7 28,12Z M643,27 632,9 381,7 630,12Z
+                                                       M23,68 27,71 282,73 26,74Z M635,68 631,71 376,73 632,74Z"/>
+                    <RadioButton x:Name="Jak2Original" Style="{StaticResource Jak2Choice}" Content="Original"
+                                 HorizontalAlignment="Left" Width="276" Height="65" Margin="23,0,0,0"
+                                 AutomationProperties.Name="Jak II Original" AutomationProperties.HelpText="Original campaign saves"
+                                 Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
+                    <RadioButton x:Name="Jak2Reimagined" Style="{StaticResource Jak2Choice}" Content="Reimagined"
+                                 HorizontalAlignment="Right" Width="276" Height="65" Margin="0,0,23,0"
+                                 AutomationProperties.Name="Jak II Reimagined" AutomationProperties.HelpText="Separate campaign saves"
+                                 Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
+                    <Grid HorizontalAlignment="Center" Width="76" Height="84" IsHitTestVisible="False">
+                        <Path Stroke="#48250D" StrokeThickness="3" Fill="#AB5623"
+                              Data="M38,1 51,8 69,20 74,42 68,65 38,83 8,65 2,42 7,20Z"/>
+                        <Path Fill="#FFD776" Data="M5,43 8,20 38,3 66,20 68,28 62,21 38,12 16,22Z"/>
+                        <Ellipse Fill="#160F19" Stroke="#4A200D" StrokeThickness="3" Width="59" Height="59"/>
+                        <Image Source="Art/DarkEco.png" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </Grid>
+                </Grid>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,23">
-                    <Button x:Name="Play" Style="{StaticResource MenuButton}" Content="Play" Width="214" Height="56"
-                            HorizontalAlignment="Center" AutomationProperties.Name="Play" Click="PlayGame"/>
+                    <StackPanel x:Name="PrimaryActions" Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button x:Name="Play" Style="{StaticResource MenuButton}" Content="Play" Width="154" Height="56"
+                                Padding="1,5" AutomationProperties.Name="Play" Click="PlayGame"/>
+                        <local:MenuArt Icon="Orbit|Bolt" Width="16" Height="16" Margin="18,0"/>
+                        <Button x:Name="ReplayButton" Style="{StaticResource MenuButton}" Content="Replay" Width="194"
+                                Height="48" VerticalAlignment="Center" Click="OpenReplays" AutomationProperties.Name="Replay"/>
+                        <local:MenuArt Icon="Orbit|Bolt" Width="16" Height="16" Margin="18,0"/>
+                        <Button x:Name="SeedButton" Style="{StaticResource MenuButton}" Content="The Last Seed"
+                                Width="380" Height="48" VerticalAlignment="Center" Click="OpenSeed" AutomationProperties.Name="The Last Seed"/>
+                    </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                         <Button x:Name="Settings" Style="{StaticResource MenuButton}" Click="OpenSettings"
-                                Content="Settings" Width="208" Height="39" AutomationProperties.Name="Settings"/>
+                                Content="Settings" Width="194" Height="39" AutomationProperties.Name="Settings"/>
                         <Button x:Name="ControlsButton" Style="{StaticResource MenuButton}" Click="OpenControls"
-                                Content="Controls" Width="208" Height="39" Margin="22,0,0,0" AutomationProperties.Name="Controls"/>
+                                Content="Controls" Width="201" Height="39" Margin="12,0,0,0" AutomationProperties.Name="Controls"/>
+                        <Button x:Name="AtlasButton" Style="{StaticResource MenuButton}" Click="OpenAtlas"
+                                Content="Atlas" Width="124" Height="39" Margin="12,0,0,0" AutomationProperties.Name="Atlas"/>
                         <Button x:Name="Trophies" Style="{StaticResource MenuButton}" Click="OpenTrophies"
-                                Content="Trophies" Width="208" Height="39" Margin="22,0,0,0" AutomationProperties.Name="Trophies"/>
+                                Content="Trophies" Width="193" Height="39" Margin="12,0,0,0" AutomationProperties.Name="Trophies"/>
                         <Button x:Name="DebugMode" Style="{StaticResource MenuButton}" Click="OpenDebug"
-                                Content="Debug Mode" Width="266" Height="39" Margin="22,0,0,0" AutomationProperties.Name="Debug Mode"/>
+                                Content="Debug Mode" Width="250" Height="39" Margin="12,0,0,0" AutomationProperties.Name="Debug Mode"/>
                     </StackPanel>
                 </StackPanel>
             </Grid>
             <Grid x:Name="Options" KeyboardNavigation.TabNavigation="Cycle" Background="#B076220F" Visibility="Collapsed">
-                <Image x:Name="Scenery" Source="Art/Menu.jpg" Stretch="UniformToFill"/>
+                <Image x:Name="Scenery" Source="{DynamicResource MenuScene}" Stretch="UniformToFill"/>
                 <Image x:Name="MutedScenery" Stretch="UniformToFill" IsHitTestVisible="False" Opacity="0"/>
                 <Rectangle>
                     <Rectangle.Style>
                         <Style TargetType="Rectangle">
-                            <Setter Property="Fill" Value="#9E7B210A"/>
+                            <Setter Property="Fill" Value="{DynamicResource OptionsTint}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=Saturation}" Value="True">
                                     <Setter Property="Fill">
@@ -280,7 +439,7 @@
                     </Rectangle.Style>
                 </Rectangle>
                 <StackPanel Width="724" VerticalAlignment="Center" Margin="0,0,0,4">
-                    <local:MenuText x:Name="EditionTitle" Height="50" Margin="0,0,0,20"/>
+                    <local:MenuText Tone="Sky" x:Name="EditionTitle" Height="50" Margin="0,0,0,20"/>
                     <StackPanel x:Name="Rows"/>
                     <Grid x:Name="SaturationRow" Height="76" Background="Transparent">
                         <Grid.ColumnDefinitions>
@@ -292,7 +451,7 @@
                         </Grid.ColumnDefinitions>
                         <local:MenuText x:Name="SaturationLabel" Text="Saturation" AlignLeft="True"
                                         Height="34" Margin="16,8,0,0" VerticalAlignment="Top"/>
-                        <Button Grid.Column="1" x:Name="LessColor" Content="◀" FontSize="17" Height="48"
+                        <Button Grid.Column="1" x:Name="LessColor" Style="{StaticResource MenuButton}" Padding="3" Content="◀" FontSize="17" Height="48"
                                 VerticalAlignment="Top" Focusable="False" Click="StepColor" AutomationProperties.Name="Less saturation"/>
                         <Slider x:Name="Saturation" Grid.Column="2" VerticalAlignment="Top" Height="50"
                                 AutomationProperties.Name="Saturation" Minimum="0" Maximum="100" SmallChange="5"
@@ -307,24 +466,24 @@
                                 </StackPanel>
                             </Button>
                         </Canvas>
-                        <Button Grid.Column="3" x:Name="MoreColor" Content="▶" FontSize="17" Height="48"
+                        <Button Grid.Column="3" x:Name="MoreColor" Style="{StaticResource MenuButton}" Padding="3" Content="▶" FontSize="17" Height="48"
                                 VerticalAlignment="Top" Focusable="False" Click="StepColor" AutomationProperties.Name="More saturation"/>
                         <local:MenuText x:Name="SaturationValue" Grid.Column="4" Height="34"
                                         Margin="0,8,0,0" VerticalAlignment="Top"/>
                     </Grid>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
                         <Button x:Name="Cancel" Style="{StaticResource MenuButton}" Content="Cancel"
-                                AutomationProperties.Name="Cancel" Width="143" Height="46" Click="CancelSettings"/>
+                                AutomationProperties.Name="Cancel" Width="190" Height="46" Click="CancelSettings"/>
                         <Button x:Name="Save" Style="{StaticResource MenuButton}" Content="Save"
-                                AutomationProperties.Name="Save" Width="112" Height="46" Margin="54,0,0,0" Click="SaveSettings"/>
+                                AutomationProperties.Name="Save" Width="136" Height="46" Margin="54,0,0,0" Click="SaveSettings"/>
                     </StackPanel>
                 </StackPanel>
             </Grid>
             <Grid x:Name="ControlsMenu" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="#60290F">
-                <Image Source="Art/Menu.jpg" Stretch="UniformToFill"/>
-                <Rectangle Fill="#C053180B"/>
+                <Image Source="{DynamicResource MenuScene}" Stretch="UniformToFill"/>
+                <Rectangle Fill="{DynamicResource ControlsTint}"/>
                 <StackPanel Width="984" VerticalAlignment="Top" Margin="0,34,0,0">
-                    <local:MenuText x:Name="ControlsTitle" Height="48"/>
+                    <local:MenuText Tone="Sky" x:Name="ControlsTitle" Height="48"/>
                     <Grid Margin="0,14,14,4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="330"/>
@@ -332,9 +491,9 @@
                             <ColumnDefinition Width="190"/>
                             <ColumnDefinition Width="200"/>
                         </Grid.ColumnDefinitions>
-                        <local:MenuText Grid.Column="1" Text="Keyboard" Height="30"/>
-                        <local:MenuText Grid.Column="2" Text="Mouse" Height="30"/>
-                        <local:MenuText Grid.Column="3" Text="Controller" Height="30"/>
+                        <local:MenuText Tone="Gold" Grid.Column="1" Text="Keyboard" Height="30"/>
+                        <local:MenuText Tone="Gold" Grid.Column="2" Text="Mouse" Height="30"/>
+                        <local:MenuText Tone="Gold" Grid.Column="3" Text="Controller" Height="30"/>
                     </Grid>
                     <Border BorderBrush="#88ECA84E" BorderThickness="0,1">
                         <ScrollViewer x:Name="ControlsScroll" Height="333" Focusable="False" VerticalScrollBarVisibility="Visible">
@@ -382,10 +541,10 @@
                                 <ColumnDefinition Width="200"/>
                             </Grid.ColumnDefinitions>
                             <local:MenuText x:Name="MouseCameraLabel" Text="Mouse camera" AlignLeft="True" Height="30" Margin="16,0,0,0"/>
-                            <Button x:Name="PreviousMouseCamera" Grid.Column="1" HorizontalAlignment="Left" Content="◀" Width="38" FontSize="15" Focusable="False"
+                            <Button x:Name="PreviousMouseCamera" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource MenuButton}" Padding="3" Content="◀" Width="38" FontSize="15" Focusable="False"
                                     AutomationProperties.Name="Previous mouse camera" Click="MouseArrow"/>
                             <local:MenuText x:Name="MouseCameraValue" Grid.Column="1" Height="30" Margin="40,0"/>
-                            <Button x:Name="NextMouseCamera" Grid.Column="1" HorizontalAlignment="Right" Content="▶" Width="38" FontSize="15" Focusable="False"
+                            <Button x:Name="NextMouseCamera" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource MenuButton}" Padding="3" Content="▶" Width="38" FontSize="15" Focusable="False"
                                     AutomationProperties.Name="Next mouse camera" Click="MouseArrow"/>
                         </Grid>
                         <Grid x:Name="MouseSpeedRow" Height="35" Focusable="True" Background="Transparent" AutomationProperties.Name="Mouse speed"
@@ -397,31 +556,31 @@
                                 <ColumnDefinition Width="200"/>
                             </Grid.ColumnDefinitions>
                             <local:MenuText x:Name="MouseSpeedLabel" Text="Mouse speed" AlignLeft="True" Height="30" Margin="16,0,0,0"/>
-                            <Button x:Name="LessMouse" Grid.Column="1" HorizontalAlignment="Left" Content="◀" Width="38" FontSize="15" Focusable="False"
+                            <Button x:Name="LessMouse" Grid.Column="1" HorizontalAlignment="Left" Style="{StaticResource MenuButton}" Padding="3" Content="◀" Width="38" FontSize="15" Focusable="False"
                                     AutomationProperties.Name="Previous mouse speed" Click="MouseArrow"/>
                             <local:MenuText x:Name="MouseSpeedValue" Grid.Column="1" Height="30" Margin="40,0"/>
-                            <Button x:Name="MoreMouse" Grid.Column="1" HorizontalAlignment="Right" Content="▶" Width="38" FontSize="15" Focusable="False"
+                            <Button x:Name="MoreMouse" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource MenuButton}" Padding="3" Content="▶" Width="38" FontSize="15" Focusable="False"
                                     AutomationProperties.Name="Next mouse speed" Click="MouseArrow"/>
                         </Grid>
                     </StackPanel>
                     <local:MenuText x:Name="ControlsHint" Height="24" Margin="0,8,0,0" Opacity=".85"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
-                        <Button x:Name="ControlsCancel" Style="{StaticResource MenuButton}" Content="Cancel" Width="150" Height="44"
+                        <Button x:Name="ControlsCancel" Style="{StaticResource MenuButton}" Content="Cancel" Width="184" Height="44"
                                 AutomationProperties.Name="Cancel" Click="CancelControls"/>
-                        <Button x:Name="ControlsReset" Style="{StaticResource MenuButton}" Content="Defaults" Width="190" Height="44" Margin="46,0"
+                        <Button x:Name="ControlsReset" Style="{StaticResource MenuButton}" Content="Defaults" Width="238" Height="44" Margin="46,0"
                                 AutomationProperties.Name="Restore default controls" Click="ResetControls"/>
-                        <Button x:Name="ControlsSave" Style="{StaticResource MenuButton}" Content="Save" Width="112" Height="44"
+                        <Button x:Name="ControlsSave" Style="{StaticResource MenuButton}" Content="Save" Width="132" Height="44"
                                 AutomationProperties.Name="Save" Click="SaveControls"/>
                     </StackPanel>
                 </StackPanel>
             </Grid>
             <Grid x:Name="Collection" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle"
                   PreviewMouseWheel="TrophyWheel" Background="#60290F">
-                <Image Source="Art/Menu.jpg" Stretch="UniformToFill"/>
-                <Rectangle Fill="#AB53180B"/>
+                <Image Source="{DynamicResource MenuScene}" Stretch="UniformToFill"/>
+                <Rectangle Fill="{DynamicResource MenuTint}"/>
                 <StackPanel VerticalAlignment="Top" Margin="0,50,0,0" Width="900">
-                    <local:MenuText x:Name="CollectionTitle" Height="52"/>
-                    <local:MenuText x:Name="CollectionCount" Height="30" Margin="0,7,0,0"/>
+                    <local:MenuText Tone="Sky" x:Name="CollectionTitle" Height="52"/>
+                    <local:MenuText Tone="Gold" x:Name="CollectionCount" Height="30" Margin="0,7,0,0"/>
                 </StackPanel>
                 <Grid Margin="130,156,104,109">
                     <Grid.ColumnDefinitions>
@@ -482,7 +641,7 @@
                                RenderOptions.BitmapScalingMode="HighQuality"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,14">
                             <Image x:Name="TrophyCup" Width="40" Height="40" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-                            <local:MenuText x:Name="TrophyState" Width="316" Height="34"/>
+                            <local:MenuText Tone="Gold" x:Name="TrophyState" Width="342" Height="34"/>
                         </StackPanel>
                         <local:MenuText x:Name="GoalFirst" Height="31"/>
                         <local:MenuText x:Name="GoalSecond" Height="31"/>
@@ -490,42 +649,66 @@
                 </Grid>
                 <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,40" HorizontalAlignment="Center" Orientation="Horizontal">
                     <Button x:Name="PreviousTrophies" AutomationProperties.Name="Previous trophy page" Click="PageClick"
-                            Content="◀" Width="52" Height="46" Focusable="False" FontSize="20"/>
-                    <local:MenuText x:Name="PageNumber" Width="128" Height="35"/>
+                            Style="{StaticResource MenuButton}" Padding="3" Content="◀" Width="52" Height="46" Focusable="False" FontSize="20"/>
+                    <local:MenuText Tone="Gold" x:Name="PageNumber" Width="128" Height="35"/>
                     <Button x:Name="NextTrophies" AutomationProperties.Name="Next trophy page" Click="PageClick"
-                            Content="▶" Width="52" Height="46" Focusable="False" FontSize="20"/>
+                            Style="{StaticResource MenuButton}" Padding="3" Content="▶" Width="52" Height="46" Focusable="False" FontSize="20"/>
                     <Button x:Name="TrophyBack" Style="{StaticResource MenuButton}" Margin="62,0,0,0"
                             Content="Back" AutomationProperties.Name="Back" Width="152" Height="46" Click="CloseTrophies"/>
                 </StackPanel>
             </Grid>
             <Grid x:Name="DebugMenu" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="#60290F">
-                <Image Source="Art/Menu.jpg" Stretch="UniformToFill"/>
-                <Rectangle Fill="#AB53180B"/>
-                <local:MenuText Text="Debug Mode" Height="50" Width="900" VerticalAlignment="Top" Margin="0,38,0,0"/>
+                <Image Source="{DynamicResource MenuScene}" Stretch="UniformToFill"/>
+                <Rectangle Fill="{DynamicResource MenuTint}"/>
+                <local:MenuText Tone="Sky" x:Name="DebugTitle" Text="Debug Mode" Height="50" Width="900" VerticalAlignment="Top" Margin="0,38,0,0"/>
                 <Grid Margin="130,106,104,98">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="456"/>
                         <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
                     <ListBox x:Name="DebugLevels" Style="{StaticResource DebugList}" AutomationProperties.Name="Levels"
-                             SelectionChanged="ShowDebugLevel">
+                             Height="459" VerticalAlignment="Top" SelectionChanged="ShowDebugLevel">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource DebugRow}">
                                 <Setter Property="Height" Value="27"/>
+                                <Style.Triggers>
+                                    <!-- Fit all 18 Jak 1 destinations above the buttons. The sequels scroll. -->
+                                    <DataTrigger Binding="{Binding Path=(ScrollViewer.VerticalScrollBarVisibility), RelativeSource={RelativeSource AncestorType=ListBox}}" Value="Disabled">
+                                        <Setter Property="Height" Value="25"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
                             </Style>
                         </ListBox.ItemContainerStyle>
                     </ListBox>
                     <ListBox x:Name="DebugSpots" Grid.Column="1" Style="{StaticResource DebugList}" AutomationProperties.Name="Checkpoints"
-                             VerticalAlignment="Top" SelectionChanged="ShowDebugSpot">
+                             Height="352" VerticalAlignment="Top" SelectionChanged="ShowDebugSpot">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource DebugRow}">
                                 <Setter Property="Height" Value="35"/>
                             </Style>
                         </ListBox.ItemContainerStyle>
                     </ListBox>
+                    <StackPanel x:Name="TrialInfo" Grid.Column="1" Visibility="Collapsed" VerticalAlignment="Top"
+                                Margin="32,112,16,0" IsHitTestVisible="False">
+                        <Grid Height="34">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="181"/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <local:MenuText x:Name="TrialGates" Tone="Sky" AlignLeft="True"/>
+                            <local:MenuText x:Name="TrialGold" Grid.Column="1" Tone="Gold" AlignLeft="True"/>
+                        </Grid>
+                        <local:MenuText x:Name="TrialBest" AlignLeft="True" Height="31" Margin="0,10,0,0"/>
+                    </StackPanel>
                     <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="32,0,0,6" IsHitTestVisible="False">
-                        <local:MenuText Text="R3 or period opens the menu" AlignLeft="True" Height="26"/>
-                        <local:MenuText Text="Hold A or Space and tap arrows" AlignLeft="True" Height="26" Margin="0,6,0,0"/>
+                        <StackPanel x:Name="DebugHints">
+                            <local:MenuText Text="R3 or period opens the menu" AlignLeft="True" Height="26"/>
+                            <local:MenuText Text="Hold A or Space and tap arrows" AlignLeft="True" Height="26" Margin="0,6,0,0"/>
+                        </StackPanel>
+                        <StackPanel x:Name="TrialHints" Visibility="Collapsed">
+                            <local:MenuText x:Name="TrialAction" AlignLeft="True" Height="26"/>
+                            <local:MenuText x:Name="TrialRetry" AlignLeft="True" Height="26" Margin="0,6,0,0"/>
+                        </StackPanel>
                         <local:MenuText Text="Separate saves / Trophies off" AlignLeft="True" Height="26" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Grid>
@@ -536,8 +719,409 @@
                             Width="214" Height="48" Margin="62,0,0,0" Click="LaunchDebug"/>
                 </StackPanel>
             </Grid>
+            <Grid x:Name="SeedPage" Visibility="Collapsed" Background="#27190F" KeyboardNavigation.TabNavigation="Cycle">
+                <Grid.Resources>
+                    <Style x:Key="SeedChoice" TargetType="Button" BasedOn="{StaticResource MenuButton}">
+                        <Setter Property="Width" Value="302"/>
+                        <Setter Property="Height" Value="184"/>
+                        <Setter Property="Padding" Value="0,149,0,0"/>
+                        <EventSetter Event="GotKeyboardFocus" Handler="FocusSeed"/>
+                        <EventSetter Event="Click" Handler="SelectSeed"/>
+                        <EventSetter Event="MouseDoubleClick" Handler="DoubleClickSeed"/>
+                    </Style>
+                </Grid.Resources>
+                <Image Source="{DynamicResource MenuScene}" Stretch="UniformToFill"/>
+                <Rectangle Fill="{DynamicResource MenuTint}"/>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <RadialGradientBrush Center=".5,.48" RadiusX=".65" RadiusY=".74">
+                            <GradientStop Offset="0" Color="#48140702"/>
+                            <GradientStop Offset=".61" Color="#8B130803"/>
+                            <GradientStop Offset="1" Color="#DD090504"/>
+                        </RadialGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <local:SeedTrail x:Name="SeedBranches" IsHitTestVisible="False"/>
+                <Canvas>
+                    <local:MenuText Text="The Last Seed" Tone="Sky" Width="676" Height="59" Canvas.Left="262" Canvas.Top="21"/>
+                    <local:MenuText Text="Jak 1" Tone="Gold" Width="218" Height="34" Canvas.Left="127" Canvas.Top="94"/>
+                    <local:MenuText Text="Jak II" Tone="Gold" Width="218" Height="34" Canvas.Left="492" Canvas.Top="94"/>
+                    <local:MenuText Text="Jak 3" Tone="Gold" Width="218" Height="34" Canvas.Left="846" Canvas.Top="94"/>
+                    <Button x:Name="SeedStart" Style="{StaticResource SeedChoice}" Canvas.Left="74" Canvas.Top="194"
+                            Width="324" Height="280" Padding="0,238,0,0" Content="Sandover Village"/>
+                    <Button x:Name="SeedSunTree" Style="{StaticResource SeedChoice}" Canvas.Left="450" Canvas.Top="138"
+                            Content="Sun Tree"/>
+                    <Button x:Name="SeedRainTree" Style="{StaticResource SeedChoice}" Canvas.Left="450" Canvas.Top="337"
+                            Content="Rain Tree"/>
+                    <Button x:Name="SeedSunEnd" Style="{StaticResource SeedChoice}" Canvas.Left="804" Canvas.Top="138"
+                            Content="Sun Garden"/>
+                    <Button x:Name="SeedRainEnd" Style="{StaticResource SeedChoice}" Canvas.Left="804" Canvas.Top="337"
+                            Content="Hidden Springs"/>
+                    <local:MenuText x:Name="SeedHint" Width="1000" Height="32" Canvas.Left="100" Canvas.Top="535" Compact="True"/>
+                </Canvas>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,25">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <local:MenuArt Icon="Key.ESC.B" Width="56"/>
+                        <Button x:Name="SeedBack" Click="CloseSeed" Style="{StaticResource MenuButton}" Content="Back"
+                                Width="111" Height="45"/>
+                        <local:MenuArt Icon="Key.ENTER.A" Width="82" Margin="54,0,0,0"/>
+                        <Button x:Name="SeedGo" Click="PlaySeed" Style="{StaticResource MenuButton}" Content="Play"
+                                Width="154" Height="45"/>
+                    </StackPanel>
+                    <local:MenuText Text="Separate saves / Trophies off" Tone="Gold" Compact="True" Width="740" Height="23" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Grid>
+            <Grid x:Name="ReplayPage" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle"
+                  Background="#29180E" PreviewMouseWheel="WheelReplay">
+                <Image Source="{DynamicResource MenuScene}" Stretch="UniformToFill"/>
+                <Rectangle Fill="{DynamicResource MenuTint}"/>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <RadialGradientBrush Center=".31,.46" GradientOrigin=".31,.46" RadiusX=".79" RadiusY=".83">
+                            <GradientStop Offset="0" Color="#00170400"/>
+                            <GradientStop Offset=".54" Color="#45170800"/>
+                            <GradientStop Offset="1" Color="#B9110801"/>
+                        </RadialGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Grid Margin="78,38,78,32">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="96"/>
+                        <RowDefinition Height="420"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel HorizontalAlignment="Center">
+                        <local:MenuText x:Name="ReplayHeading" Height="55" Width="730" Tone="Sky" Text="Mission replay"/>
+                        <local:MenuText x:Name="ReplayEdition" Height="30" Width="665" Tone="Gold" Compact="True"/>
+                    </StackPanel>
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="428"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <local:ReplayWindow x:Name="ReplayScene" Width="342" Height="342" VerticalAlignment="Top"/>
+                        <Button x:Name="ReplayPrevious" Style="{StaticResource MenuButton}" HorizontalAlignment="Left"
+                                Width="51" Height="67" Margin="0,0,0,81" Content="◀" Click="PageReplays"
+                                AutomationProperties.Name="Previous chapter"/>
+                        <Button x:Name="ReplayNext" Style="{StaticResource MenuButton}" HorizontalAlignment="Right"
+                                Width="51" Height="67" Margin="0,0,0,81" Content="▶" Click="PageReplays"
+                                AutomationProperties.Name="Next chapter"/>
+                        <StackPanel VerticalAlignment="Bottom">
+                            <local:MenuText x:Name="ReplayChapterTitle" Height="42" Tone="Gold"/>
+                            <local:MenuText x:Name="ReplayNumber" Height="29" Compact="True" Margin="0,2,0,4"/>
+                        </StackPanel>
+                        <ListBox x:Name="ReplayList" Grid.Column="1" Style="{StaticResource DebugList}" Margin="20,0,0,0"
+                                 VerticalAlignment="Center" AutomationProperties.Name="Missions"
+                                 SelectionChanged="ReplayPicked" MouseDoubleClick="PlayReplayDouble">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource DebugRow}">
+                                    <Setter Property="Height" Value="46"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Grid Background="Transparent">
+                                                    <local:MenuArt x:Name="Pointer" Icon="Cell|Arrow" Width="30" Height="31"
+                                                                   HorizontalAlignment="Left" Visibility="Hidden"/>
+                                                    <local:MenuText x:Name="Label" Height="36" Compact="True" AlignLeft="True"
+                                                                    Text="{Binding Name}" Margin="39,0,5,0"/>
+                                                </Grid>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Label" Property="Tone" Value="Gold"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Pointer" Property="Visibility" Value="Visible"/>
+                                                        <Setter TargetName="Label" Property="Lit" Value="True"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                    </Grid>
+                    <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <local:MenuArt Icon="Key.ESC.B" Width="56"/>
+                            <Button x:Name="ReplayBack" Style="{StaticResource MenuButton}" Content="Back" Width="109"
+                                    Height="47" Click="CloseReplays"/>
+                            <local:MenuArt Icon="Key.F2.Y" Margin="54,0,0,0" Width="43"/>
+                            <Button x:Name="ReplayFilter" Style="{StaticResource MenuButton}" Width="222"
+                                    Height="47" Click="ToggleBosses" Content="Boss fights"/>
+                            <local:MenuArt Icon="Key.ENTER.A" Margin="54,0,0,0" Width="82"/>
+                            <Button x:Name="ReplayGo" Style="{StaticResource MenuButton}" Content="Play"
+                                    Width="135" Height="47" Click="PlayReplay"/>
+                        </StackPanel>
+                        <local:MenuText x:Name="ReplayNote" Compact="True" Tone="Gold" Height="25" Margin="0,3,0,0"
+                                        Width="870" Text="Separate saves / Trophies off"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+            <Grid x:Name="AtlasPage" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="#311608">
+                <Grid.Resources>
+                    <Style TargetType="Button" BasedOn="{StaticResource MenuButton}"/>
+                    <Style x:Key="JournalMission" TargetType="Button" BasedOn="{StaticResource Plain}">
+                        <Setter Property="Height" Value="43"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Grid Background="Transparent">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="46"/>
+                                            <ColumnDefinition/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <local:MenuArt x:Name="State" Icon="Orbit|Missions" Width="28" Height="35" Opacity=".82"/>
+                                        <local:MenuText Grid.Column="1" x:Name="Title" Height="27" Compact="True" AlignLeft="True"
+                                                        Text="{Binding Name}" Margin="0,0,5,0"/>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" x:Name="Action" Visibility="Collapsed">
+                                            <local:MenuArt Icon="Key.ENTER.A" Width="63" Margin="5,0,9,0" Height="31"/>
+                                            <local:MenuText Text="Replay" Height="27" Width="94" Tone="Gold"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Complete}" Value="True">
+                                            <Setter TargetName="State" Property="Icon" Value="Cell|Select"/>
+                                            <Setter TargetName="State" Property="Width" Value="40"/>
+                                            <Setter TargetName="State" Property="Opacity" Value="1"/>
+                                            <Setter TargetName="Title" Property="Lit" Value="True"/>
+                                        </DataTrigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Action" Property="Visibility" Value="Visible"/>
+                                            <Setter TargetName="Title" Property="Lit" Value="False"/>
+                                            <Setter TargetName="Title" Property="Tone" Value="Gold"/>
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Action" Property="Visibility" Value="Visible"/>
+                                            <Setter TargetName="Title" Property="Lit" Value="False"/>
+                                            <Setter TargetName="Title" Property="Tone" Value="Gold"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="Title" Property="Opacity" Value=".65"/>
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="Action" Property="Visibility" Value="Collapsed"/>
+                                            <Setter Property="Cursor" Value="Arrow"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                    <Style x:Key="AtlasCommand" TargetType="Button" BasedOn="{StaticResource MenuButton}">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Grid Background="Transparent">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="58"/>
+                                            <ColumnDefinition/>
+                                        </Grid.ColumnDefinitions>
+                                        <local:MenuArt x:Name="Icon" Icon="{TemplateBinding Tag}" Margin="2"/>
+                                        <local:MenuText x:Name="Label" Grid.Column="1" AlignLeft="True" Height="35" Margin="6,0,0,0"
+                                                        Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Label" Property="Lit" Value="True"/>
+                                            <Setter TargetName="Icon" Property="Margin" Value="-2"/>
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Label" Property="Lit" Value="True"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="Label" Property="Opacity" Value=".65"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Grid.Resources>
+                <Image Source="{DynamicResource MenuScene}" Stretch="UniformToFill"/>
+                <Rectangle Fill="{DynamicResource MenuTint}"/>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <RadialGradientBrush Center=".43,.38" GradientOrigin=".43,.38" RadiusX=".69" RadiusY=".76">
+                            <GradientStop Offset=".1" Color="#00160200"/>
+                            <GradientStop Offset=".62" Color="#37160200"/>
+                            <GradientStop Offset="1" Color="#B00F0000"/>
+                        </RadialGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <local:AtlasFrame Outer="True"/>
+                <Grid x:Name="AtlasContent">
+                    <Grid Margin="70,38,200,32">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="82"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="56"/>
+                        </Grid.RowDefinitions>
+                        <Grid Margin="10,0,14,0">
+                            <local:MenuText x:Name="AtlasHeading" Text="Precursor Atlas" Height="49" Width="460"
+                                            VerticalAlignment="Top" Tone="Sky" AlignLeft="True" HorizontalAlignment="Left"/>
+                            <local:MenuText x:Name="AtlasEdition" Height="28" Width="405" Margin="5,0,0,4"
+                                            VerticalAlignment="Bottom" Tone="Gold" AlignLeft="True" HorizontalAlignment="Left"/>
+                            <Button x:Name="AtlasSlot" HorizontalAlignment="Right" VerticalAlignment="Top" Click="CycleSlot"
+                                    Width="423" Height="36" Margin="0,7,0,0"/>
+                            <local:MenuText x:Name="AtlasTotals" HorizontalAlignment="Right" Width="640" Height="27"
+                                            Margin="0,0,0,5" VerticalAlignment="Bottom" Compact="True" Tone="Gold"/>
+                        </Grid>
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="356"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Margin="0,0,0,3">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="46"/>
+                                    <RowDefinition/>
+                                    <RowDefinition Height="38"/>
+                                </Grid.RowDefinitions>
+                                <local:MenuText Text="Regions" Height="33" Width="166" AlignLeft="True" Margin="24,0,0,0"
+                                                HorizontalAlignment="Left" Tone="Sky"/>
+                                <Button x:Name="AtlasPrev" Content="▲" Width="62" Margin="0,0,12,0" HorizontalAlignment="Right"
+                                        Click="StepAtlasArea" AutomationProperties.Name="Previous region"/>
+                                <ListBox x:Name="AtlasAreas" Grid.Row="1" Style="{StaticResource DebugList}"
+                                         Height="360" VerticalAlignment="Top"
+                                         AutomationProperties.Name="Regions" SelectionChanged="SelectAtlasArea"
+                                         PreviewMouseWheel="ScrollAtlasArea" ScrollViewer.CanContentScroll="True">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Height" Value="36"/>
+                                            <Setter Property="Cursor" Value="Hand"/>
+                                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Grid Background="Transparent">
+                                                            <local:MenuArt x:Name="Mark" Icon="Select" Width="26" Height="26"
+                                                                           HorizontalAlignment="Left" Visibility="Hidden"/>
+                                                            <local:MenuText x:Name="RegionName" Margin="34,7,90,7" Text="{Binding Name}"
+                                                                            AlignLeft="True" Compact="True"/>
+                                                            <local:MenuText x:Name="Orbs" Width="86" HorizontalAlignment="Right"
+                                                                            VerticalAlignment="Center"
+                                                                            Text="{Binding Count}" Compact="True" Tone="Gold"
+                                                                            Height="20" AlignRight="True"/>
+                                                        </Grid>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="RegionName" Property="Tone" Value="Sky"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="RegionName" Property="Lit" Value="True"/>
+                                                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                <Setter TargetName="Mark" Property="Width" Value="30"/>
+                                                                <Setter TargetName="Mark" Property="Height" Value="30"/>
+                                                            </Trigger>
+                                                            <DataTrigger Binding="{Binding Complete}" Value="True">
+                                                                <Setter TargetName="Orbs" Property="Lit" Value="True"/>
+                                                            </DataTrigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                </ListBox>
+                                <Button Grid.Row="2" x:Name="AtlasNext" Content="▼" Width="62" Margin="0,0,12,0"
+                                        HorizontalAlignment="Right" Click="StepAtlasArea" AutomationProperties.Name="Next region"/>
+                            </Grid>
+                            <Grid x:Name="MapPane" Grid.Column="2">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="46"/>
+                                    <RowDefinition/>
+                                    <RowDefinition Height="126"/>
+                                </Grid.RowDefinitions>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="2,0,0,0">
+                                    <Button x:Name="AtlasFilter" Width="181" Height="31" Click="ChangeAtlasFilter" AutomationProperties.Name="Pickup type"/>
+                                    <Button x:Name="AtlasMissing" Width="192" Height="31" Click="ToggleAtlasFound" Margin="10,0,0,0"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="AtlasMinus" Content="-" Width="54" Height="39" Click="AdjustMap" AutomationProperties.Name="Zoom out"/>
+                                    <Button x:Name="AtlasFit" Content="Fit" Width="65" Height="30" Click="AdjustMap" AutomationProperties.Name="Fit map"/>
+                                    <Button x:Name="AtlasPlus" Content="+" Width="54" Height="39" Click="AdjustMap" AutomationProperties.Name="Zoom in"/>
+                                </StackPanel>
+                                <local:AtlasMap Grid.Row="1" x:Name="WorldMap" Margin="5" AutomationProperties.Name="Pickup map"/>
+                                <local:AtlasFrame Grid.Row="1"/>
+                                <Grid Grid.Row="2" Margin="6,5,0,0">
+                                    <local:MenuText x:Name="AtlasLocation" Tone="Gold" VerticalAlignment="Top" Height="54"
+                                                    MaxLines="2" TopAlign="True" AlignLeft="True" Compact="True" Margin="0,0,100,0"/>
+                                    <Button x:Name="AtlasHint" Click="ToggleHint" Content="Hint" Height="27" Width="90"
+                                            HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                    <local:MenuText x:Name="AtlasDetail" Height="58" Margin="0,56,22,0" MaxLines="2"
+                                                    VerticalAlignment="Top" Compact="True" AlignLeft="True"/>
+                                </Grid>
+                            </Grid>
+                            <Grid x:Name="AtlasJournal" Grid.Column="2" Visibility="Collapsed" Margin="5,0,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="50"/>
+                                    <RowDefinition/>
+                                    <RowDefinition Height="49"/>
+                                </Grid.RowDefinitions>
+                                <local:MenuText x:Name="JournalTitle" AlignLeft="True" Height="36" Tone="Sky" Margin="10,0"/>
+                                <StackPanel Grid.Row="1" x:Name="JournalEntries" Margin="6,1"/>
+                                <StackPanel Grid.Row="2" HorizontalAlignment="Center" Orientation="Horizontal">
+                                    <Button x:Name="JournalPrevious" Content="◀" Width="60" Click="PageJournal" AutomationProperties.Name="Previous page"/>
+                                    <local:MenuText x:Name="JournalNumber" Height="30" Width="115" Tone="Gold"/>
+                                    <Button x:Name="JournalNext" Content="▶" Width="60" Click="PageJournal" AutomationProperties.Name="Next page"/>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,5,0,0">
+                            <Button x:Name="AtlasTasks" Content="Journal" Tag="Key.F2.Y" Width="280" Height="49" Click="ToggleJournal" Style="{StaticResource AtlasCommand}"/>
+                            <Button x:Name="ImportSave" Content="Import save" Tag="Key.F4.LB" Width="296" Height="49" Margin="40,0" Click="PreviewImport" Style="{StaticResource AtlasCommand}"/>
+                            <Button x:Name="AtlasBack" Content="Back" Tag="Key.ESC.B" Width="162" Height="49" Click="CloseAtlas" Style="{StaticResource AtlasCommand}"/>
+                        </StackPanel>
+                    </Grid>
+                    <Grid Width="146" HorizontalAlignment="Right" Margin="0,0,27,0">
+                        <StackPanel Margin="0,92,0,0">
+                            <local:MenuArt Icon="Egg" Height="47"/>
+                            <local:MenuText x:Name="AtlasOrbs" Height="30" Margin="0,8,0,0"/>
+                            <local:MenuText x:Name="AtlasOrbLabel" Compact="True" Height="23" Tone="Gold"/>
+                            <local:MenuArt Icon="Cell|Map" Height="64" Margin="0,5,0,0"/>
+                            <local:MenuText x:Name="AtlasCells" Height="30" Margin="0,-3,0,0"/>
+                            <local:MenuText x:Name="AtlasCellLabel" Compact="True" Height="23" Tone="Gold"/>
+                            <local:MenuArt Icon="Fly|Missions" Height="59" Margin="0,7,0,0"/>
+                            <local:MenuText x:Name="AtlasFlies" Height="30"/>
+                            <local:MenuText x:Name="AtlasFlyLabel" Compact="True" Height="21" Tone="Gold"/>
+                        </StackPanel>
+                        <local:MenuText x:Name="AtlasPercent" Height="52" Tone="Sky" VerticalAlignment="Bottom" Margin="0,0,0,62"/>
+                    </Grid>
+                </Grid>
+                <Grid x:Name="SourceSheet" Visibility="Collapsed" Background="#DD130C06" KeyboardNavigation.TabNavigation="Cycle">
+                    <StackPanel Width="792" VerticalAlignment="Center">
+                        <local:MenuArt Icon="Egg|Load" Height="76"/>
+                        <local:MenuText Text="OpenGOAL saves" Tone="Sky" Height="49" Margin="0,12,0,0"/>
+                        <StackPanel x:Name="ImportChoices" Margin="0,22,0,20"/>
+                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
+                            <Button x:Name="ImportBrowse" Width="235" Height="45" Content="Browse" Tag="Egg|Load" Style="{StaticResource AtlasCommand}" Click="BrowseSave"/>
+                            <Button x:Name="ImportReturn" Width="192" Height="45" Margin="45,0,0,0" Content="Back" Tag="Key.ESC.B" Style="{StaticResource AtlasCommand}" Click="DismissImport"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+                <Grid x:Name="ImportSheet" Visibility="Collapsed" Background="#E0130C06" KeyboardNavigation.TabNavigation="Cycle">
+                    <StackPanel Width="790" VerticalAlignment="Center">
+                        <local:MenuArt Icon="Cell|Save" Height="90"/>
+                        <local:MenuText Text="Import save" Tone="Sky" Height="50"/>
+                        <local:MenuText x:Name="ImportSummary" Height="39" Tone="Gold" Margin="0,24,0,10"/>
+                        <TextBlock x:Name="ImportSource" FontSize="18" Foreground="#FFF3D6" TextWrapping="Wrap" TextAlignment="Center"/>
+                        <local:MenuText x:Name="ImportTarget" Height="64" Margin="0,22,0,29" MaxLines="2"/>
+                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
+                            <Button x:Name="ConfirmImport" Width="253" Height="52" Content="Copy save" Tag="Cell|Save" Style="{StaticResource AtlasCommand}" Click="ApplyImport"/>
+                            <Button x:Name="CancelImport" Width="205" Height="52" Margin="45,0,0,0" Content="Cancel" Tag="Key.ESC.B" Style="{StaticResource AtlasCommand}" Click="DismissImport"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Grid>
             <Grid x:Name="Setup" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="#60290F">
-                <Image Source="Art/Menu.jpg" Stretch="UniformToFill"/>
+                <Image Source="{DynamicResource MenuScene}" Stretch="UniformToFill"/>
                 <Rectangle IsHitTestVisible="False">
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -550,7 +1134,7 @@
                 <Image Source="Art/ReJak.png" Width="560" VerticalAlignment="Top" Margin="0,52,0,0"
                        RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False"/>
                 <StackPanel VerticalAlignment="Top" Margin="0,428,0,0" Width="960">
-                    <local:MenuText x:Name="SetupTitle" Height="54"/>
+                    <local:MenuText Tone="Sky" x:Name="SetupTitle" Height="54"/>
                     <local:MenuText x:Name="SetupAdvice" Height="31" Margin="0,10,0,0"/>
                     <Grid x:Name="SetupMeter" Width="840" Margin="0,18,0,0">
                         <Grid.ColumnDefinitions>
@@ -560,23 +1144,67 @@
                         </Grid.ColumnDefinitions>
                         <ProgressBar x:Name="SetupBar" Grid.Column="1" Style="{StaticResource SetupBar}" Height="26" Maximum="1"
                                      AutomationProperties.Name="Setup progress"/>
-                        <local:MenuText x:Name="SetupPercent" Grid.Column="2" Height="34"/>
+                        <local:MenuText Tone="Gold" x:Name="SetupPercent" Grid.Column="2" Height="34"/>
                     </Grid>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,0">
-                        <Button x:Name="SetupRetry" Style="{StaticResource MenuButton}" Content="Try again" Width="250" Height="52"
+                        <Button x:Name="SetupRetry" Style="{StaticResource MenuButton}" Content="Try again" Width="270" Height="52"
                                 AutomationProperties.Name="Try again" Click="RetrySetup"/>
                         <Button x:Name="SetupBrowse" Style="{StaticResource MenuButton}" Content="Browse" Width="220" Height="52"
                                 Margin="24,0" AutomationProperties.Name="Browse for your Jak 1 ISO" Click="BrowseForDisc"/>
-                        <Button x:Name="SetupCancel" Style="{StaticResource MenuButton}" Content="Cancel" Width="200" Height="48"
+                        <Button x:Name="SetupBack" Style="{StaticResource MenuButton}" Content="Back" Width="180" Height="52"
+                                AutomationProperties.Name="Back" Visibility="Collapsed" Click="BackFromSetup"/>
+                        <Button x:Name="SetupCancel" Style="{StaticResource MenuButton}" Content="Cancel" Width="216" Height="52"
                                 AutomationProperties.Name="Cancel setup" Click="CancelSetup"/>
                     </StackPanel>
                 </StackPanel>
             </Grid>
-            <Image x:Name="Corners" Stretch="Fill" IsHitTestVisible="False"/>
+            <Image x:Name="Corners" Stretch="Fill" IsHitTestVisible="False">
+                <Image.Style>
+                    <Style TargetType="Image">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding (local:MenuArt.Title), RelativeSource={RelativeSource Self}}" Value="{x:Static local:GameTitle.Jak1}">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsVisible, ElementName=AtlasPage}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Image.Style>
+            </Image>
+            <local:AtlasFrame Corners="True"/>
             <Grid VerticalAlignment="Top" Height="57" Background="Transparent" MouseLeftButtonDown="MoveWindow">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,21,109,0" Effect="{StaticResource Shadow}">
-                    <Button Focusable="False" IsTabStop="False" Width="40" Height="32" FontFamily="Segoe MDL2 Assets" FontSize="16" Content="&#xE921;" AutomationProperties.Name="Minimize" Click="Minimize"/>
-                    <Button Focusable="False" IsTabStop="False" Width="40" Height="32" FontFamily="Segoe MDL2 Assets" FontSize="16" Content="&#xE8BB;" AutomationProperties.Name="Close" Click="Quit"/>
+                    <Button Focusable="False" IsTabStop="False" Width="40" Height="32" Style="{StaticResource MenuButton}" Padding="3,5" Content="-" AutomationProperties.Name="Minimize" Click="Minimize"/>
+                    <Button Focusable="False" IsTabStop="False" Width="40" Height="32" Style="{StaticResource MenuButton}" Padding="3,5" Content="X" AutomationProperties.Name="Close" Click="Quit"/>
+                </StackPanel>
+            </Grid>
+            <StackPanel x:Name="GamePicker" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top"
+                        Margin="104,21,0,0" Visibility="Collapsed" Effect="{StaticResource Shadow}">
+                <StackPanel>
+                    <Button x:Name="Jak1Tab" Style="{StaticResource MenuButton}" Click="OpenJak1" Content="Jak 1"
+                            AutomationProperties.Name="Jak 1" Width="112" Height="31"/>
+                    <Path x:Name="Jak1Mark" Fill="#FFD05D" Data="M10,2 L104,0 94,4 3,6" Margin="4,0,0,0"/>
+                </StackPanel>
+                <StackPanel Margin="15,0,0,0">
+                    <Button x:Name="Jak2Tab" Style="{StaticResource MenuButton}" Click="OpenJak2" Content="Jak II"
+                            AutomationProperties.Name="Jak II" Width="112" Height="31"/>
+                    <Path x:Name="Jak2Mark" Fill="#FFD05D" Data="M10,2 L104,0 94,4 3,6" Margin="4,0,0,0"/>
+                </StackPanel>
+                <StackPanel Margin="15,0,0,0">
+                    <Button x:Name="Jak3Tab" Style="{StaticResource MenuButton}" Click="OpenJak3" Content="Jak 3"
+                            AutomationProperties.Name="Jak 3" Width="112" Height="31"/>
+                    <Path x:Name="Jak3Mark" Fill="#FFD05D" Data="M10,2 L104,0 94,4 3,6" Margin="4,0,0,0"/>
+                </StackPanel>
+            </StackPanel>
+            <Grid x:Name="MenuNotice" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="#E2150C07">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="812">
+                    <local:MenuArt Icon="Select|Settings" Height="76"/>
+                    <local:MenuText x:Name="NoticeTitle" Tone="Sky" Height="47" Margin="0,16"/>
+                    <local:MenuText x:Name="NoticeDescription" Height="105" MaxLines="3" Compact="True"/>
+                    <Button x:Name="NoticeBack" Style="{StaticResource MenuButton}" Click="DismissNotice"
+                            Width="210" Height="42" Margin="0,27,0,0" Content="Back"/>
                 </StackPanel>
             </Grid>
         </Grid>

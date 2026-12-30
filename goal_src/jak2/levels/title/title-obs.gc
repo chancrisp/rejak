@@ -479,6 +479,7 @@
         (s4-0 #f)
         )
     (while (not (or (time-elapsed? s3-0 arg1) (and (time-elapsed? s3-0 arg0) s4-0)))
+      (set! *rejak-menu-mode* 'prompt)
       (if (cpad-pressed? 0 confirm)
           (set! s4-0 #t)
           )
@@ -499,6 +500,7 @@
   (sound-play "dmenu-hit")
   (let ((gp-1 (new 'static 'boxed-array :type uint32 #x132)))
     (until #f
+      (set! *rejak-menu-mode* 'startup)
       (when (not (paused?))
         (cond
           ((and (cpad-pressed? 0 up l-analog-up) (> (-> self selected) 0))
@@ -679,6 +681,7 @@
                 )
               )
           (while (and (handle->process (the-as handle gp-2)) (= (-> *game-info* demo-state) 1))
+            (set! *rejak-menu-mode* 'startup)
             (when (and (cpad-pressed? 0 start triangle) (< (-> *setting-control* user-current movie-skip-frame) 0.0))
               (set-setting! 'movie-skip-frame 'abs 1105.0 0)
               (set-setting! 'dialog-volume 'abs 0.0 0)

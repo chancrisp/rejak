@@ -92,6 +92,17 @@
   )
 (hash-table-set! *file-entry-map* "dir-tpages.go" #f)
 
+;; This debug-only menu consumes the PC menu definitions. Nothing after it
+;; imports its private handlers. Keep its slot in GAME.CGO but don't put it
+;; on the dependency chain shared by every level.
+(goal-src "pc/debug/rejak-menu.gc" "default-menu-pc")
+(hash-table-set! *file-entry-map* "rejak-menu.o" #f)
+
+;; The Last Seed consumes the engine API. Edits to its effects and prompts
+;; should only rebuild this one object and the game archive.
+(goal-src "../common/last-seed.gc" "main" "hud-classes" "rejak-sessions" "target-part")
+(hash-table-set! *file-entry-map* "last-seed.o" #f)
+
 (cgo-file "game.gd" '("$OUT/obj/gcommon.o" "$OUT/obj/gstate.o" "$OUT/obj/gstring.o" "$OUT/obj/gkernel.o"))
 
 ;; note: some of these dependencies are slightly wrong because cgo-file doesn't really handle
@@ -116,7 +127,8 @@
 (cgo-file "cga.gd" common-dep)
 (cgo-file "cgb.gd" common-dep)
 (cgo-file "cgc.gd" common-dep)
-(cgo-file "sta.gd" common-dep)
+;; Stadium scripts use the city's security texture helpers and race-start.
+(cgo-file "sta.gd" (cons "$OUT/obj/ctywide-tasks.o" common-dep))
 (cgo-file "cma.gd" common-dep)
 (cgo-file "cmb.gd" common-dep)
 (cgo-file "ctyasha.gd" common-dep)
@@ -188,7 +200,9 @@
 (cgo-file "sag.gd" common-dep)
 ;; atoll
 (cgo-file "ato.gd" common-dep)
-(cgo-file "ate.gd" common-dep)
+;; FOR imports spyder from this sequence without building the entire atoll.
+;; The preceding Sig definitions inherit from the shared bot class.
+(cgo-file "ate.gd" (cons "$OUT/obj/bot-states.o" common-dep))
 ;; sewer
 (cgo-file "sew.gd" common-dep)
 (cgo-file "seb.gd" common-dep)
@@ -324,7 +338,8 @@
 ;; to the given index in the master art group.
 ;; - joint-channel: how many joint channels the actor should have. defaults to 6.
 ;; more complicated actors like jak that make a lot of use of animation blending can have 24+ channels.
-(build-actor "test-actor" :force-run #t :gen-mesh #t)
+;; The mesh and textures are embedded in the GLB. Rebuild TSZ when it changes.
+(build-actor "test-actor" :gen-mesh #t)
 
 ;;;;;;;;;;;;;;;;;;;;;
 ;; ART OBJS

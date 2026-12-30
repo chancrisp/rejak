@@ -13,10 +13,14 @@ uniform float fog_min;
 uniform float fog_max;
 uniform sampler1D tex_T10; // note, sampled in the vertex shader on purpose.
 uniform int decal;
+uniform vec2 texture_scroll;
 
 out vec4 fragment_color;
 out vec3 tex_coord;
 out float fogginess;
+#ifdef REJAK_JAK2_REIMAGINED
+out vec3 relative_meters;
+#endif
 
 void main() {
   // old system:
@@ -36,6 +40,9 @@ void main() {
 
   // Step 3, the camera transform
   vec3 vert = position_in - cam_trans.xyz;
+#ifdef REJAK_JAK2_REIMAGINED
+  relative_meters = vert * (1.0 / 4096.0);
+#endif
   vec4 transformed = -pc_camera[3];
   transformed.w = 0;
   transformed -= pc_camera[0] * vert.x;
@@ -61,4 +68,5 @@ void main() {
   }
   
   tex_coord = tex_coord_in;
+  tex_coord.xy += texture_scroll;
 }

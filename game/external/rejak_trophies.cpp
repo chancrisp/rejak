@@ -15,10 +15,17 @@ namespace rejak::trophies {
 namespace {
 
 constexpr int FIRST_ID = static_cast<int>(Id::OpenSezMe);
-constexpr int PLATINUM = static_cast<int>(Id::TopOfTheHeap);
-constexpr int LAST_ID = static_cast<int>(Id::Count) - 1;
-static_assert(PLATINUM == LAST_ID);
-static_assert(LAST_ID < 64);
+constexpr int JAK1_PLATINUM = static_cast<int>(Id::TopOfTheHeap);
+static_assert(JAK1_PLATINUM == static_cast<int>(Id::Count) - 1);
+static_assert(JAK1_PLATINUM < 64 && JAK2_PLATINUM < 64 && JAK3_PLATINUM < 64);
+GameVersion g_title = GameVersion::Jak1;
+
+int platinum_id() {
+  if (g_title == GameVersion::Jak3) {
+    return JAK3_PLATINUM;
+  }
+  return g_title == GameVersion::Jak2 ? JAK2_PLATINUM : JAK1_PLATINUM;
+}
 
 constexpr u64 id_bit(int id) {
   return u64{1} << id;
@@ -33,7 +40,7 @@ std::atomic<u64> g_notifications{0};
 
 fs::path trophy_dir() {
   // get_user_config_dir() ignores --config-path, so using it would share trophies between editions.
-  return file_util::get_user_settings_dir(GameVersion::Jak1).parent_path() / "trophies";
+  return file_util::get_user_settings_dir(g_title).parent_path() / "trophies";
 }
 
 /*!
@@ -95,7 +102,7 @@ bool record(int id) {
 // prerequisite. A directory or link colliding with a marker can't satisfy Platinum.
 bool collection_complete() {
   const auto dir = trophy_dir();
-  for (int id = FIRST_ID; id < PLATINUM; ++id) {
+  for (int id = FIRST_ID; id < platinum_id(); ++id) {
     std::error_code ec;
     if (!fs::is_regular_file(fs::symlink_status(dir / (std::to_string(id) + ".trophy"), ec))) {
       return false;
@@ -106,8 +113,16 @@ bool collection_complete() {
 
 }  // namespace
 
+void select_game(GameVersion version) {
+  g_title = version;
+}
+
+GameVersion game() {
+  return g_title;
+}
+
 void recover_platinum() noexcept {
-  if (!debug::checkpoint().empty()) {
+  if (session::trophies_disabled()) {
     return;
   }
   try {
@@ -115,9 +130,9 @@ void recover_platinum() noexcept {
     // An interruption between the final two writes must not require replaying a mission.
     std::error_code ec;
     const auto status =
-        fs::symlink_status(trophy_dir() / (std::to_string(PLATINUM) + ".trophy"), ec);
+        fs::symlink_status(trophy_dir() / (std::to_string(platinum_id()) + ".trophy"), ec);
     if (status.type() == fs::file_type::not_found && collection_complete()) {
-      record(PLATINUM);
+      record(platinum_id());
     }
   } catch (...) {
     // A profile error must not prevent startup.
@@ -125,23 +140,23 @@ void recover_platinum() noexcept {
 }
 
 void earn(int id) noexcept {
-  if (id < FIRST_ID || id >= PLATINUM || !debug::checkpoint().empty()) {
+  if (id < FIRST_ID || id >= platinum_id() || session::trophies_disabled()) {
     return;
   }
 
   const auto bit = id_bit(id);
   try {
     std::lock_guard<std::mutex> lock(g_earn_mutex);
-    const auto platinum = id_bit(PLATINUM);
+    const auto platinum = id_bit(platinum_id());
     const bool retry_platinum = (g_earned & platinum) && !(g_saved & platinum);
     if (g_saved & bit) {
       if (retry_platinum && collection_complete()) {
-        record(PLATINUM);
+        record(platinum_id());
       }
       return;
     }
     if (record(id) && !(g_saved & platinum) && collection_complete()) {
-      record(PLATINUM);
+      record(platinum_id());
     }
   } catch (...) {
     // std::mutex::lock can throw
@@ -150,10 +165,10 @@ void earn(int id) noexcept {
 
 std::optional<Id> next_notification() noexcept {
   const auto pending = g_notifications.load(std::memory_order_acquire);
-  if (!pending || !debug::checkpoint().empty()) {
+  if (!pending || session::trophies_disabled()) {
     return std::nullopt;
   }
-  for (int id = FIRST_ID; id <= LAST_ID; id++) {
+  for (int id = FIRST_ID; id <= platinum_id(); id++) {
     const auto bit = id_bit(id);
     if ((pending & bit) && (g_notifications.fetch_and(~bit, std::memory_order_acq_rel) & bit)) {
       return static_cast<Id>(id);

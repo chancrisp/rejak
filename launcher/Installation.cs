@@ -2,6 +2,18 @@ using System.IO;
 
 namespace ReJak.Launcher;
 
+public enum GameTitle { Jak1, Jak2, Jak3 }
+
+public static class GameNames
+{
+    public static string Id(this GameTitle title) => title.ToString().ToLowerInvariant();
+    public static string Label(this GameTitle title) => title switch
+    {
+        GameTitle.Jak1 => "Jak 1", GameTitle.Jak2 => "Jak II", GameTitle.Jak3 => "Jak 3",
+        _ => throw new ArgumentOutOfRangeException(nameof(title)),
+    };
+}
+
 /// <summary>
 /// Where one copy of ReJak keeps its parts. A download has ReJak.exe at the top, with everything else in
 /// bin, data and launcher. A project checkout uses its build folders.
@@ -38,6 +50,31 @@ public sealed class Installation
 
     /// <summary>Lettering, sounds and pictures made from the player's own copy of the game.</summary>
     public string Art => Path.Combine(Project, "out", "launcher");
+
+    public string Work(GameTitle title) => Path.Combine(Project, "out", $"rejak-{title.Id()}");
+    public bool HasSource(GameTitle title) =>
+        !IsDownload && File.Exists(Path.Combine(Project, "goal_src", title.Id(), "game.gp"));
+
+    internal string Jak3BuildState => Path.Combine(Work(GameTitle.Jak3), "game-build.state");
+
+    // An older standalone build has no marker. Once this checkout starts an import,
+    // startup files alone cannot prove the remaining levels finished compiling.
+    internal bool Jak3BuildIncomplete
+    {
+        get
+        {
+            try { return File.Exists(Jak3BuildState) && File.ReadAllText(Jak3BuildState).Trim() != "complete"; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return true; }
+        }
+    }
+
+    public string GameProgram(GameTitle title)
+    {
+        if (title == GameTitle.Jak1 || IsDownload) return Game;
+        var side = Path.Combine(Work(title), "native", "bin", "ReJak.exe");
+        // An older Jak 1 runtime does not implement the Jak 3 input or debug hooks.
+        return title == GameTitle.Jak3 || File.Exists(side) ? side : Game;
+    }
 
     /// <summary>Returns null when the launcher isn't in a complete download or checkout.</summary>
     public static Installation? Find(string launcherFolder)

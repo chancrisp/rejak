@@ -10,6 +10,9 @@
 
 ;; DECOMP BEGINS
 
+(define-extern *rejak-adventure* symbol)
+(define-extern rejak-seed-frame (function none))
+
 ;; WARN: Return type mismatch time-frame vs none.
 (defun set-letterbox-frames ((arg0 time-frame))
   "Enable letterbox for the given amount of time."
@@ -1500,6 +1503,8 @@
     (with-profiler 'draw-hook *profile-draw-hook-color*
       (*draw-hook*)
       )
+    (when (= *rejak-adventure* #t)
+      (rejak-seed-frame))
 
     ;; more level loading
     (if (-> *level* loading-level)

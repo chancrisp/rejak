@@ -15,6 +15,12 @@
 (define-extern override-player-controls (function cpad-info int))
 (define-extern *highscore-info-array* (array highscore-info))
 (define-extern *user* symbol)
+(define-extern rejak-check-missions (function game-info none))
+(define-extern rejak-open-mission (function none))
+(define-extern rejak-check-collectibles (function game-info none))
+
+(define *rejak-edited-health* 0)
+(define *rejak-travel-pending* #f)
 
 ;; og:preserve-this added enum and helper functions to map orbs to money-per-level index
 (defenum level-money-data-index
@@ -579,6 +585,8 @@
      (inc-death-count! this)
      )
     )
+  ;; Only use the respawn path after the death and mission failure counters.
+  (when (= mode 'rejak-travel) (set! mode 'life))
   (kill-current-talker '() '() 'die)
   (case mode
     (('game 'boot)
@@ -775,6 +783,8 @@
                                   (stop arg0)
                                   (reset-actors arg1)
                                   (open! (-> *game-info* sub-task-list (game-task-node city-start-start)) 'event)
+                                  (when (and (= arg1 'game) (not arg3) (not arg4))
+                                    (rejak-open-mission))
                                   (if (and arg4 (nonzero? (-> arg4 node)))
                                       (task-node-open! (-> arg4 node) 'event)
                                       )
@@ -843,6 +853,7 @@
       (('gem)
        (when (< 0.0 arg1)
          (+! (-> this gem-total) arg1)
+         (rejak-check-collectibles this)
          (let ((s4-0 (handle->process arg2)))
            (if (and s4-0 (let ((a1-4 (new 'stack-no-clear 'event-message-block)))
                            (set! (-> a1-4 from) (process->ppointer pp))
@@ -862,6 +873,7 @@
        (when (< 0.0 arg1)
         (adjust-money-per-level this arg1 arg2)
         (+! (-> this skill-total) arg1)
+        (rejak-check-collectibles this)
         )
        (+! (-> this skill) arg1)
        (if (< 0.0 arg1)
@@ -905,6 +917,7 @@
            (set! (-> this task-complete-time s5-1) (-> *display* game-clock frame-counter))
            (+! (-> this fuel) 1.0)
            (logior! (-> this task-perm-list data s5-1 status) (entity-perm-status complete))
+           (rejak-check-missions this)
            (task-resolution-close! (the-as game-task s5-1))
            )
          )
@@ -1997,6 +2010,8 @@
             *PC-MIRROR-MODE-SET*)
     (set! (-> this leftx) (- 255 (the-as int (-> this leftx))))
     (set! (-> this rightx) (- 255 (the-as int (-> this rightx))))
+    (when (= this (-> *cpad-list* cpads 0))
+      (set! (-> *mouse-look* x) (- (-> *mouse-look* x))))
     ;; while in the progress menu, invert left/right as well
     (when *progress-process*
       ;; right = 5th bit and 1st index for pressure

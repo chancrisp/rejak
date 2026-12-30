@@ -1,0 +1,44 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; A replay goes through the game's task graph and equipment rules. Opening a
+;; continue point alone can leave the mission inactive or its doors locked.
+(define-extern *rejak-mission* string)
+(define-extern *rejak-practice* symbol)
+(define-extern *rejak-checkpoints* symbol)
+(define-extern *rejak-adventure* symbol)
+(define *rejak-queued-mission* (game-task none))
+
+(defun rejak-play-point ((task game-task-info))
+  ;; nest-barrier is a transition marker. set-continue! deliberately
+  ;; ignores it on a cold start. nest-gun is the persistent marker with
+  ;; the same position, camera and streaming requests.
+  (cond
+    ((and (= *rejak-adventure* #t) (string= (-> task name) "ruins-tower")) "ruins-tower")
+    ((string= (-> task play-continue) "nest-barrier") "nest-gun")
+    (else (-> task play-continue))))
+
+(defun rejak-mission-start ()
+  (set! *rejak-queued-mission* (game-task none))
+  (when (and (= *rejak-practice* #t) *rejak-mission*)
+    (let ((tasks (-> *game-info* play-list)))
+      (dotimes (i (-> tasks length))
+        (let ((task (-> tasks i)))
+          (when (and (-> task name) (string= *rejak-mission* (-> task name))
+                     (-> task play-continue) (nonzero? (-> task play-node))
+                     (get-continue-by-name *game-info* (rejak-play-point task)))
+            (set! *rejak-queued-mission* (the-as game-task i))
+            (return (rejak-play-point task))))))
+    (format #t "ReJak: unavailable replay ~S~%" *rejak-mission*))
+  (the-as string #f))
+
+(defun rejak-open-mission ()
+  ;; Consume the request once. Death and restart must use the manager's own
+  ;; checkpoints, and loading a file must never reapply this launch request.
+  (when (nonzero? *rejak-queued-mission*)
+    (let ((task *rejak-queued-mission*))
+      (set! *rejak-queued-mission* (game-task none))
+      (play-task task #f #f)
+      (format #t "ReJak: replay started ~A, checkpoint ~A~%"
+              (-> *game-info* play-list task name) (rejak-play-point (-> *game-info* play-list task)))))
+  (none))

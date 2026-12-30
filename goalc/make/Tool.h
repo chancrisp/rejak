@@ -12,11 +12,14 @@ struct PathMap {
   std::string apply_remaps(const std::string& input) const;
 };
 
+class BuildFileTimes;
+
 struct ToolInput {
   std::vector<std::string>& input;   // the input file
   std::vector<std::string>& deps;    // explicit dependencies
   std::vector<std::string>& output;  // produced output files.
   goos::Object arg;                  // optional argument
+  BuildFileTimes* times = nullptr;   // only valid while filtering one build
 };
 
 class Tool {

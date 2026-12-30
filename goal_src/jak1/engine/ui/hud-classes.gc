@@ -536,6 +536,73 @@
 ;; og:preserve-this
 (define-extern *game-counts* game-count-info)
 
+;; The standalone aqueduct has no entry in the campaign task remap.
+;; Keep the game-totals view available and draw its own counts next to the
+;; existing icons for both the normal and per-level views.
+(define-extern *sunspire-cell-count* int)
+(define-extern *sunspire-fly-count* int)
+
+(defun hud-in-sunspire? ()
+  (and *target* (-> *target* current-level) (= (-> *target* current-level name) 'sunspire)))
+
+;; Both ends of the optional warp use the current input device's action label.
+;; PadData::TRIANGLE is button index 12, even when rebound to a key.
+(define *sunspire-warp-key* (new 'global 'string 440 (the string '#f)))
+(define *sunspire-warp-text* (new 'global 'string 511 (the string '#f)))
+
+(defun sunspire-warp-prompt ((destination string))
+  (let ((fc (new 'stack 'font-context *font-default-matrix* 46 193 0.0
+                 (font-color progress-blue) (font-flags shadow kerning middle large))))
+    (set-width! fc 420)
+    (set-height! fc 30)
+    (set-scale! fc 0.68)
+    (format (clear *sunspire-warp-text*) "~S~S~S"
+            (if (pc-prompt-label! *sunspire-warp-key* 12) *sunspire-warp-key* "TRIANGLE")
+            "~+8H" destination)
+    (print-game-text *sunspire-warp-text* fc #f 128 22))
+  (none))
+
+;; Small rising sparks leave the sight line over each pad open. The much
+;; taller blue vents on the running line are pickups, with a different effect.
+(defpart 3104
+  :init-specs
+  ((:texture (starflash effects))
+   (:num 0.098)
+   (:x (meters -0.94) (meters 1.88))
+   (:y (meters 0.12) (meters 0.13))
+   (:z (meters -0.94) (meters 1.88))
+   (:scale-x (meters 0.14) (meters 0.34))
+   (:rot-z (degrees 0) (degrees 90))
+   (:scale-y :copy scale-x)
+   (:r 136.0) (:g 183.0) (:b 200.0) (:a 119.0)
+   (:vel-y (meters 0.007) (meters 0.011))
+   (:rotvel-z (degrees 0.42))
+   (:fade-a -0.43) (:timer (seconds 0.96)) (:flags (bit2 bit3 bit14))))
+
+(defpart 3105
+  :init-specs
+  ((:texture (middot effects))
+   (:num 0.17)
+   (:x (meters -0.59) (meters 1.18))
+   (:y (meters 0.19))
+   (:z (meters -0.59) (meters 1.18))
+   (:scale-x (meters 0.94) (meters 0.45)) (:scale-y :copy scale-x)
+   (:r 8.0) (:g 76.0) (:b 125.0) (:a 67.0)
+   (:vel-y (meters 0.005) (meters 0.003))
+   (:fade-a -0.46) (:timer (seconds 0.55)) (:flags (bit2 bit3 bit14))))
+
+(defpartgroup group-sunspire-warp
+  :id 743
+  :bounds (static-bspherem 0 1 0 4)
+  :parts ((sp-item 3104 :fade-after (meters 22) :falloff-to (meters 37))
+          (sp-item 3105 :fade-after (meters 26) :falloff-to (meters 37))))
+
+(defun hud-current-view ()
+  (if (and (= *hud-collectable-view* (hud-collectable-view level-totals))
+           (hud-in-sunspire?))
+    (hud-collectable-view original)
+    *hud-collectable-view*))
+
 (defmethod draw-hud ((this hud-money))
   (let ((t9-0 (method-of-type hud draw-hud))) (t9-0 this))
   (with-dma-buffer-add-bucket ((buf (-> (current-frame) global-buf)) (bucket-id debug))
@@ -543,7 +610,7 @@
            (string-y (/ (* (+ (-> this text-y) (* (-> this y-sgn) (-> this offset)) (-> this y-offset))
                            (the int (-> *video-parms* relative-y-scale)))
                         2)))
-      (case *hud-collectable-view*
+      (case (hud-current-view)
         (((hud-collectable-view game-totals))
          ;; show orbs collected/total across entire game
          (draw-string-xy-scaled (string-format "~D~%/~D"
@@ -864,7 +931,7 @@
            (string-y (/ (* (+ (-> this text-y) (* (-> this y-sgn) (-> this offset)) (-> this y-offset))
                            (the int (-> *video-parms* relative-y-scale)))
                         2)))
-      (case *hud-collectable-view*
+      (case (hud-current-view)
         (((hud-collectable-view game-totals))
          ;; show cells collected/total across entire game
          (draw-string-xy-scaled (string-format "~D~%/~D"
@@ -894,7 +961,9 @@
                                   0.8)))
         (((hud-collectable-view original))
          ;; show original (cells collected across entire game)
-         (draw-string-xy (string-format "~D" (-> this value))
+         (draw-string-xy (if (hud-in-sunspire?)
+                           (string-format "~D/3" *sunspire-cell-count*)
+                           (string-format "~D" (-> this value)))
                          buf
                          string-x
                          string-y
@@ -1076,7 +1145,7 @@
            (string-y (/ (* (+ (-> this text-y) (* (-> this y-sgn) (-> this offset)) (-> this y-offset))
                            (the int (-> *video-parms* relative-y-scale)))
                         2)))
-      (case *hud-collectable-view*
+      (case (hud-current-view)
         (((hud-collectable-view game-totals))
          ;; show flies collected/total across entire game
          (draw-string-xy-scaled (string-format " ~D~% /~D"
@@ -1104,7 +1173,9 @@
                                   0.8)))
         (((hud-collectable-view original))
          ;; show original (flies collected this level)
-         (draw-string-xy (string-format " ~D" (-> this value))
+         (draw-string-xy (if (hud-in-sunspire?)
+                           (string-format " ~D/7" *sunspire-fly-count*)
+                           (string-format " ~D" (-> this value)))
                          buf
                          string-x
                          string-y

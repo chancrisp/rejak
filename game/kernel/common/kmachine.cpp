@@ -1,6 +1,7 @@
 #include "kmachine.h"
 
 #include <algorithm>
+#include <cstring>
 #include <random>
 
 #include "common/global_profiler/GlobalProfiler.h"
@@ -898,9 +899,27 @@ u64 pc_prompt_text(u32 str_dest_ptr, u32 str_src_ptr, u32 text_id) {
   return out == text ? bool_to_symbol(false) : write_prompt(str_dest_ptr, out);
 }
 
+u64 pc_prompt_text_jak2(u32 dest, u32 src, u32 text_id, u32 swap_triggers) {
+  const auto* raw = Ptr<String>(src).c()->data();
+  if (g_game_version == GameVersion::Jak3 && text_id != 0x33 && text_id != 0x11 &&
+      text_id != 0x85 && !std::strchr(raw, '~')) {
+    return bool_to_symbol(false);
+  }
+  const std::string text = raw;
+  // The sequels share the controller glyphs, but the start prompt has a different text ID.
+  const auto out = input_prompts::translate_jak2(text, int(text_id), *input_prompts::current(),
+                                                 symbol_to_bool(swap_triggers),
+                                                 g_game_version == GameVersion::Jak3);
+  return out == text ? bool_to_symbol(false) : write_prompt(dest, out);
+}
+
 /// Button by pad index, movement (16), camera (17), or a contextual menu shortcut.
 u64 pc_prompt_label(u32 str_dest_ptr, u32 index) {
   const auto prompts = input_prompts::current();
+  if (g_game_version == GameVersion::Jak2 || g_game_version == GameVersion::Jak3) {
+    const auto text = input_prompts::draw_jak2(index, *prompts);
+    return text.empty() ? bool_to_symbol(false) : write_prompt(str_dest_ptr, text);
+  }
   if (index >= static_cast<u32>(input_prompts::MenuInput::NAVIGATE)) {
     const auto text = input_prompts::draw_menu_input(input_prompts::MenuInput(index), *prompts);
     return text.empty() ? bool_to_symbol(false) : write_prompt(str_dest_ptr, text);
@@ -1280,7 +1299,10 @@ void init_common_pc_port_functions(
   make_func_symbol_func("pc-set-mouse-camera-sens!", (void*)pc_set_mouse_camera_sens);
   make_func_symbol_func("pc-read-mouse-look!", (void*)pc_read_mouse_look);
   make_func_symbol_func("pc-read-menu-pointer!", (void*)pc_read_menu_pointer);
-  make_func_symbol_func("pc-prompt-text!", (void*)pc_prompt_text);
+  make_func_symbol_func("pc-prompt-text!",
+                        (g_game_version == GameVersion::Jak2 || g_game_version == GameVersion::Jak3)
+                            ? (void*)pc_prompt_text_jak2
+                            : (void*)pc_prompt_text);
   make_func_symbol_func("pc-prompt-label!", (void*)pc_prompt_label);
   make_func_symbol_func("pc-ignore-background-controller-events!",
                         (void*)pc_ignore_background_controller_events);
@@ -1314,7 +1336,7 @@ void init_common_pc_port_functions(
   // graphics things
   make_func_symbol_func("pc-set-vsync", (void*)pc_set_vsync);
   make_func_symbol_func("pc-set-msaa", (void*)pc_set_msaa);
-  if (g_game_version == GameVersion::Jak1) {
+  if (g_game_version != GameVersion::JakX) {
     make_func_symbol_func("pc-set-color-saturation", (void*)pc_set_color_saturation);
   }
   make_func_symbol_func("pc-set-frame-rate", (void*)pc_set_frame_rate);

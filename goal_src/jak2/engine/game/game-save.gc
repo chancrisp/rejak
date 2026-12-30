@@ -1540,6 +1540,10 @@
           )
       )
     )
+  ;; All task flags and saved totals have been restored at this point. The
+  ;; new-game path jumps straight to cfg-230 without checking an old slot.
+  (rejak-check-missions this)
+  (rejak-check-collectibles this)
   (label cfg-230)
   arg0
   )

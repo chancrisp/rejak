@@ -106,6 +106,10 @@ struct PadSnapshot {
   MenuKey menu_confirm;
   MenuKey menu_back;
 
+  // The left stick also controls vehicle lean. Keep the keyboard contribution
+  // separate so a controller tilt cannot accelerate or brake a vehicle.
+  int keyboard_move_y = 0;
+
   // Normal Buttons
   bool select() const { return button_data.at(static_cast<int>(ButtonIndex::SELECT)); };
   bool l3() const { return button_data.at(static_cast<int>(ButtonIndex::L3)); };
@@ -219,6 +223,15 @@ struct PadData : PadSnapshot {
   }
 
   bool analogs_being_simulated() { return analog_sim_tracker > 0; }
+  void set_keyboard_axis(int axis, bool minimum, bool pressed) {
+    const int direction = minimum == pressed ? -1 : 1;
+    analog_data.at(axis) += direction * ANALOG_NEUTRAL;
+    if (axis == LEFT_Y) {
+      keyboard_move_y += direction;
+    }
+    update_analog_sim_tracker(!pressed);
+  }
+
   void update_analog_sim_tracker(bool released) {
     if (released) {
       analog_sim_tracker--;
@@ -245,6 +258,7 @@ struct PadData : PadSnapshot {
   }
 
   void clear_analogs() {
+    keyboard_move_y = 0;
     for (auto& x : analog_data) {
       x = ANALOG_NEUTRAL;
     }
@@ -431,6 +445,7 @@ extern const InputBindingGroups DEFAULT_CONTROLLER_BINDS;
 extern const InputBindingGroups DEFAULT_KEYBOARD_BINDS;
 /// https://wiki.libsdl.org/SDL3/SDL_MouseButtonEvent
 extern const InputBindingGroups DEFAULT_MOUSE_BINDS;
+extern const InputBindingGroups JAK2_MOUSE_BINDS;
 
 /// A CommandBinding by contrast is a way to map some arbitrary runtime command to
 /// a user initiated input.

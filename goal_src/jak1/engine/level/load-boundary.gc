@@ -742,7 +742,9 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defun render-boundaries ()
-  (when (-> *level* border?)
+  ;; Sunspire sits near the world origin. Campaign boundaries would unload it
+  ;; as the player crosses the valley.
+  (when (and (-> *level* border?) (not (level-get *level* 'sunspire)))
     (set! (-> *load-boundary-target* 2 quad) (-> *load-boundary-target* 0 quad))
     (set! (-> *load-boundary-target* 3 quad) (-> *load-boundary-target* 1 quad))
     (set! (-> *load-boundary-target* 0 quad) (-> (camera-pos) quad))

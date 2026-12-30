@@ -33,8 +33,14 @@
     (set! time-of-day-effect nothing)
     )
 
+;; The debug selection is session-local. The renderer consumes the actual
+;; particle input below, after the game's area, script and weather restrictions.
+(define *rejak-weather-mode* 'game)
+(define *rejak-effective-rain* 0.0)
+
 (defbehavior time-of-day-update time-of-day-proc ()
   (time-of-day-effect)
+  (set! *rejak-effective-rain* 0.0)
   (let ((gp-0 #t))
     (dotimes (v1-0 (-> *level* length))
       (let ((a0-3 (-> *level* level v1-0)))
@@ -57,9 +63,11 @@
             )
           )
         (set! (-> s5-0 y) (-> *math-camera* trans y))
-        (if (< 0.0 (-> *setting-control* user-current rain))
-            (update-rain (-> *setting-control* user-current rain) s5-0 s4-0)
-            )
+        (let ((rain (-> *setting-control* user-current rain)))
+          (when (> rain 0.0)
+            (when *rejak-jak2-reimagined*
+              (set! *rejak-effective-rain* (fmin 1.0 rain)))
+            (update-rain rain s5-0 s4-0)))
         (if (< 0.0 (-> *setting-control* user-current snow))
             (update-snow (-> *setting-control* user-current snow) s5-0 s4-0)
             )
@@ -379,10 +387,42 @@
     )
   )
 
+(defun rejak-weather-override? ()
+  (and *rejak-jak2-reimagined* *rejak-debug-checkpoint*
+       (!= *rejak-weather-mode* 'game) (not (movie?))
+       (-> *setting-control* user-current weather)
+       (not (-> *time-of-day-context* use-camera-other))
+       (let ((area (level-get-target-inside *level*)))
+         (and area (-> area info sky) (> (-> area info max-rain) 0.0)))))
+
 (defun update-time-of-day ((arg0 time-of-day-context))
   (with-pp
     (set! (-> arg0 exterior-level) #f)
-    (init-weather! *mood-control*)
+    (cond
+      ((rejak-weather-override?)
+       ;; Borrow the stock weather controls for this calculation only. The
+       ;; engine still applies its blended area rain cap, sound and lightning.
+       (let* ((mood *mood-control*)
+              (enabled (-> mood overide-weather-flag))
+              (cloud (-> mood overide cloud))
+              (fog (-> mood overide fog)))
+         (set! (-> mood overide-weather-flag) #t)
+         ;; Stock rain is 4 * (cloud - .5) * (fog - .5), capped at .75.
+         (case *rejak-weather-mode*
+           (('rain)
+            (set! (-> mood overide cloud) 0.8)
+            (set! (-> mood overide fog) 0.75))
+           (('downpour)
+            (set! (-> mood overide cloud) 0.95)
+            (set! (-> mood overide fog) 0.95))
+           (else
+             (set! (-> mood overide cloud) 0.0)
+             (set! (-> mood overide fog) 0.0)))
+         (init-weather! mood)
+         (set! (-> mood overide cloud) cloud)
+         (set! (-> mood overide fog) fog)
+         (set! (-> mood overide-weather-flag) enabled)))
+      (else (init-weather! *mood-control*)))
     (update-colors-for-time *sky-work* (-> arg0 time))
     (cond
       ((-> arg0 overide-enable)

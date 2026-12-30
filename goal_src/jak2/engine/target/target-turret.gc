@@ -1007,6 +1007,27 @@
   (none)
   )
 
+(defbehavior rejak-turret-input! base-turret ()
+  ;; Right-stick aiming uses the same acceleration, inversion and mechanical
+  ;; stops as the left stick. Stick drift must not interrupt a left-stick turn.
+  (let ((rx (the-as int (-> *cpad-list* cpads 0 rightx)))
+        (ry (the-as int (-> *cpad-list* cpads 0 righty))))
+    (when (or (> (abs (- rx 128)) 32) (> (abs (- ry 128)) 32))
+      (set! (-> self rotyvv) (analog-input-horizontal-first rx 128.0 32.0 110.0 -98304.0))
+      (set! (-> self rotxvv) (analog-input-vertical-first ry 128.0 32.0 110.0 -65536.0))))
+  ;; Mouse input is already a signed angular displacement. Stop old stick
+  ;; momentum on handover and let the turret's normal angle limits run below.
+  (when (and (not *mouse-look-used?*)
+             (or (!= (-> *mouse-look* x) 0.0) (!= (-> *mouse-look* y) 0.0)))
+    (set! *mouse-look-used?* #t)
+    (set! (-> self rotxvv) 0.0)
+    (set! (-> self rotyvv) 0.0)
+    (set! (-> self rotxv) 0.0)
+    (set! (-> self rotyv) 0.0)
+    (-! (-> self roty) (-> *mouse-look* x))
+    (+! (-> self rotx) (-> *mouse-look* y)))
+  (none))
+
 (defstate active (base-turret)
   :virtual #t
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
@@ -1243,6 +1264,10 @@
       ;; og:preserve-this respect the camera settings
       (set! (-> self rotyvv) (analog-input-horizontal-first (the-as int (-> *cpad-list* cpads 0 leftx)) 128.0 32.0 110.0 -98304.0))
       (set! (-> self rotxvv) (analog-input-vertical-first (the-as int (-> *cpad-list* cpads 0 lefty)) 128.0 32.0 110.0 -65536.0))
+      (when (and *rejak-jak2-reimagined* *target* (not (paused?))
+                 (nonzero? (-> *target* turret))
+                 (= self (handle->process (-> *target* turret handle))))
+        (rejak-turret-input!))
       )
     (+! (-> self rotyv) (* (-> self rotyvv) (seconds-per-frame)))
     (seek! (-> self rotyv) 0.0 (* 32768.0 (seconds-per-frame)))
@@ -1930,7 +1955,8 @@
 
 (defmethod deactivate ((this base-turret))
   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
-  (if (valid? (-> this hud) (the-as type #f) "" #t 0)
+  ;; Validate the pointer alone. handle->process checks the PID in the upper half.
+  (if (and (-> this hud process) (valid? (-> this hud process) (the-as type #f) "" #t 0))
       (send-event (handle->process (-> this hud)) 'hide-and-die)
       )
   (sound-stop (-> this sound-id 0))

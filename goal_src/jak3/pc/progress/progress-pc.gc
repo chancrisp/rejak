@@ -97,6 +97,7 @@
   )
 
 (defbehavior progress-trans progress ()
+  (rejak-progress-input! self)
   ;; og:preserve-this added variable
   (let ((speed-mod (if (-> *pc-settings* fast-progress?) (-> *pc-cheat-state* progress-speed) 1.0)))
     (cond
@@ -341,6 +342,7 @@
 
 (defbehavior progress-post progress ()
   (local-vars (sv-208 font-context) (sv-212 int) (sv-216 hud-box) (sv-220 symbol))
+  (rejak-progress-draw! self)
   (when (-> self current-options)
     (set-selected-color self)
     (set! (-> self scissor-count) -1)

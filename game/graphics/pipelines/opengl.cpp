@@ -22,6 +22,7 @@
 
 #include "game/graphics/display.h"
 #include "game/graphics/gfx.h"
+#include "game/graphics/jak2_photo.h"
 #include "game/graphics/opengl_renderer/OpenGLRenderer.h"
 #include "game/graphics/opengl_renderer/debug_gui.h"
 #include "game/graphics/screenshot.h"
@@ -407,7 +408,7 @@ GLDisplay::GLDisplay(SDL_Window* window, SDL_GLContext gl_context, bool is_main)
   glGetIntegerv(GL_MAX_SAMPLES, &m_max_samples);
   if (is_main) {
     g_frame_timing = {};
-    if (g_gfx_data->version == GameVersion::Jak1) {
+    if (g_gfx_data->version != GameVersion::JakX) {
       m_trophy_popup = std::make_unique<rejak::TrophyPopup>();
     }
   }
@@ -427,6 +428,16 @@ GLDisplay::GLDisplay(SDL_Window* window, SDL_GLContext gl_context, bool is_main)
   m_input_manager->register_command(
       CommandBinding::Source::KEYBOARD,
       CommandBinding(SDLK_F2, [&]() { m_take_screenshot_next_frame = true; }));
+  if (is_main && g_game_version == GameVersion::Jak2 && Gfx::g_global_settings.jak2_reimagined) {
+    m_input_manager->register_command(
+        CommandBinding::Source::KEYBOARD,
+        CommandBinding(SDLK_F6, [this](const SDL_Event& event) {
+          // A player's own action always takes priority over the shortcut.
+          if (!event.key.repeat && !m_input_manager->is_key_bound(SDLK_F6)) {
+            jak2_photo::toggle_requested = true;
+          }
+        }));
+  }
 
   const auto& bind = Gfx::g_debug_settings.toggle_fullscreen_key;
 
@@ -632,6 +643,19 @@ void render_game_frame(int game_width,
       options.msaa_samples = g_screen_shot_settings->msaa;
       options.screenshot_path =
           file_util::make_screenshot_filepath(g_game_version, get_screen_shot_name());
+    }
+    if (g_game_version == GameVersion::Jak2 && jak2_photo::capture_requested.exchange(false)) {
+      // Record exactly the photographed frame at the player's resolution.
+      // The renderer owns the filename and does not touch F2's clipboard path.
+      const auto stem = "jak2-photo-" + str_util::current_local_timestamp_no_colons();
+      auto path = file_util::make_screenshot_filepath(g_game_version, stem);
+      for (int i = 2; file_util::file_exists(path); ++i) {
+        path = file_util::make_screenshot_filepath(g_game_version, fmt::format("{}-{}", stem, i));
+      }
+      options.screenshot_path = path;
+      options.save_screenshot = true;
+      options.internal_res_screenshot = true;
+      options.quick_screenshot = false;
     }
 
     options.draw_small_profiler_window =

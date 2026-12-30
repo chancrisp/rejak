@@ -775,13 +775,23 @@ s32 find_or_add_texture_to_level(tfrag3::Level& out,
                                  u8* eye_out,
                                  GameVersion version) {
   s32 idx_in_level_texture = INT32_MAX;
+  if (version == GameVersion::Jak2 && pc_combo_tex_id == 0 && debug_name != "yakow-lod0") {
+    // Untextured merc draws use the same neutral multiplier as tfrag, tie and shrub.
+    // The yakow has a specific missing fur material handled below.
+    pc_combo_tex_id = (u32(TextureDB::kPlaceholderWhiteTexturePage) << 16) |
+                      TextureDB::kPlaceholderWhiteTextureId;
+  }
   std::optional<u32> car_base_id;
   if (version == GameVersion::JakX) {
     car_base_id = find_jakx_car_base_texture(tex_db, pc_combo_tex_id);
   }
+  // debug_name identifies the model or envmap request. The level stores the
+  // texture's own name, so comparing against debug_name duplicates every draw.
+  const auto tex_it = tex_db.textures.find(pc_combo_tex_id);
+  const auto& texture_name = tex_it == tex_db.textures.end() ? debug_name : tex_it->second.name;
   for (s32 i = 0; i < (int)out.textures.size(); i++) {
     if (out.textures[i].combo_id == pc_combo_tex_id &&
-        (car_base_id || out.textures[i].debug_name == debug_name)) {
+        (car_base_id || out.textures[i].debug_name == texture_name)) {
       idx_in_level_texture = i;
       break;
     }
@@ -789,7 +799,6 @@ s32 find_or_add_texture_to_level(tfrag3::Level& out,
 
   if (idx_in_level_texture == INT32_MAX) {
     // not added to level, add it
-    auto tex_it = tex_db.textures.find(pc_combo_tex_id);
     if (tex_it == tex_db.textures.end()) {
       if (pc_combo_tex_id == 0 && debug_name == "yakow-lod0") {
         // this texture is missing in the real game, and it ends up using an invalid texture
@@ -837,32 +846,18 @@ s32 find_or_add_texture_to_level(tfrag3::Level& out,
       *eye_out = idx == right_id;
     }
   } else if (eye_out && (pc_combo_tex_id >> 16) == eye_tpage) {
-    auto tex_it = tex_db.textures.find(pc_combo_tex_id);
-    if (tex_it == tex_db.textures.end()) {
-      // fmt::print("{} got dynamic merc texture (no known texture)\n", debug_name);
-    } else {
-      // fmt::print("{} got dynamic merc texture (will overwrite {})\n", debug_name,
-      //                  tex_it->second.name);
-    }
     u32 idx = pc_combo_tex_id & 0xffff;
 
     if (idx == left_id || idx == right_id) {
-      if (!hdr.eye_ctrl) {
-        fmt::print("no eye ctrl, but expected one for {}\n", debug_name);
-        // it looks like these models have half-implemented eyes - the texture IDs are there, but
-        // there's no eye control.
-        if (debug_name != "kor-break-lod0" && debug_name != "errol-lowres-lod1" &&
-            debug_name != "kleever-rider-lod0") {
-          ASSERT(false);
-        }
+      if (hdr.eye_ctrl) {
+        *eye_out = (hdr.eye_ctrl->eye_slot * 2) + (idx == right_id);
+      } else {
+        // Like merc-fragment::login-adgifs, keep the static texture when there
+        // is no eye controller. Reading a missing slot can select another actor's eyes.
+        ASSERT_MSG(debug_name == "kor-break-lod0" || debug_name == "errol-lowres-lod1" ||
+                       debug_name == "kleever-rider-lod0",
+                   fmt::format("Missing eye controller for {}", debug_name));
       }
-      if (idx == left_id) {
-        *eye_out = (hdr.eye_ctrl->eye_slot * 2);
-      } else if (idx == right_id) {
-        *eye_out = (hdr.eye_ctrl->eye_slot * 2) + 1;
-      }
-    } else {
-      // fmt::print("got unknown tex id in eye page: {}\n", idx);
     }
   }
 

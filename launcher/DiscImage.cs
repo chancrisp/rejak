@@ -37,13 +37,15 @@ public static partial class DiscImage
     [GeneratedRegex(@"BOOT2\s*=\s*cdrom0:\\*([A-Z]{4})_(\d{3})\.(\d{2})", RegexOptions.IgnoreCase)]
     private static partial Regex BootFile();
 
-    /// <summary>Returns the disc's serial. Throws SetupException if this isn't a complete Jak 1 disc.</summary>
-    public static string Check(string path)
+    /// <summary>Check the disc layout and game before handing the image to the validating importer.</summary>
+    public static string Check(string path, bool jak2 = false) => Check(path, jak2 ? GameTitle.Jak2 : GameTitle.Jak1);
+
+    public static string Check(string path, GameTitle title)
     {
         try
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            return Check(file);
+            return Check(file, title);
         }
         catch (Exception error) when (error is UnauthorizedAccessException or IOException and not SetupException)
         {
@@ -52,8 +54,12 @@ public static partial class DiscImage
         }
     }
 
-    public static string Check(Stream file)
+    public static string Check(Stream file, bool jak2 = false) => Check(file, jak2 ? GameTitle.Jak2 : GameTitle.Jak1);
+
+    public static string Check(Stream file, GameTitle title)
     {
+        var advice = $"Choose the ISO of your {title.Label()} disc";
+        SetupException NotADisc() => new("That isn't a PS2 disc image", advice);
         var volume = Read(file, VolumeSector * (long)Sector, Sector);
         if (volume is null || volume[0] != 1 || !volume.AsSpan(1, 5).SequenceEqual("CD001"u8))
             throw NotADisc();
@@ -96,19 +102,18 @@ public static partial class DiscImage
         var boot = settings is { } cnf ? Read(file, cnf.Start, Math.Min(cnf.Length, Sector)) : null;
         var match = boot is null ? Match.Empty : BootFile().Match(Encoding.ASCII.GetString(boot));
         var serial = $"{match.Groups[1].Value.ToUpperInvariant()}-{match.Groups[2].Value}{match.Groups[3].Value}";
-        if (match.Success && Others.TryGetValue(serial, out var other))
+        if (title == GameTitle.Jak1 && match.Success && Others.TryGetValue(serial, out var other))
             throw new SetupException($"That's {other}", "ReJak needs the first game, The Precursor Legacy");
         // A cut-off copy can lose the listing that names the game, so say that first.
         if (end > file.Length)
             throw new SetupException("This ISO is incomplete", "Copy it from your disc again");
         if (!match.Success)
             throw NotADisc();
-        return Jak1.Contains(serial) ? serial
-            : throw new SetupException("That's a different PS2 game", "Choose the ISO of your Jak 1 disc");
+        var detected = Jak1.Contains(serial) ? "Jak 1" : Others.GetValueOrDefault(serial);
+        if (detected == title.Label()) return serial;
+        throw new SetupException(detected is null ? "That's a different PS2 game" : $"That's {detected}", advice);
     }
 
-    private static SetupException NotADisc() =>
-        new("That isn't a PS2 disc image", "Choose the ISO of your Jak 1 disc");
 
     /// <summary>Position and length from a folder entry. Both are stored twice; this uses the little-endian copy.</summary>
     private static (long Start, int Length) Extent(ReadOnlySpan<byte> entry) =>

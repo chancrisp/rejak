@@ -1,4 +1,4 @@
-"""Crop three 16:9 in-game captures into the launcher pictures and the README cover."""
+"""Crop three 16:9 captures into launcher backgrounds and a split-screen cover."""
 from pathlib import Path
 from sys import argv
 from PIL import Image, ImageDraw, ImageOps
@@ -8,10 +8,6 @@ if len(argv) != 4:
 root = Path(__file__).resolve().parents[1]
 art = root / 'launcher/Art'
 faithful, reimagined, menu = (Image.open(path).convert('RGB') for path in argv[1:])
-
-# Reimagined stays gray until the mode is ready.
-reimagined = ImageOps.autocontrast(ImageOps.grayscale(reimagined), cutoff=(1, .2)).point(
-    lambda value: round(255 * (value / 255) ** 1.25)).convert('RGB')
 
 
 def crop(image, x, y, width, size):
@@ -65,8 +61,7 @@ def write(text, center, middle, height, lit=False):
 
 
 write('FAITHFUL', 410, 520, 78, lit=True)
-write('REIMAGINED', 1375, 492, 78)
-write('COMING SOON', 1375, 556, 42)
+write('REIMAGINED', 1375, 520, 78)
 logo = Image.open(art / 'ReJak.png')
 logo = logo.resize((760, round(760 * logo.height / logo.width)), Image.Resampling.LANCZOS)
 cover.paste(logo, ((WIDTH - logo.width) // 2, 34), logo)

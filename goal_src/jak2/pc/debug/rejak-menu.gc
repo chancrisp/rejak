@@ -1,0 +1,329 @@
+;;-*-Lisp-*-
+(in-package goal)
+(declare-file (debug))
+
+;; Change the available balances without marking any pickups or missions as done.
+(defun dm-rejak-health ((id int) (msg debug-menu-msg) (value int) (old int))
+  (cond
+    ((and *target* (-> *target* fact))
+     (let ((fact (-> *target* fact)))
+       (when (= msg (debug-menu-msg press))
+         (set! (-> fact health) (fmin (-> fact health-max) (the float value)))
+         (set! *rejak-edited-health* (the int (-> fact health)))
+         (set! (-> fact health-pickup-time) (-> *display* game-clock frame-counter)))
+       (the int (-> fact health))))
+    (else 0)))
+
+(defun dm-rejak-orbs ((id int) (msg debug-menu-msg) (value int) (old int))
+  (when (= msg (debug-menu-msg press))
+    (set! (-> *game-info* skill) (the float value)))
+  (the int (-> *game-info* skill)))
+
+(defun dm-rejak-gems ((id int) (msg debug-menu-msg) (value int) (old int))
+  (when (= msg (debug-menu-msg press))
+    (set! (-> *game-info* gem) (the float value)))
+  (the int (-> *game-info* gem)))
+
+(defun dm-rejak-refill ((id object))
+  (when *target*
+    (send-event *target* 'get-pickup (pickup-type ammo-yellow) 1000.0)
+    (send-event *target* 'get-pickup (pickup-type ammo-red) 1000.0)
+    (send-event *target* 'get-pickup (pickup-type ammo-blue) 1000.0)
+    (send-event *target* 'get-pickup (pickup-type ammo-dark) 1000.0)
+    (send-event *target* 'get-pickup (pickup-type eco-pill-dark) 1000.0))
+  #t)
+
+(defun dm-rejak-equip ((id object))
+  ;; Set both masks so that recalculating a mission's available equipment
+  ;; doesn't take it away. Leave security passes and mission flags untouched.
+  (let ((gear (game-feature gun gun-yellow gun-red gun-blue gun-dark
+                            gun-upgrade-speed gun-upgrade-ammo gun-upgrade-damage
+                            board darkjak darkjak-bomb0 darkjak-bomb1 darkjak-invinc darkjak-giant)))
+    (logior! (-> *game-info* features) gear)
+    (logior! (-> *game-info* debug-features) gear))
+  (debug-menu-context-send-msg *debug-menu-context* (debug-menu-msg update) (debug-menu-dest open-menus))
+  (dm-rejak-refill id))
+
+(defun dm-rejak-travel ((name string))
+  ;; Keep the selected destination independent of automatic checkpoint changes.
+  (let ((point (get-continue-by-name *game-info* (if name name *rejak-debug-checkpoint*))))
+    (cond
+      (point
+       (when (and *rejak-jak2-reimagined* *rejak-trial?*)
+         ;; Only Retry spot passes a false name. An explicit destination leaves
+         ;; the trial even when the selected checkpoint is the same one.
+         (rejak-trial-action (if name 0 1))
+         (set! *rejak-trial-phase* 0)
+         (set! *rejak-trial-gates* 0)
+         (when name
+           (when *rejak-trial-lent-board?*
+             (logclear! (-> *game-info* features) (game-feature board))
+             (logclear! (-> *game-info* debug-features) (game-feature board))
+             (set! *rejak-trial-lent-board?* #f))
+           (set! *rejak-trial?* #f)))
+       (when *rejak-jak2-reimagined*
+         (set! *rejak-weather-mode* 'game)
+         (set! *rejak-effective-rain* 0.0))
+       (set! *rejak-debug-checkpoint* (-> point name))
+       (when name
+         (debug-menu-context-close-submenu *debug-menu-context*)
+         (debug-menu-context-close-submenu *debug-menu-context*))
+       (set! *rejak-travel-pending* #t)
+       (set! (-> *game-info* mode) 'play)
+       (set-continue! *game-info* point #f)
+       (initialize! *game-info* 'rejak-travel (the-as game-save #f) (the-as string #f))
+       #t)
+      (else #f))))
+
+;; Keep the clock's running state independent of the lighting preset. The
+;; engine updates its counters, sun and moon from the hour change event.
+(defun dm-rejak-hour ((id int))
+  (let ((tod (ppointer->process *time-of-day*)))
+    (cond
+      ((and *rejak-jak2-reimagined* *rejak-debug-checkpoint* tod)
+       ;; Integer IDs in a literal debug menu template have three tag bits.
+       (send-event tod 'change 'hour (/ id 8))
+       (set! (-> *time-of-day-context* mode) (time-of-day-palette-id unk3))
+       #t)
+      (else #f))))
+
+(define *rejak-saved-day-rate* 0.0)
+
+(defun dm-rejak-clock ((id symbol) (msg debug-menu-msg))
+  (let ((tod (ppointer->process *time-of-day*)))
+    (cond
+      ((and *rejak-jak2-reimagined* *rejak-debug-checkpoint* tod)
+       (when (= msg (debug-menu-msg press))
+         (cond
+           ((and (= id 'freeze) (!= (-> *time-of-day* 0 time-ratio) 0.0))
+            (set! *rejak-saved-day-rate* (-> *time-of-day* 0 time-ratio))
+            (send-event tod 'change 'ratio 0.0))
+           ((and (= id 'resume) (= (-> *time-of-day* 0 time-ratio) 0.0))
+            (if (!= *rejak-saved-day-rate* 0.0)
+                (send-event tod 'change 'ratio *rejak-saved-day-rate*)
+                (time-of-day-setup #t))
+            (set! *rejak-saved-day-rate* 0.0))))
+       (= (= id 'freeze) (= (-> *time-of-day* 0 time-ratio) 0.0)))
+      (else #f))))
+
+(defun dm-rejak-weather ((id symbol) (msg debug-menu-msg))
+  (when (and *rejak-jak2-reimagined* *rejak-debug-checkpoint* (= msg (debug-menu-msg press)))
+    (set! *rejak-weather-mode* id))
+  (= id *rejak-weather-mode*))
+
+(defun dm-rejak-clean-view ((id object) (msg debug-menu-msg))
+  (when (and *rejak-jak2-reimagined* *rejak-debug-checkpoint* (= msg (debug-menu-msg press)))
+    (set! *rejak-clean-view?* (not *rejak-clean-view?*)))
+  *rejak-clean-view?*)
+
+(defun dm-rejak-photo ((id object))
+  (and *rejak-debug-checkpoint* (= *master-mode* 'menu) (rejak-enter-photo!)))
+
+;; The launcher embeds this same Travel menu as its checkpoint catalog.
+;; Only standalone continues belong here, never movie or change-continue triggers.
+;; This template is literal data. The flag handler expects the tagged integer
+;; masks from game-feature and game-secrets, not unevaluated GOAL forms.
+(when (and *rejak-debug-checkpoint* (-> *debug-menu-context* root-menu))
+  (set! *display-sha* #f)
+  (let* ((root (-> *debug-menu-context* root-menu))
+         (entry (debug-menu-make-from-template *debug-menu-context*
+          '(menu "ReJak"
+            (int-var "Health" #f dm-rejak-health 6 1 #t 1 8)
+            (int-var "Orbs" #f dm-rejak-orbs 6 1 #t 0 286)
+            (int-var "Skull Gems" #f dm-rejak-gems 6 1 #t 0 999)
+            (flag "Invincible" 8 dm-game-secret-toggle-pick-func)
+            (flag "Jet-Board" 1024 dm-game-feature-toggle-pick-func)
+            (flag "Dark Jak" 8192 dm-game-feature-toggle-pick-func)
+            (flag "Endless Dark Eco" 16 dm-game-secret-toggle-pick-func)
+            (menu "Morph Gun"
+              (flag "Scatter Gun" 128 dm-game-feature-toggle-pick-func)
+              (flag "Blaster" 64 dm-game-feature-toggle-pick-func)
+              (flag "Vulcan Fury" 256 dm-game-feature-toggle-pick-func)
+              (flag "Peace Maker" 512 dm-game-feature-toggle-pick-func)
+              (flag "Faster fire" 16384 dm-game-feature-toggle-pick-func)
+              (flag "Extra ammo" 32768 dm-game-feature-toggle-pick-func)
+              (flag "Extra damage" 65536 dm-game-feature-toggle-pick-func)
+              (flag "Endless ammo" 4 dm-game-secret-toggle-pick-func))
+            (function "Refill ammo and Eco" #f dm-rejak-refill)
+            (menu "Dark powers"
+              (flag "Dark Bomb" 4194304 dm-game-feature-toggle-pick-func)
+              (flag "Dark Blast" 8388608 dm-game-feature-toggle-pick-func)
+              (flag "Dark Invincibility" 16777216 dm-game-feature-toggle-pick-func)
+              (flag "Dark Giant" 33554432 dm-game-feature-toggle-pick-func))
+            (menu "City passes"
+              (flag "Red pass" 262144 dm-game-feature-toggle-pick-func)
+              (flag "Green pass" 524288 dm-game-feature-toggle-pick-func)
+              (flag "Yellow pass" 1048576 dm-game-feature-toggle-pick-func)
+              (flag "Blue pass" 2097152 dm-game-feature-toggle-pick-func))
+            (function "Equip all gear" #f dm-rejak-equip)
+            (menu "Travel"
+              (menu "Fortress"
+                (function "Prison cells" "prison-start" dm-rejak-travel)
+                (function "Escape route" "forexita-start" dm-rejak-travel)
+                (function "Guard towers" "forexita-mid" dm-rejak-travel)
+                (function "Pipe" "forexita-tube" dm-rejak-travel)
+                (function "Exit" "forexitb-end" dm-rejak-travel)
+                (function "Rescue" "forresca-start" dm-rejak-travel)
+                (function "Rescue midpoint" "forrescb-mid" dm-rejak-travel))
+              (menu "Haven City"
+                (function "Slums" "ctysluma-start" dm-rejak-travel)
+                (function "Alley" "ctysluma-alley" dm-rejak-travel)
+                (function "Fortress gate" "ctysluma-fort-entrance" dm-rejak-travel)
+                (function "Canal" "ctyslumb-start" dm-rejak-travel)
+                (function "Lower slums" "ctyslumc-start" dm-rejak-travel)
+                (function "Hideout" "hideout-start" dm-rejak-travel)
+                (function "Oracle" "oracle-start" dm-rejak-travel)
+                (function "Onin's tent" "onintent-start" dm-rejak-travel))
+              (menu "Port"
+                (function "Port" "ctyport-start" dm-rejak-travel)
+                (function "Outside saloon" "ctyport-hiphog" dm-rejak-travel)
+                (function "Hip Hog Saloon" "hiphog-start" dm-rejak-travel)
+                (function "Outside gun course" "ctyport-gungame" dm-rejak-travel)
+                (function "Gun course" "gungame-start" dm-rejak-travel)
+                (function "Warp gate" "ctyport-warp" dm-rejak-travel)
+                (function "Underport gate" "ctyport-under" dm-rejak-travel))
+              (menu "Main Town"
+                (function "Main streets A" "ctygena-start" dm-rejak-travel)
+                (function "Main streets B" "ctygenb-start" dm-rejak-travel)
+                (function "Main streets C" "ctygenc-start" dm-rejak-travel)
+                (function "Brutter" "ctymarka-brutter" dm-rejak-travel)
+                (function "Tanker" "ctymarkb-tanker" dm-rejak-travel)
+                (function "Palace lift" "ctypal-shaft" dm-rejak-travel)
+                (function "Tomb entrance" "ctypal-tomb" dm-rejak-travel))
+              (menu "Industrial Zone"
+                (function "Industrial district" "ctyinda-start" dm-rejak-travel)
+                (function "Factory district" "ctyindb-start" dm-rejak-travel)
+                (function "Power station gate" "ctyinda-vinroom" dm-rejak-travel)
+                (function "Power station" "vinroom-start" dm-rejak-travel)
+                (function "Warp platform" "vinroom-face-warp" dm-rejak-travel)
+                (function "Exit door" "vinroom-face-door" dm-rejak-travel)
+                (function "Construction gate" "ctyinda-consite" dm-rejak-travel))
+              (menu "Gardens"
+                (function "Entrance" "ctyfarma-start" dm-rejak-travel)
+                (function "Airlock" "ctyfarma-airlock" dm-rejak-travel)
+                (function "Upper gardens" "ctyfarmb-start" dm-rejak-travel))
+              (menu "Dead Town"
+                (function "Entrance" "ruins-start" dm-rejak-travel)
+                (function "Tower" "ruins-tower" dm-rejak-travel)
+                (function "Hut" "ruins-hut" dm-rejak-travel)
+                (function "Tower exit" "ruins-tower-end" dm-rejak-travel))
+              (menu "No Man's Canyon"
+                (function "Entrance" "mincan-start" dm-rejak-travel))
+              (menu "Underport"
+                (function "Entrance" "under-start" dm-rejak-travel)
+                (function "Airlock" "under-airlock" dm-rejak-travel))
+              (menu "Pumping Station"
+                (function "Entrance" "atoll-start" dm-rejak-travel)
+                (function "Battlefield" "atoll-battle" dm-rejak-travel))
+              (menu "Sewers"
+                (function "Entrance" "sewer-start" dm-rejak-travel)
+                (function "Escape" "sewesc-start" dm-rejak-travel))
+              (menu "Strip Mine"
+                (function "Entrance" "strip-start" dm-rejak-travel)
+                (function "Warp gate" "strip-warp" dm-rejak-travel)
+                (function "Second gate" "strip-warp-2" dm-rejak-travel)
+                (function "Upper ledge" "strip-drop-midpoint" dm-rejak-travel))
+              (menu "Drill Platform"
+                (function "First platform" "drill1-warp" dm-rejak-travel)
+                (function "Central platform" "drillmid-checkpoint" dm-rejak-travel)
+                (function "Center section B" "drillmid-checkpoint-b" dm-rejak-travel)
+                (function "Center section C" "drillmid-checkpoint-c" dm-rejak-travel)
+                (function "Gunship" "drill-warp-gunship" dm-rejak-travel)
+                (function "Outer platform" "drill3-warp" dm-rejak-travel)
+                (function "Escape" "drill-escape" dm-rejak-travel))
+              (menu "Mountain Temple"
+                (function "Entrance" "mountain-start" dm-rejak-travel)
+                (function "Summit" "mountain-top" dm-rejak-travel)
+                (function "Dark Eco" "mountain-dark-eco" dm-rejak-travel)
+                (function "Grind rail" "mountain-grind-rail" dm-rejak-travel)
+                (function "Temple door" "mountain-door" dm-rejak-travel)
+                (function "Avalanche" "mountain-aval" dm-rejak-travel))
+              (menu "Haven Forest"
+                (function "Entrance" "forest-start" dm-rejak-travel)
+                (function "Great tree" "forest-tree" dm-rejak-travel))
+              (menu "Palace"
+                (function "Cable car" "palcab-start" dm-rejak-travel)
+                (function "Cable car midpoint" "palcab-mid" dm-rejak-travel)
+                (function "Entrance" "palent-start" dm-rejak-travel)
+                (function "Throne entrance" "palent-throne" dm-rejak-travel)
+                (function "Rooftop" "palroof-throne" dm-rejak-travel)
+                (function "Rooftop battle" "palroof-boss" dm-rejak-travel)
+                (function "Throne room" "throne-ashelin" dm-rejak-travel))
+              (menu "Stadium"
+                (function "Entrance" "stadium-start" dm-rejak-travel)
+                (function "Garage" "garage-start-skate" dm-rejak-travel)
+                (function "Jet-Board park" "skatea-start" dm-rejak-travel)
+                (function "Training course" "skatea-training" dm-rejak-travel)
+                (function "Class 3 track" "stadiumb-start" dm-rejak-travel)
+                (function "Class 2 track" "stadiumc-start" dm-rejak-travel)
+                (function "Class 1 track" "stadiumd-start" dm-rejak-travel)
+                (function "Blimp" "stadium-blimp" dm-rejak-travel))
+              (menu "Dig Site"
+                (function "Entrance" "dig1-start" dm-rejak-travel)
+                (function "Lower dig" "dig3-start" dm-rejak-travel)
+                (function "Totem" "dig-totem" dm-rejak-travel)
+                (function "Excavation" "dig3b-start" dm-rejak-travel)
+                (function "Back room" "dig3b-back-room" dm-rejak-travel))
+              (menu "Ammo Dump"
+                (function "Entrance" "fordumpa-start" dm-rejak-travel)
+                (function "Midpoint" "fordumpa-midpoint" dm-rejak-travel)
+                (function "Depot" "fordumpb-start" dm-rejak-travel)
+                (function "Exit" "fordumpc-start" dm-rejak-travel))
+              (menu "Mar's Tomb"
+                (function "Entrance" "tomb-start" dm-rejak-travel)
+                (function "Lower chamber" "tomb-start-bottom" dm-rejak-travel)
+                (function "Poles" "tomb-poles-start" dm-rejak-travel)
+                (function "Water" "tomb-water-start" dm-rejak-travel)
+                (function "Boulder approach" "tomb-boulder-pre" dm-rejak-travel)
+                (function "Boulder exit" "tomb-boulder-end" dm-rejak-travel)
+                (function "Inner chamber" "tombc-midpoint" dm-rejak-travel)
+                (function "Final chamber" "tombd-start" dm-rejak-travel)
+                (function "Boss arena" "tombboss-play-start" dm-rejak-travel))
+              (menu "Construction Site"
+                (function "Entrance" "consite-start" dm-rejak-travel)
+                (function "Runway" "consite-runway" dm-rejak-travel)
+                (function "Airlock" "consite-airlock" dm-rejak-travel))
+              (menu "Weapons Factory"
+                (function "Landing pad" "caspad-start" dm-rejak-travel)
+                (function "Lab gate" "caspad-face-castle" dm-rejak-travel)
+                (function "Factory gate" "castle-start" dm-rejak-travel)
+                (function "Midpoint" "castle-midpoint" dm-rejak-travel)
+                (function "Boss arena" "casboss-start" dm-rejak-travel))
+              (menu "Metal Head Nest"
+                (function "Entrance" "nest-start" dm-rejak-travel)
+                (function "Cannon" "nest-gun" dm-rejak-travel)
+                (function "Inner nest" "nestb-start" dm-rejak-travel)
+                (function "Final battle" "nestb-boss" dm-rejak-travel)
+                (function "Pit" "nestb-boss-pit" dm-rejak-travel)))
+            (function "Retry spot" #f dm-rejak-travel)))))
+    ;; Leave the launcher's literal Travel catalog and Retry terminator alone.
+    ;; Insert Photo mode before Retry at runtime to keep existing shortcuts.
+    (when *rejak-jak2-reimagined*
+      (let* ((menu (-> (the-as debug-menu-item-submenu entry) submenu))
+             (tail (the-as pair (last (-> menu items))))
+             (retry (the-as debug-menu-node (car tail))))
+        (set! (car tail) (debug-menu-make-from-template *debug-menu-context*
+                           '(function "Photo mode" #f dm-rejak-photo)))
+        (debug-menu-append-item menu retry)
+        (debug-menu-append-item menu
+          (debug-menu-make-from-template *debug-menu-context*
+            '(menu "Time of day"
+              (function "Sunrise" 7 dm-rejak-hour)
+              (function "Noon" 12 dm-rejak-hour)
+              (function "Sunset" 18 dm-rejak-hour)
+              (function "Twilight" 19 dm-rejak-hour)
+              (function "Night" 23 dm-rejak-hour)
+              (flag "Freeze time" freeze dm-rejak-clock)
+              (flag "Resume time" resume dm-rejak-clock)
+              (menu "Weather"
+                (flag "Game weather" game dm-rejak-weather)
+                (flag "Clear" clear dm-rejak-weather)
+                (flag "Rain" rain dm-rejak-weather)
+                (flag "Downpour" downpour dm-rejak-weather)))))
+        (debug-menu-append-item menu
+          (debug-menu-make-from-template *debug-menu-context*
+            '(flag "Clean view" #f dm-rejak-clean-view)))))
+    (set! (-> entry parent) root)
+    (set! (-> root items) (dcons entry (-> root items)))
+    (debug-menu-rebuild root)
+    (debug-menu-context-default-selection *debug-menu-context* #f)))

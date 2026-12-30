@@ -83,6 +83,7 @@
   )
 
 (define *update-leaf-when-outside-bsp* #t)
+(define-extern *rejak-adventure* symbol)
 
 (defun update-visible ((arg0 math-camera))
   (local-vars (s4-0 level-vis-info))
@@ -106,6 +107,15 @@
                                              )
                   )
             (cond
+              ;; The lower gallery is outside the disc's visibility cells.
+              ;; A missing cell must not strand target-continue waiting for a
+              ;; visibility stream that does not exist. The loader marks the
+              ;; gallery always visible. Hide the enclosed exterior cells.
+              ((and (= *rejak-adventure* #t) (= (-> s5-1 name) 'templex)
+                    (or (= (-> s5-1 all-visible?) 'loading)
+                        (< (-> arg0 trans y) (meters 109.0))))
+               (mem-set32! (-> s5-1 vis-bits) (* 4 a2-0) 0)
+               (set! (-> s5-1 all-visible?) #t))
               ((or (not (-> s5-1 force-all-visible?)) (-> s5-1 inside-boxes?))
                (cond
                  ((or *artist-all-visible* (not (-> s5-1 vis-info 0)))

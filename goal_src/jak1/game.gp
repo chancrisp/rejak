@@ -1662,6 +1662,10 @@
 ;; the DGO file
 (custom-level-cgo "TSZ.DGO" "test-zone/testzone.gd")
 
+;; Sunspire Aqueduct custom level
+(build-custom-level "sunspire")
+(custom-level-cgo "SSP.DGO" "sunspire/sunspire.gd")
+
 ;; generate the art group for a custom actor.
 ;; requires a .glb model file in custom_assets/jak1/models/custom_levels
 ;; options:
@@ -2107,6 +2111,7 @@
 (goal-src "pc/features/autosplit-h.gc")
 (goal-src "pc/features/autosplit.gc" "autosplit-h" "task-control-h" "progress-static")
 (goal-src "pc/features/speedruns.gc" "speedruns-h" "autosplit-h")
+(goal-src "pc/rejak-sessions.gc" "speedruns" "game-info")
 (goal-src "pc/pc-cheats.gc" "dma-buffer")
 (goal-src "pc/pckernel-h.gc" "dma-buffer")
 (goal-src "pc/pckernel-impl.gc" "pckernel-h" "pc-cheats")
@@ -2117,12 +2122,14 @@
 (goal-src "pc/control-hints.gc" "subtitle")
 (goal-src "pc/progress-pc.gc" "progress" "pckernel")
 (goal-src "pc/hud-classes-pc.gc" "pckernel" "hud" "battlecontroller" "generic-obs")
+(goal-src "pc/last-seed.gc" "hud-classes-pc" "rejak-sessions")
 (goal-src "pc/debug/anim-tester-x.gc" "pckernel" "gstring" "joint" "process-drawable" "art-h" "effect-control")
 (goal-src "pc/debug/entity-debug.gc" "debug" "main-h" "entity" "pckernel" "font")
 (goal-src "pc/debug/default-menu-pc.gc" "anim-tester-x" "part-tester" "entity-debug")
 (goal-src "pc/debug/pc-debug-common.gc" "pckernel-impl" "entity-h" "game-info-h" "level-h" "settings-h" "gsound-h" "target-util")
 (goal-src "pc/debug/pc-debug-methods.gc" "pc-debug-common")
 (goal-src "levels/test-zone/test-zone-obs.gc" "process-drawable")
+(goal-src "levels/sunspire/sunspire-obs.gc" "plat-eco" "crates" "babak" "main")
 
 (group-list "all-code"
   `(,@(reverse *all-gc*))

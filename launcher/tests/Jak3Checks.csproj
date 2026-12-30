@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>../../out/rejak-jak3/obj/checks/</BaseIntermediateOutputPath>
+    <BaseOutputPath>../../out/rejak-jak3/checks/bin/</BaseOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Jak3Checks.cs;../Controls.cs;../DebugCheckpoints.cs;../DiscImage.cs;../EditionStore.cs;../FaithfulBackups.cs;../Installation.cs;../Jak2Checkpoints.cs" />
+    <EmbeddedResource Include="../../goal_src/jak3/pc/debug/rejak-menu.gc" LogicalName="rejak-menu-jak3.gc" />
+    <EmbeddedResource Include="../../goal_src/jak3/engine/level/level-info.gc" LogicalName="jak3-level-info.gc" />
+    <Compile Include="../TrophyStore.cs;../GameSetup.cs;../DiscArt.cs;../DiscSounds.cs" />
+    <EmbeddedResource Include="../../game/sound/common/interp_table.inc" LogicalName="interp_table.inc" />
+    <EmbeddedResource Include="../../game/external/jak3_trophies.inc" LogicalName="jak3_trophies.inc" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>

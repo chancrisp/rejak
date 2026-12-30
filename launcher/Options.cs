@@ -15,7 +15,7 @@ public partial class MainWindow
     private void BuildOptions()
     {
         string[] labels = ["Frame rate", "Anti aliasing", "VSync", "Stick deadzone",
-                           "Smooth movement", "Camera X", "Camera distance", "Subtitles"];
+                           "Smooth movement", "Camera X", "Camera distance", "Subtitles", "Extra checkpoints"];
         foreach (string label in labels)
         {
             int index = rows.Count;
@@ -38,7 +38,8 @@ public partial class MainWindow
                 var arrow = new Button
                 {
                     Content = direction < 0 ? "◀" : "▶", Width = 48, Height = 48,
-                    FontSize = 17, Focusable = false, IsTabStop = false
+                    Style = (Style)FindResource("MenuButton"), Padding = new Thickness(5),
+                    Focusable = false, IsTabStop = false
                 };
                 AutomationProperties.SetName(arrow, (direction < 0 ? "Previous " : "Next ") + label);
                 arrow.Click += (_, _) => { grid.Focus(); Change(index, direction); };
@@ -146,6 +147,7 @@ public partial class MainWindow
             5 => draft with { InvertCameraX = !draft.InvertCameraX },
             6 => draft with { CameraDistance = Cycle(draft.CameraDistance, step, 0, 1, 2) },
             7 => draft with { Subtitles = !draft.Subtitles },
+            8 => draft with { ExtraCheckpoints = !draft.ExtraCheckpoints },
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
         if (draft != previous) sounds.Adjust();
@@ -159,7 +161,7 @@ public partial class MainWindow
                            Toggle(draft.VSync), FormattableString.Invariant($"{draft.Deadzone:0.##%}"),
                            Toggle(draft.SmoothMovement), draft.InvertCameraX ? "Original" : "Modern",
                            draft.CameraDistance switch { 1 => "Far", 2 => "Farther", _ => "Original" },
-                           Toggle(draft.Subtitles), $"{draft.Saturation}%"];
+                           Toggle(draft.Subtitles), Toggle(draft.ExtraCheckpoints), $"{draft.Saturation}%"];
         Saturation.Value = draft.Saturation;
         Ps2Label.Lit = draft.Saturation == EditionSettings.Ps2Saturation;
         ShowColorPreview(Saturation.IsKeyboardFocusWithin);
@@ -177,7 +179,10 @@ public partial class MainWindow
         {
             CheckIdle();
             draft = store.Read(Selected);
-            EditionTitle.Text = $"{Selected} settings";
+            rows[8].Row.Visibility = section == GameTitle.Jak2 ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var entry in rows)
+                if (entry.Row != Saturation) entry.Row.Height = section == GameTitle.Jak2 ? 44 : 50;
+            EditionTitle.Text = $"{EditionName} settings";
             DisplayValues();
             Home.Visibility = Visibility.Collapsed;
             Options.Visibility = Visibility.Visible;
@@ -214,7 +219,8 @@ public partial class MainWindow
 
     private void NavigateOptions(Key key)
     {
-        int index = rows.FindIndex(r => r.Row.IsFocused);
+        var visible = rows.Where(r => r.Row.IsVisible).ToList();
+        int index = visible.FindIndex(r => r.Row.IsFocused);
         switch (key)
         {
             case Key.Enter:
@@ -222,17 +228,17 @@ public partial class MainWindow
             case Key.F1:
             case Key.Escape: CancelSettings(this, new()); break;
             case Key.Down:
-                if (index == rows.Count - 1) Save.Focus();
-                else rows[index + 1].Row.Focus();
+                if (index == visible.Count - 1) Save.Focus();
+                else visible[index + 1].Row.Focus();
                 break;
             case Key.Up:
                 if (index == 0) Save.Focus();
-                else rows[index < 0 ? rows.Count - 1 : index - 1].Row.Focus();
+                else visible[index < 0 ? visible.Count - 1 : index - 1].Row.Focus();
                 break;
             case Key.Left:
             case Key.Right:
                 if (index < 0) (key == Key.Left ? Cancel : Save).Focus();
-                else Change(index, key == Key.Left ? -1 : 1);
+                else Change(rows.IndexOf(visible[index]), key == Key.Left ? -1 : 1);
                 break;
         }
     }

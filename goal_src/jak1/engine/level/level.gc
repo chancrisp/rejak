@@ -710,9 +710,12 @@
 
 ;; method 10 level
 (defmethod is-object-visible? ((this level) (arg0 int))
-  "Is arg0 visible? Note that this will return #f if the visibility data is not loaded."
-  ;; og:preserve-this pc port added option to show every actor regardless
+  "Is arg0 visible according to this level's visibility data or the PC overrides?"
   (with-pc
+    ;; Sunspire has no VIS file. Its empty bitset would prevent every actor from spawning.
+    (when (and (= (-> this name) 'sunspire) (not (-> this vis-info 0)))
+      (return #t))
+    ;; og:preserve-this pc port added option to show every actor regardless
     (if (not (-> *pc-settings* ps2-actor-vis?)) (return #t)))
   ;; check the vis bits!
   (let* (;; lwu v1, 388(a0)
@@ -977,6 +980,7 @@
 
 ;; og:preserve-this Set by the isolated ReJak launcher session only.
 (define-extern *rejak-debug-checkpoint* string)
+(define-extern rejak-mission-start (function string))
 
 (defun play ((use-vis symbol) (init-game symbol))
   "The entry point to the actual game! This allocates the level heaps, loads some data, sets some default parameters and sets the startup level."
@@ -987,9 +991,11 @@
   ;;(kernel-shutdown)
   ;; og:preserve-this Let the game's continue data supply both the starting
   ;; level and the spawn, camera and adjacent levels for this checkpoint.
-  (let* ((requested (and *debug-segment* *rejak-debug-checkpoint*))
+  (let* ((requested (if (and *debug-segment* *rejak-debug-checkpoint*)
+                         *rejak-debug-checkpoint*
+                         (rejak-mission-start)))
          (point (if requested
-                  (get-continue-by-name *game-info* *rejak-debug-checkpoint*)
+                  (get-continue-by-name *game-info* requested)
                   (the-as continue-point #f)))
          (startup-level (cond
                           ;; Some checkpoints are in a sublevel whose actors
@@ -999,7 +1005,7 @@
                           (*debug-segment* 'village1)
                           (else 'title))))
     (when (and requested (not point))
-      (format #t "Unknown ReJak checkpoint ~S~%" *rejak-debug-checkpoint*)
+      (format #t "Unknown ReJak checkpoint ~S~%" requested)
       (kernel-shutdown)
       (return 0))
     (stop 'play)

@@ -56,6 +56,15 @@ class MakeSystem {
                                               const std::shared_ptr<goos::EnvironmentObject>& env);
 
   std::vector<std::string> get_dependencies(const std::string& target) const;
+  // Only return a file list when it completely describes this package's build.
+  struct PackageInputs {
+    std::vector<std::string> files;
+    // GOAL sources and their outputs in the same order used by make().
+    std::vector<std::pair<std::string, std::string>> objects;
+  };
+  std::optional<PackageInputs> package_inputs(const std::string& target) const;
+  void enable_dgo_cache();
+  void restore_compiler_objects(const PackageInputs& graph, size_t count);
   std::vector<std::string> filter_dependencies(const std::vector<std::string>& all_deps);
 
   bool make(const std::string& target, bool force, bool verbose, bool gen_report);

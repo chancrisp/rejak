@@ -12,5 +12,7 @@
     <Compile Include="../Controls.cs" Link="Controls.cs" />
     <Compile Include="../Installation.cs" Link="Installation.cs" />
     <Compile Include="../DebugCheckpoints.cs" Link="DebugCheckpoints.cs" />
+    <Compile Include="../Jak2Checkpoints.cs" Link="Jak2Checkpoints.cs" />
+    <EmbeddedResource Include="../../goal_src/jak2/pc/debug/rejak-menu.gc" LogicalName="rejak-menu.gc" />
   </ItemGroup>
 </Project>

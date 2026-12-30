@@ -96,6 +96,17 @@
          (a1-1 (the int (-> v1-1 x)))
          (a3-1 (the int (- (-> v1-1 z) (-> v1-1 x))))
          (f0-6 (- 1.0 (-> this menu-transition))))
+    ;; Single-button notices draw Continue directly instead of a submenu row.
+    ;; Match the visible bar before aspect correction, leaving Yes/No prompts alone.
+    (let ((options (-> this current-options)))
+      (when (or (= options *icon-info-options*) (= options *hero-mode-message-options*)
+                (= options *secrets-insufficient-space-options*) (= options *error-loading-options*)
+                (= options *error-auto-saving-options*) (= options *card-removed-options*)
+                (= options *error-disc-removed-options*) (= options *error-reading-options*)
+                (and (= options *insufficient-space-options*)
+                     (!= (-> this starting-state) 'insufficient-space)
+                     (!= (-> this starting-state) 'no-memory-card)))
+        (rejak-register-row! 0 (-> v1-1 x) (the float arg1) (-> v1-1 z) (the float (+ arg1 arg2)))))
     (with-dma-buffer-add-bucket ((s3-0 (-> *display* frames (-> *display* on-screen) global-buf)) (bucket-id hud-draw-hud-alpha))
       (when (not (-> *pc-settings* use-vis?))
         (set! a1-1 (the int (adjust-game-x (the float a1-1))))
@@ -241,6 +252,7 @@
   (let ((s2-0 (memcard-unlocked-secrets? arg0 #t))
         (f30-0 (fmax 0.0 (* 2.0 (- 0.5 (-> arg0 menu-transition))))))
     (adjust-font-origin-y arg0 arg1 (-> this offset-y))
+    (rejak-register-row! arg2 70.0 (-> arg1 origin y) 445.0 (+ (-> arg1 origin y) 18.0))
     (set-scale! arg1 0.5)
     (if (= arg2 (-> arg0 option-index)) 33 32)
     (let ((f0-3 (if (logtest? s2-0 (-> this mask))
@@ -1172,6 +1184,8 @@
                (f26-0 (+ (-> s3-1 y) (* f0-4 (the float arg2))))
                (f28-1 (+ f26-0 f0-4))
                )
+          ;; The right side is the save preview, never a selectable slot.
+          (rejak-register-row! arg2 (-> s3-1 x) f26-0 (lerp (-> s3-1 x) (-> s3-1 z) 0.4) f28-1)
           (let ((s2-0 *progress-save-info*))
             (set! (-> font-ctx origin x) (adjust-x-if-needed (+ 10.0 (-> s3-1 x))))
             (set! (-> font-ctx origin y) (+ f26-0 (* 0.5 (- f0-4 (* 32.0 (-> font-ctx scale))))))
@@ -1338,6 +1352,7 @@
              (f28-1 (+ (-> s2-0 y) (* f24-0 (the float arg2))))
              (f26-0 (+ f28-1 f24-0))
              )
+        (rejak-register-row! arg2 (-> s2-0 x) f28-1 (lerp (-> s2-0 x) (-> s2-0 z) 0.4) f26-0)
         (let* ((f0-7
                  (print-game-text (lookup-text! *common-text* (-> this name) #f) font-ctx #t 44 (bucket-id hud-draw-hud-alpha))
                  )
@@ -1850,6 +1865,7 @@
                     (= *title-pc* (-> arg0 current-options))
                     (not (memcard-unlocked-secrets? #f #f))
                     ))
+      (rejak-register-row! arg2 70.0 (- (-> arg1 origin y) 6.0) 445.0 (+ (-> arg1 origin y) 29.0))
       (cond
         ((= (-> arg0 option-index) arg2)
           (draw-highlight-bar arg0 arg1 (the int (+ -6.0 (-> arg1 origin y))) 35 f30-0)
@@ -1875,6 +1891,7 @@
       (-! offset-y 0.07)
       )
     (adjust-font-origin-y progress fnt offset-y)
+    (rejak-register-row! arg2 70.0 (- (-> fnt origin y) 6.0) 445.0 (+ (-> fnt origin y) 29.0))
     (when (nonzero? (-> this name))
       (set-color! fnt (if (= arg2 (-> progress option-index)) (font-color font-color-32) (font-color font-color-33)))
       (cond
@@ -1898,6 +1915,7 @@
                    (draw-highlight-bar progress fnt (the int (+ 29.0 (-> fnt origin y))) 23 alpha)
                    (+! (-> fnt origin y) 29.0)
                    (set-scale! fnt 0.60))
+                 (rejak-choice-position! progress fnt)
                  (cond
                    ((-> choice 0)
                     (string-format "~33L~S~44L ~S"
@@ -2103,6 +2121,7 @@
 
 ;; WARN: Return type mismatch int vs object.
 (defmethod draw-yes-no-style-footer ((this progress) (font-ctx font-context) (yes-text-id text-id) (no-text-id text-id))
+  (rejak-choice-position! this font-ctx)
   (string-format
     (if (-> this yes-no-choice)
       "~33L~S~44L ~S"

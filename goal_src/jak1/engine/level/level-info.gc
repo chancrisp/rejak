@@ -2526,3 +2526,167 @@
        :wait-for-load #t))
 
 (cons! *level-load-list* 'test-zone)
+
+(define sunspire
+  (new 'static
+       'level-load-info
+       :index 27
+       :name 'sunspire
+       :visname 'sunspire-vis
+       :nickname 'ssp
+       :packages
+       '()
+       :sound-banks
+       '(village1)
+       :music-bank 'village1
+       :ambient-sounds
+       '()
+       :mood '*village1-mood*
+       :mood-func 'update-mood-village1
+       :ocean 'none
+       :sky #t
+       :sun-fade 1.0
+       :continues
+       '((new 'static
+             'continue-point
+             :name "sunspire-start"
+             :level 'sunspire
+             :trans
+             (new 'static 'vector :x (meters -38.5) :y (meters 42.5) :z (meters 18.5) :w 1.0)
+             :quat
+             (new 'static 'quaternion :x 0.0 :y 0.9163 :z 0.0 :w 0.4005)
+             :camera-trans
+             (new 'static 'vector :x (meters -46.94) :y (meters 45.9) :z (meters 26.31) :w 1.0)
+             :camera-rot
+             (new 'static 'array float 9 -0.679 0.0 -0.734 0.044 0.998 -0.041 0.733 -0.060 -0.678)
+             :load-commands
+             '()
+             :vis-nick 'none
+             :lev0 'sunspire
+             :disp0 'display
+             :lev1 #f
+             :disp1 #f)
+            (new 'static
+             'continue-point
+             :name "sunspire-east"
+             :level 'sunspire
+             :trans
+             (new 'static 'vector :x (meters 14.1) :y (meters 42.4) :z (meters -23.0) :w 1.0)
+             :quat
+             (new 'static 'quaternion :x 0.0 :y -0.99911 :z 0.0 :w 0.04219)
+             :camera-trans
+             (new 'static 'vector :x (meters 15.06961) :y (meters 46.55) :z (meters -11.54095) :w 1.0)
+             :camera-rot
+             (new 'static 'array float 9 -0.99644 0.0 0.08431 -0.01012 0.99277 -0.11957 -0.0837 -0.12 -0.98924)
+             :load-commands '()
+             :vis-nick 'none
+             :lev0 'sunspire
+             :disp0 'display
+             :lev1 #f
+             :disp1 #f)
+            (new 'static
+             'continue-point
+             :name "sunspire-rest"
+             :level 'sunspire
+             :trans
+             (new 'static 'vector :x (meters 16.85) :y (meters 44.4) :z (meters -51.3) :w 1.0)
+             :quat
+             (new 'static 'quaternion :x 0.0 :y 0.94285 :z 0.0 :w 0.33321)
+             :camera-trans
+             (new 'static 'vector :x (meters 9.62412) :y (meters 48.55) :z (meters -42.35368) :w 1.0)
+             :camera-rot
+             (new 'static 'array float 9 -0.77794 0.0 -0.62834 0.0754 0.99277 -0.09335 0.62379 -0.12 -0.77232)
+             :load-commands '()
+             :vis-nick 'none
+             :lev0 'sunspire
+             :disp0 'display
+             :lev1 #f
+             :disp1 #f)
+            (new 'static
+             'continue-point
+             :name "sunspire-dial"
+             :level 'sunspire
+             :trans
+             (new 'static 'vector :x (meters 49.55) :y (meters 46.4) :z (meters -68.08) :w 1.0)
+             :quat
+             (new 'static 'quaternion :x 0.0 :y 1.0 :z 0.0 :w 0.0)
+             :camera-trans
+             (new 'static 'vector :x (meters 49.55) :y (meters 50.55) :z (meters -56.58) :w 1.0)
+             :camera-rot
+             (new 'static 'array float 9 -1.0 0.0 0.0 0.0 0.99277 -0.12 0.0 -0.12 -0.99277)
+             :load-commands '()
+             :vis-nick 'none
+             :lev0 'sunspire
+             :disp0 'display
+             :lev1 #f
+             :disp1 #f)
+            (new 'static
+             'continue-point
+             :name "sunspire-high"
+             :level 'sunspire
+             :trans
+             (new 'static 'vector :x (meters 24.36) :y (meters 53.45) :z (meters -79.425) :w 1.0)
+             :quat
+             (new 'static 'quaternion :x 0.0 :y -0.64142 :z 0.0 :w 0.76719)
+             :camera-trans
+             (new 'static 'vector :x (meters 35.67811) :y (meters 57.6) :z (meters -81.46226) :w 1.0)
+             :camera-rot
+             (new 'static 'array float 9 0.17715 0.0 0.98418 -0.1181 0.99277 0.02126 -0.97707 -0.12 0.17587)
+             :load-commands '()
+             :vis-nick 'none
+             :lev0 'sunspire
+             :disp0 'display
+             :lev1 #f
+             :disp1 #f)
+            (new 'static
+             'continue-point
+             :name "sunspire-head"
+             :level 'sunspire
+             :trans
+             (new 'static 'vector :x (meters -48.0) :y (meters 53.45) :z (meters -18.76) :w 1.0)
+             :quat
+             (new 'static 'quaternion :x 0.0 :y 0.0 :z 0.0 :w 1.0)
+             :camera-trans
+             (new 'static 'vector :x (meters -48.0) :y (meters 57.6) :z (meters -30.26) :w 1.0)
+             :camera-rot
+             (new 'static 'array float 9 1.0 0.0 0.0 0.0 0.99277 0.12 0.0 -0.12 0.99277)
+             :load-commands '()
+             :vis-nick 'none
+             :lev0 'sunspire
+             :disp0 'display
+             :lev1 #f
+             :disp1 #f)
+            (new 'static
+             'continue-point
+             :name "sunspire-garden"
+             :level 'sunspire
+             :trans
+             (new 'static 'vector :x (meters -13.35) :y (meters 33.72) :z (meters -20.91) :w 1.0)
+             :quat
+             (new 'static 'quaternion :x 0.0 :y 0.93025 :z 0.0 :w 0.36692)
+             :camera-trans
+             (new 'static 'vector :x (meters -21.2006) :y (meters 37.87) :z (meters -12.50654) :w 1.0)
+             :camera-rot
+             (new 'static 'array float 9 -0.73074 0.0 -0.68266 0.08192 0.99277 -0.08769 0.67773 -0.12 -0.72545)
+             :load-commands '()
+             :vis-nick 'none
+             :lev0 'sunspire
+             :disp0 'display
+             :lev1 #f
+             :disp1 #f))
+       :tasks
+       '()
+       :priority 100
+       :load-commands
+       '()
+       :alt-load-commands
+       '()
+       :bsp-mask #xffffffffffffffff
+       :bsphere
+       (new 'static 'sphere :w 167772160000.0)
+       :bottom-height (meters -15)
+       :run-packages
+       '()
+       :wait-for-load #t))
+
+(cons! *level-load-list* 'sunspire)

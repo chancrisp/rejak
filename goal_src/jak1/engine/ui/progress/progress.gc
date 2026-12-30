@@ -161,6 +161,7 @@
 
 (defun get-next-task-up ((cur-task-idx int) (lev-idx int))
   "find next available task. skips over unknown tasks and doesn't do anything if none are found"
+  (when (sunspire-page? lev-idx) (return (min 2 (+ cur-task-idx 1))))
   (let ((gp-0 cur-task-idx))
     (let ((s4-0 (+ cur-task-idx 1))
           (s3-0 (-> *level-task-data* lev-idx)))
@@ -171,6 +172,7 @@
 
 (defun get-next-task-down ((cur-task-idx int) (lev-idx int))
   "find previous available task. skips over unknown tasks and doesn't do anything if none are found"
+  (when (sunspire-page? lev-idx) (return (max 0 (- cur-task-idx 1))))
   (let ((gp-0 cur-task-idx))
     (let ((s4-0 (+ cur-task-idx -1))
           (s3-0 (-> *level-task-data* lev-idx)))
@@ -185,7 +187,7 @@
       (while (and (< s4-0 (length *level-task-data*)) (= gp-0 lev-idx))
         (if (= (-> *game-info* level-opened s4-0) 1) (set! gp-0 s4-0))
         (+! s4-0 1)))
-    gp-0))
+    (if (and (= gp-0 lev-idx) (hud-in-sunspire?)) (the-as int (level-task-data-index max)) gp-0)))
 
 (defun get-next-level-down ((lev-idx int))
   (let ((v0-0 lev-idx))
@@ -430,6 +432,9 @@
            (set! *master-mode* 'progress)
            (let ((s4-1 (-> *target* current-level)))
              (cond
+               ((hud-in-sunspire?)
+                (set! *sunspire-pause-orbs* (sunspire-count-orbs))
+                (set! (-> s5-1 0 display-level-index) (the-as int (level-task-data-index max))))
                ((!= *kernel-boot-message* 'play) (set! (-> s5-1 0 display-level-index) 4))
                ((or (= s4-1 #f) (< (length *level-task-data-remap*) (-> s4-1 info index))) (set! (-> s5-1 0 display-level-index) 0) 0)
                (else (set! (-> s5-1 0 display-level-index) (-> *level-task-data-remap* (+ (-> s4-1 info index) -1))))))
@@ -1024,7 +1029,7 @@
             (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons triangle))
             (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons triangle))
             (if (= (-> this display-state) (progress-screen settings)) (sound-play "menu-stats") (sound-play "cursor-options"))
-            (load-level-text-files (-> *level-task-data* (-> this display-level-index) text-group-index))
+            (load-level-text-files (-> (progress-page-info (-> this display-level-index)) text-group-index))
             (set! (-> this next-display-state) (progress-screen invalid)))))
         ((or (cpad-pressed? 0 x) (cpad-pressed? 0 circle))
          (cond
@@ -1046,7 +1051,7 @@
                  ((= (-> s5-0 (-> this option-index) name) (text-id exit-demo)) (set! *master-exit* 'force) (set-master-mode 'game))
                  ((= (-> s5-0 (-> this option-index) name) (text-id back))
                   (if (= (-> this display-state) (progress-screen settings)) (sound-play "menu-stats") (sound-play "cursor-options"))
-                  (load-level-text-files (-> *level-task-data* (-> this display-level-index) text-group-index))
+                  (load-level-text-files (-> (progress-page-info (-> this display-level-index)) text-group-index))
                   (set! (-> this next-display-state) (progress-screen invalid)))))
               ((!= (-> s5-0 (-> this option-index) option-type) (game-option-type yes-no))
                (case (-> s5-0 (-> this option-index) option-type)
@@ -1091,7 +1096,8 @@
                         (the-as symbol (-> (the-as (pointer uint32) (-> s5-0 (-> this option-index) value-to-modify))))))
                  (('ntsc) (push! this) (set! (-> this next-display-state) (progress-screen pal-change-to-60hz)))))
               (((game-option-type language))
-               (if (not (-> this language-transition)) (load-level-text-files (-> this display-level-index)))))))))))
+               (if (not (or (-> this language-transition) (sunspire-page? (-> this display-level-index))))
+                 (load-level-text-files (-> this display-level-index)))))))))))
   0
   (none))
 
@@ -1208,7 +1214,7 @@
   :code
     (behavior ()
       (loop
-        (when (and (cpad-hold? 0 l1) (cpad-hold? 0 r1) *cheat-mode*)
+        (when (and (cpad-hold? 0 l1) (cpad-hold? 0 r1) *cheat-mode* (not (sunspire-page? (-> self display-level-index))))
           (when (and (< (-> self task-index) (-> *level-task-data* (-> self display-level-index) nb-of-tasks))
                      (>= (-> self task-index) 0))
             (let ((gp-0 (-> *level-task-data* (-> self display-level-index) task-info (-> self task-index) task-id)))
@@ -1293,7 +1299,7 @@
   :post
     (behavior ()
       (let* ((a1-0 (-> self display-level-index))
-             (gp-0 (-> *level-task-data* a1-0)))
+             (gp-0 (progress-page-info a1-0)))
         #t
         (let ((s5-0 #f))
           (case (-> self display-state)
@@ -1365,7 +1371,7 @@
               (set-width! s5-1 328)
               (set-height! s5-1 45)
               (set! (-> s5-1 flags) (font-flags shadow kerning middle middle-vert large))
-              (print-game-text-scaled (lookup-text! *common-text* (-> gp-0 level-name-id) #f) f30-0 s5-1 (the int (* 128.0 f30-0)))))))
+              (print-game-text-scaled (progress-page-name gp-0) f30-0 s5-1 (the int (* 128.0 f30-0)))))))
       (case (-> self display-state)
         (((progress-screen fuel-cell) (progress-screen money) (progress-screen buzzer)) (draw-progress self)))
       (adjust-sprites self)

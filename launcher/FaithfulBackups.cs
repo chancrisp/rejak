@@ -7,13 +7,12 @@ using System.Text;
 namespace ReJak.Launcher;
 
 /// <summary>
-/// Copies the whole Faithful saves folder to a dated folder under .rejak-player/backups.
+/// Copies each campaign's complete saves folder to a dated folder in its own profile.
 /// Each slot alternates between two bank files, so the folder is only useful as a complete set.
 /// Backups are exact copies. Nothing here checks whether the game can load them.
 /// </summary>
 public static class FaithfulBackups
 {
-    private const string Prefix = "jak1-saves-";
     // A full set of eight banks uses about 528 KiB. Bound memory and open
     // handles even when someone puts unrelated files in a player folder.
     private const int MaxEntries = 512;
@@ -26,16 +25,22 @@ public static class FaithfulBackups
     /// or an identical backup already exists. Existing backups are never changed or removed.
     /// Expected failures are IOException, or ArgumentException for a path that is not the Faithful profile.
     /// </summary>
-    public static string? Capture(string profilePath)
+    public static string? Capture(string profilePath) => Capture(profilePath, ".rejak-player", "jak1");
+
+    public static string? CaptureJak2(string profilePath) => Capture(profilePath, ".rejak-jak2-player", "jak2");
+    public static string? CaptureJak2Reimagined(string profilePath) => Capture(profilePath, ".rejak-jak2-reimagined", "jak2");
+    public static string? CaptureJak3(string profilePath) => Capture(profilePath, ".rejak-jak3-player", "jak3");
+
+    private static string? Capture(string profilePath, string expected, string game)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(profilePath);
         var profile = Path.TrimEndingDirectorySeparator(Path.GetFullPath(profilePath));
         if (!Path.IsPathFullyQualified(profilePath) ||
-            !Path.GetFileName(profile).Equals(".rejak-player", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException($"Save backups are only for the Faithful profile: {profilePath}", nameof(profilePath));
+            !Path.GetFileName(profile).Equals(expected, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"Save backups require the {expected} profile: {profilePath}", nameof(profilePath));
         try
         {
-            return CaptureProfile(profile);
+            return CaptureProfile(profile, game);
         }
         catch (UnauthorizedAccessException e)
         {
@@ -43,12 +48,13 @@ public static class FaithfulBackups
         }
     }
 
-    private static string? CaptureProfile(string profile)
+    private static string? CaptureProfile(string profile, string game)
     {
+        var prefix = $"{game}-saves-";
         var saves = profile;
         if (!FolderExists(saves))
             return null;
-        foreach (var name in new[] { "OpenGOAL", "jak1", "saves" })
+        foreach (var name in new[] { "OpenGOAL", game, "saves" })
         {
             saves = Path.Combine(saves, name);
             if (!FolderExists(saves))
@@ -64,7 +70,7 @@ public static class FaithfulBackups
         if (FolderExists(backups))
         {
             // The name only narrows the search. An altered backup must not count as a copy of these saves.
-            if (Directory.EnumerateDirectories(backups, $"{Prefix}*-{hash[..12]}").Any(folder => Matches(folder, hash)))
+            if (Directory.EnumerateDirectories(backups, $"{prefix}*-{hash[..12]}").Any(folder => Matches(folder, hash)))
                 return null;
         }
         else
@@ -74,7 +80,7 @@ public static class FaithfulBackups
 
         var time = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff", CultureInfo.InvariantCulture);
         var id = Guid.NewGuid().ToString("N");
-        var target = Path.Combine(backups, $"{Prefix}{time}-{id[..8]}-{hash[..12]}");
+        var target = Path.Combine(backups, $"{prefix}{time}-{id[..8]}-{hash[..12]}");
         var partial = Path.Combine(backups, $"incomplete-{id}");
         // Failed writes stay explicitly incomplete. Never traverse or delete
         // anything on an error path, and never consider these for deduplication.

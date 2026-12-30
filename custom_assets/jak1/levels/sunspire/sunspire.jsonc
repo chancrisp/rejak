@@ -1,0 +1,1286 @@
+// Sunspire Aqueduct. Edit source/valley.py and source/actors.py, then run source/build.py.
+{
+  "long_name": "sunspire",
+  "iso_name": "SUNSPIRE",
+  "nickname": "ssp",
+  "gltf_file": "custom_assets/jak1/levels/sunspire/sunspire.glb",
+  "automatic_wall_detection": true,
+  "automatic_wall_angle": 48.0,
+  "double_sided_collide": false,
+  "base_id": 25000,
+  "art_groups": [
+    "plat-eco-ag",
+    "ecovalve-ag",
+    "babak-ag",
+    "orb-cache-top-ag"
+  ],
+  "textures": [
+    [
+      "village1-vis-alpha"
+    ]
+  ],
+  "tex_remap": "village1",
+  "sky": "village1",
+  "tpages": [],
+  "ambients": [],
+  "cameras": [
+    {
+      "trans": [
+        -33.0,
+        46.95,
+        -27.7
+      ],
+      "quat": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "lump": {
+        "name": "sunspire-view-switchback",
+        "stringMinHeight": [
+          "meters",
+          5.85
+        ],
+        "stringMaxHeight": [
+          "meters",
+          8.58
+        ],
+        "stringMinLength": [
+          "meters",
+          4.96
+        ],
+        "stringMaxLength": [
+          "meters",
+          6.46
+        ],
+        "vol": [
+          "vector-vol@0",
+          [
+            1.0,
+            0.0,
+            0.0,
+            -22.0
+          ],
+          [
+            -1.0,
+            0.0,
+            0.0,
+            44.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            61.0
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            -32.9
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            -17.4
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            38.0
+          ]
+        ]
+      }
+    },
+    {
+      "trans": [
+        -42.650000000000006,
+        51.75,
+        -4.6499999999999995
+      ],
+      "quat": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "lump": {
+        "name": "sunspire-view-chute",
+        "stringMinHeight": [
+          "meters",
+          4.7
+        ],
+        "stringMaxHeight": [
+          "meters",
+          7.66
+        ],
+        "stringMinLength": [
+          "meters",
+          5.5
+        ],
+        "stringMaxLength": [
+          "meters",
+          8.5
+        ],
+        "vol": [
+          "vector-vol@0",
+          [
+            1.0,
+            0.0,
+            0.0,
+            -34.1
+          ],
+          [
+            -1.0,
+            0.0,
+            0.0,
+            51.2
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            62.0
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            -41.5
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            8.1
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            17.4
+          ]
+        ]
+      }
+    },
+    {
+      "trans": [
+        -21.0,
+        43.0,
+        12.975
+      ],
+      "quat": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "lump": {
+        "name": "sunspire-view-spring",
+        "stringMinHeight": [
+          "meters",
+          6.65
+        ],
+        "stringMaxHeight": [
+          "meters",
+          8.98
+        ],
+        "stringMinLength": [
+          "meters",
+          4.8
+        ],
+        "stringMaxLength": [
+          "meters",
+          6.72
+        ],
+        "vol": [
+          "vector-vol@0",
+          [
+            1.0,
+            0.0,
+            0.0,
+            -13.0
+          ],
+          [
+            -1.0,
+            0.0,
+            0.0,
+            29.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            54.0
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            -32.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            16.7
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -9.25
+          ]
+        ]
+      }
+    },
+    {
+      "trans": [
+        0.3500000000000001,
+        41.5,
+        -24.8
+      ],
+      "quat": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "lump": {
+        "name": "sunspire-view-ford",
+        "stringMinHeight": [
+          "meters",
+          5.8
+        ],
+        "stringMaxHeight": [
+          "meters",
+          8.65
+        ],
+        "stringMinLength": [
+          "meters",
+          4.9
+        ],
+        "stringMaxLength": [
+          "meters",
+          7.35
+        ],
+        "vol": [
+          "vector-vol@0",
+          [
+            1.0,
+            0.0,
+            0.0,
+            6.5
+          ],
+          [
+            -1.0,
+            0.0,
+            0.0,
+            5.8
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            51.0
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            -32.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            -21.8
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            27.8
+          ]
+        ]
+      }
+    }
+  ],
+  "actors": [
+    // 25001   sunspire-return-portal
+    {
+      "trans": [-46.0, 42.34, 27.0],
+      "etype": "sunspire-portal",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-46.0, 42.34, 27.0, 18.0],
+      "lump": {"name": "sunspire-return-portal"}
+    },
+    // 25002   sunspire-upper-pool
+    {
+      "trans": [0.0, 32.0, -77.0],
+      "etype": "water-vol",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [0.0, 32.0, -77.0, 145.0],
+      "lump": {"name": "sunspire-upper-pool", "water-height": ["water-height", 32.0, 0.55, 1.85, "(water-flags wt01 wt02 wt03 wt05 wt06 wt22 wt23)", 7.0], "vol": ["vector-vol@0", [1.0, 0.0, 0.0, 110.0], [-1.0, 0.0, 0.0, 110.0], [0.0, 1.0, 0.0, 34.5], [0.0, -1.0, 0.0, -24.0], [0.0, 0.0, 1.0, -24.0], [0.0, 0.0, -1.0, 130.0]]}
+    },
+    // 25003   sunspire-lower-river
+    {
+      "trans": [0.0, 32.0, 27.0],
+      "etype": "water-vol",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [0.0, 32.0, 27.0, 145.0],
+      "lump": {"name": "sunspire-lower-river", "water-height": ["water-height", 32.0, 0.55, 1.85, "(water-flags wt01 wt02 wt03 wt05 wt06 wt22 wt23)", 7.0], "vol": ["vector-vol@0", [1.0, 0.0, 0.0, 110.0], [-1.0, 0.0, 0.0, 110.0], [0.0, 1.0, 0.0, 34.5], [0.0, -1.0, 0.0, -24.0], [0.0, 0.0, 1.0, 80.0], [0.0, 0.0, -1.0, 26.0]]}
+    },
+    // 25004   sunspire-vent-west
+    {
+      "trans": [-38.3, 42.235, 5.55],
+      "etype": "ventblue",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-38.3, 42.235, 5.55, 13.0],
+      "lump": {"name": "sunspire-vent-west"}
+    },
+    // 25005   sunspire-vent-east
+    {
+      "trans": [21.0, 42.135, -21.0],
+      "etype": "ventblue",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [21.0, 42.135, -21.0, 13.0],
+      "lump": {"name": "sunspire-vent-east"}
+    },
+    // 25006   sunspire-eco-plat-1
+    {
+      "trans": [13.0, 42.62, -36.0],
+      "etype": "sunspire-plat",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [13.0, 42.62, -36.0, 9.0],
+      "lump": {"name": "sunspire-eco-plat-1", "phase-offset": ["float", 0.0], "drift-x": ["meters", 0.0], "drift-z": ["meters", 0.0]}
+    },
+    // 25007   sunspire-eco-plat-2
+    {
+      "trans": [16.6, 43.32, -42.35],
+      "etype": "sunspire-plat",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [16.6, 43.32, -42.35, 9.0],
+      "lump": {"name": "sunspire-eco-plat-2", "phase-offset": ["float", 0.79], "drift-x": ["meters", 0.61], "drift-z": ["meters", 0.18]}
+    },
+    // 25008   sunspire-eco-plat-3
+    {
+      "trans": [24.35, 44.64, -61.35],
+      "etype": "sunspire-plat",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [24.35, 44.64, -61.35, 9.0],
+      "lump": {"name": "sunspire-eco-plat-3", "phase-offset": ["float", 1.58], "drift-x": ["meters", 0.0], "drift-z": ["meters", 0.0]}
+    },
+    // 25009   sunspire-eco-plat-4
+    {
+      "trans": [30.95, 45.4, -64.0],
+      "etype": "sunspire-plat",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [30.95, 45.4, -64.0, 9.0],
+      "lump": {"name": "sunspire-eco-plat-4", "phase-offset": ["float", 2.37], "drift-x": ["meters", 0.22], "drift-z": ["meters", 0.83]}
+    },
+    // 25010   sunspire-mid-lift
+    {
+      "trans": [1.65, 33.42, -29.9],
+      "etype": "sunspire-plat",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [1.65, 33.42, -29.9, 23.0],
+      "lump": {"name": "sunspire-mid-lift", "lift-height": ["meters", 8.719999999999999], "travel-secs": ["float", 1.84], "lift-x": ["meters", 1.1], "lift-z": ["meters", 0.55]}
+    },
+    // 25011   sunspire-pool-lift
+    {
+      "trans": [32.0, 33.2, -56.8],
+      "etype": "sunspire-plat",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [32.0, 33.2, -56.8, 23.0],
+      "lump": {"name": "sunspire-pool-lift", "lift-height": ["meters", 12.86], "travel-secs": ["float", 2.3], "lift-x": ["meters", 0.52], "lift-z": ["meters", -0.22]}
+    },
+    // 25012   sunspire-sanctuary-cell
+    {
+      "trans": [50.0, 51.91, -79.0],
+      "etype": "fuel-cell",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [50.0, 51.91, -79.0, 13.0],
+      "lump": {"name": "sunspire-sanctuary-cell", "eco-info": ["cell-info", "(game-task none)"], "movie-pos": ["movie-pos", [50.0, 50.252, -79.0, 18.0]]}
+    },
+    // 25013   sunspire-waterfall-cell
+    {
+      "trans": [-24.0, 38.88, -50.35],
+      "etype": "fuel-cell",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-24.0, 38.88, -50.35, 13.0],
+      "lump": {"name": "sunspire-waterfall-cell", "eco-info": ["cell-info", "(game-task none)"], "movie-pos": ["movie-pos", [-24.0, 37.222, -50.35, -68.0]]}
+    },
+    // 25014   sunspire-crate-w1
+    {
+      "trans": [-43.1, 42.1, 15.7],
+      "etype": "sunspire-chest",
+      "game_task": "(game-task none)",
+      "quat": [0, 0.300706, 0, 0.953717],
+      "bsphere": [-43.1, 42.1, 15.7, 8.0],
+      "lump": {"name": "sunspire-crate-w1", "crate-type": "'wood", "eco-info": ["eco-info", "(pickup-type money)", 3], "pickup-radius": ["meters", 1.16]}
+    },
+    // 25015   sunspire-crate-w2
+    {
+      "trans": [-46.46, 42.1, 14.12],
+      "etype": "sunspire-chest",
+      "game_task": "(game-task none)",
+      "quat": [0, 0.165048, 0, 0.986286],
+      "bsphere": [-46.46, 42.1, 14.12, 8.0],
+      "lump": {"name": "sunspire-crate-w2", "crate-type": "'wood", "eco-info": ["eco-info", "(pickup-type money)", 3], "pickup-radius": ["meters", 1.16]}
+    },
+    // 25016   sunspire-crate-w3
+    {
+      "trans": [14.7, 44.0, -54.8],
+      "etype": "sunspire-chest",
+      "game_task": "(game-task none)",
+      "quat": [0, -0.317305, 0, 0.948324],
+      "bsphere": [14.7, 44.0, -54.8, 8.0],
+      "lump": {"name": "sunspire-crate-w3", "crate-type": "'wood", "eco-info": ["eco-info", "(pickup-type eco-green)", 1]}
+    },
+    // 25017   sunspire-crate-w4
+    {
+      "trans": [53.2, 46.0, -61.54],
+      "etype": "sunspire-chest",
+      "game_task": "(game-task none)",
+      "quat": [0, -0.5, 0, 0.866025],
+      "bsphere": [53.2, 46.0, -61.54, 8.0],
+      "lump": {"name": "sunspire-crate-w4", "crate-type": "'wood", "eco-info": ["eco-info", "(pickup-type money)", 3], "pickup-radius": ["meters", 1.16]}
+    },
+    // 25018   sunspire-crate-e1
+    {
+      "trans": [24.12, 42.0, -7.28],
+      "etype": "sunspire-chest",
+      "game_task": "(game-task none)",
+      "quat": [0, -0.199368, 0, 0.979925],
+      "bsphere": [24.12, 42.0, -7.28, 8.0],
+      "lump": {"name": "sunspire-crate-e1", "crate-type": "'wood", "eco-info": ["eco-info", "(pickup-type money)", 4], "pickup-radius": ["meters", 1.16]}
+    },
+    // 25019   sunspire-crate-e2
+    {
+      "trans": [20.46, 42.0, -8.68],
+      "etype": "sunspire-chest",
+      "game_task": "(game-task none)",
+      "quat": [0, 0.095846, 0, 0.995396],
+      "bsphere": [20.46, 42.0, -8.68, 8.0],
+      "lump": {"name": "sunspire-crate-e2", "crate-type": "'wood", "eco-info": ["eco-info", "(pickup-type money)", 4], "pickup-radius": ["meters", 1.16]}
+    },
+    // 25020   sunspire-crate-e3
+    {
+      "trans": [27.0, 42.0, -20.3],
+      "etype": "sunspire-chest",
+      "game_task": "(game-task none)",
+      "quat": [0, 0.300706, 0, 0.953717],
+      "bsphere": [27.0, 42.0, -20.3, 8.0],
+      "lump": {"name": "sunspire-crate-e3", "crate-type": "'wood", "eco-info": ["eco-info", "(pickup-type money)", 5], "pickup-radius": ["meters", 1.16]}
+    },
+    // 25021   sunspire-crate-m1
+    {
+      "trans": [-13.0, 33.32, -18.0],
+      "etype": "sunspire-chest",
+      "game_task": "(game-task none)",
+      "quat": [0, -0.350207, 0, 0.936672],
+      "bsphere": [-13.0, 33.32, -18.0, 8.0],
+      "lump": {"name": "sunspire-crate-m1", "crate-type": "'wood", "eco-info": ["eco-info", "(pickup-type money)", 4], "pickup-radius": ["meters", 1.16]}
+    },
+    // 25022   sunspire-crate-m2
+    {
+      "trans": [30.0, 33.1, -46.0],
+      "etype": "sunspire-chest",
+      "game_task": "(game-task none)",
+      "quat": [0, -0.182236, 0, 0.983255],
+      "bsphere": [30.0, 33.1, -46.0, 8.0],
+      "lump": {"name": "sunspire-crate-m2", "crate-type": "'wood", "eco-info": ["eco-info", "(pickup-type money)", 5], "pickup-radius": ["meters", 1.16]}
+    },
+    // 25023   sunspire-orb-1
+    {
+      "trans": [-26.44, 43.6742, 6.68],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-26.44, 43.6742, 6.68, 6.0],
+      "lump": {"name": "sunspire-orb-1"}
+    },
+    // 25024   sunspire-orb-2
+    {
+      "trans": [-22.12, 44.1936, 4.4525],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-22.12, 44.1936, 4.4525, 6.0],
+      "lump": {"name": "sunspire-orb-2"}
+    },
+    // 25025   sunspire-orb-3
+    {
+      "trans": [-17.8, 44.509, 2.225],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-17.8, 44.509, 2.225, 6.0],
+      "lump": {"name": "sunspire-orb-3"}
+    },
+    // 25026   sunspire-orb-4
+    {
+      "trans": [-13.48, 44.6202, -0.0025],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-13.48, 44.6202, -0.0025, 6.0],
+      "lump": {"name": "sunspire-orb-4"}
+    },
+    // 25027   sunspire-orb-5
+    {
+      "trans": [-9.16, 44.5274, -2.23],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-9.16, 44.5274, -2.23, 6.0],
+      "lump": {"name": "sunspire-orb-5"}
+    },
+    // 25028   sunspire-orb-6
+    {
+      "trans": [-4.84, 44.2304, -4.4575],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-4.84, 44.2304, -4.4575, 6.0],
+      "lump": {"name": "sunspire-orb-6"}
+    },
+    // 25029   sunspire-orb-7
+    {
+      "trans": [-0.52, 43.7292, -6.685],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-0.52, 43.7292, -6.685, 6.0],
+      "lump": {"name": "sunspire-orb-7"}
+    },
+    // 25030   sunspire-orb-8
+    {
+      "trans": [7.3, 43.08, -10.4],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [7.3, 43.08, -10.4, 6.0],
+      "lump": {"name": "sunspire-orb-8"}
+    },
+    // 25031   sunspire-orb-9
+    {
+      "trans": [12.9, 43.08, -20.8],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [12.9, 43.08, -20.8, 6.0],
+      "lump": {"name": "sunspire-orb-9"}
+    },
+    // 25032   sunspire-orb-10
+    {
+      "trans": [13.1, 43.08, -25.1],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [13.1, 43.08, -25.1, 6.0],
+      "lump": {"name": "sunspire-orb-10"}
+    },
+    // 25033   sunspire-orb-11
+    {
+      "trans": [13.05, 43.12, -29.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [13.05, 43.12, -29.0, 6.0],
+      "lump": {"name": "sunspire-orb-11"}
+    },
+    // 25034   sunspire-orb-12
+    {
+      "trans": [13.0, 43.86, -36.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [13.0, 43.86, -36.0, 6.0],
+      "lump": {"name": "sunspire-orb-12"}
+    },
+    // 25035   sunspire-orb-13
+    {
+      "trans": [16.6, 44.56, -42.35],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [16.6, 44.56, -42.35, 6.0],
+      "lump": {"name": "sunspire-orb-13"}
+    },
+    // 25036   sunspire-orb-14
+    {
+      "trans": [24.35, 45.88, -61.35],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [24.35, 45.88, -61.35, 6.0],
+      "lump": {"name": "sunspire-orb-14"}
+    },
+    // 25037   sunspire-orb-15
+    {
+      "trans": [30.95, 46.64, -64.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [30.95, 46.64, -64.0, 6.0],
+      "lump": {"name": "sunspire-orb-15"}
+    },
+    // 25038   sunspire-orb-16
+    {
+      "trans": [16.65, 45.0, -48.76],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [16.65, 45.0, -48.76, 6.0],
+      "lump": {"name": "sunspire-orb-16"}
+    },
+    // 25039   sunspire-orb-17
+    {
+      "trans": [20.6, 45.08, -55.54],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [20.6, 45.08, -55.54, 6.0],
+      "lump": {"name": "sunspire-orb-17"}
+    },
+    // 25040   sunspire-orb-18
+    {
+      "trans": [37.4, 47.08, -64.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [37.4, 47.08, -64.0, 6.0],
+      "lump": {"name": "sunspire-orb-18"}
+    },
+    // 25041   sunspire-orb-19
+    {
+      "trans": [46.0, 47.0, -68.35],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [46.0, 47.0, -68.35, 6.0],
+      "lump": {"name": "sunspire-orb-19"}
+    },
+    // 25042   sunspire-orb-20
+    {
+      "trans": [47.0, 48.5, -71.46],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [47.0, 48.5, -71.46, 6.0],
+      "lump": {"name": "sunspire-orb-20"}
+    },
+    // 25043   sunspire-orb-21
+    {
+      "trans": [48.5, 49.9, -73.12],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [48.5, 49.9, -73.12, 6.0],
+      "lump": {"name": "sunspire-orb-21"}
+    },
+    // 25044   sunspire-orb-22
+    {
+      "trans": [39.2, 49.02, -75.56],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [39.2, 49.02, -75.56, 6.0],
+      "lump": {"name": "sunspire-orb-22"}
+    },
+    // 25045   sunspire-orb-23
+    {
+      "trans": [37.8, 51.0, -81.8],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [37.8, 51.0, -81.8, 6.0],
+      "lump": {"name": "sunspire-orb-23"}
+    },
+    // 25046   sunspire-orb-24
+    {
+      "trans": [30.0, 52.78, -80.55],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [30.0, 52.78, -80.55, 6.0],
+      "lump": {"name": "sunspire-orb-24"}
+    },
+    // 25047   sunspire-orb-25
+    {
+      "trans": [22.0, 54.12, -79.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [22.0, 54.12, -79.0, 6.0],
+      "lump": {"name": "sunspire-orb-25"}
+    },
+    // 25048   sunspire-orb-26
+    {
+      "trans": [16.0, 54.3, -77.28],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [16.0, 54.3, -77.28, 6.0],
+      "lump": {"name": "sunspire-orb-26"}
+    },
+    // 25049   sunspire-orb-27
+    {
+      "trans": [11.2, 54.24, -75.9],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [11.2, 54.24, -75.9, 6.0],
+      "lump": {"name": "sunspire-orb-27"}
+    },
+    // 25050   sunspire-orb-28
+    {
+      "trans": [-8.45, 54.28, -67.33],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-8.45, 54.28, -67.33, 6.0],
+      "lump": {"name": "sunspire-orb-28"}
+    },
+    // 25051   sunspire-orb-29
+    {
+      "trans": [-13.1, 54.45, -64.54],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-13.1, 54.45, -64.54, 6.0],
+      "lump": {"name": "sunspire-orb-29"}
+    },
+    // 25052   sunspire-orb-30
+    {
+      "trans": [-17.76, 54.29, -61.75],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-17.76, 54.29, -61.75, 6.0],
+      "lump": {"name": "sunspire-orb-30"}
+    },
+    // 25053   sunspire-orb-31
+    {
+      "trans": [-24.0, 54.1, -58.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-24.0, 54.1, -58.0, 6.0],
+      "lump": {"name": "sunspire-orb-31"}
+    },
+    // 25054   sunspire-orb-32
+    {
+      "trans": [-32.0, 53.82, -49.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-32.0, 53.82, -49.0, 6.0],
+      "lump": {"name": "sunspire-orb-32"}
+    },
+    // 25055   sunspire-orb-33
+    {
+      "trans": [-40.0, 54.1, -40.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-40.0, 54.1, -40.0, 6.0],
+      "lump": {"name": "sunspire-orb-33"}
+    },
+    // 25056   sunspire-orb-34
+    {
+      "trans": [-42.7, 54.2, -33.2],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-42.7, 54.2, -33.2, 6.0],
+      "lump": {"name": "sunspire-orb-34"}
+    },
+    // 25057   sunspire-orb-35
+    {
+      "trans": [-44.5, 54.2, -28.43],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-44.5, 54.2, -28.43, 6.0],
+      "lump": {"name": "sunspire-orb-35"}
+    },
+    // 25058   sunspire-orb-36
+    {
+      "trans": [-47.25, 54.15, -21.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-47.25, 54.15, -21.0, 6.0],
+      "lump": {"name": "sunspire-orb-36"}
+    },
+    // 25059   sunspire-orb-37
+    {
+      "trans": [-48.0, 54.14, -16.6],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-48.0, 54.14, -16.6, 6.0],
+      "lump": {"name": "sunspire-orb-37"}
+    },
+    // 25060   sunspire-orb-38
+    {
+      "trans": [-48.0, 54.12, -13.53],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-48.0, 54.12, -13.53, 6.0],
+      "lump": {"name": "sunspire-orb-38"}
+    },
+    // 25061   sunspire-bouncer-west
+    {
+      "trans": [-48.0, 42.206, -3.0],
+      "etype": "sunspire-bouncer",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-48.0, 42.206, -3.0, 13.0],
+      "lump": {"name": "sunspire-bouncer-west", "spring-height": ["meters", 15.8]}
+    },
+    // 25062   sunspire-bouncer-low
+    {
+      "trans": [-19.6, 33.186, 10.0],
+      "etype": "sunspire-bouncer",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-19.6, 33.186, 10.0, 13.0],
+      "lump": {"name": "sunspire-bouncer-low", "spring-height": ["meters", 13.1]}
+    },
+    // 25063   sunspire-orb-cache-west
+    {
+      "trans": [-49.3, 42.1, 8.3],
+      "etype": "orb-cache-top",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-49.3, 42.1, 8.3, 13.0],
+      "lump": {"name": "sunspire-orb-cache-west", "orb-cache-count": ["int32", 12]}
+    },
+    // 25064   sunspire-orb-cache-east
+    {
+      "trans": [23.4, 42.0, -15.18],
+      "etype": "orb-cache-top",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [23.4, 42.0, -15.18, 13.0],
+      "lump": {"name": "sunspire-orb-cache-east", "orb-cache-count": ["int32", 15]}
+    },
+    // 25065   sunspire-orb-lp1
+    {
+      "trans": [-42.5, 43.17, 5.3],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-42.5, 43.17, 5.3, 6.0],
+      "lump": {"name": "sunspire-orb-lp1"}
+    },
+    // 25066   sunspire-orb-lp2
+    {
+      "trans": [-45.34, 43.2, 1.35],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-45.34, 43.2, 1.35, 6.0],
+      "lump": {"name": "sunspire-orb-lp2"}
+    },
+    // 25067   sunspire-orb-lp3
+    {
+      "trans": [-48.0, 43.69, -3.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-48.0, 43.69, -3.0, 6.0],
+      "lump": {"name": "sunspire-orb-lp3"}
+    },
+    // 25068   sunspire-lurker-east
+    {
+      "trans": [12.0, 42.0, -14.0],
+      "etype": "sunspire-lurker",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [12.0, 42.0, -14.0, 14.7],
+      "lump": {"name": "sunspire-lurker-east", "patrol-radius": ["meters", 4.7]}
+    },
+    // 25069   sunspire-lurker-mid
+    {
+      "trans": [-10.0, 33.32, -26.0],
+      "etype": "sunspire-lurker",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-10.0, 33.32, -26.0, 13.65],
+      "lump": {"name": "sunspire-lurker-mid", "patrol-radius": ["meters", 3.65]}
+    },
+    // 25070   sunspire-lurker-aq
+    {
+      "trans": [1.0, 53.0, -73.0],
+      "etype": "sunspire-lurker",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [1.0, 53.0, -73.0, 13.85],
+      "lump": {"name": "sunspire-lurker-aq", "patrol-radius": ["meters", 3.85]}
+    },
+    // 25071   sunspire-lurker-sanc
+    {
+      "trans": [45.0, 46.0, -63.0],
+      "etype": "sunspire-lurker",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [45.0, 46.0, -63.0, 14.15],
+      "lump": {"name": "sunspire-lurker-sanc", "patrol-radius": ["meters", 4.15]}
+    },
+    // 25072   sunspire-fly-1
+    {
+      "trans": [-33.9, 42.1, 17.3],
+      "etype": "sunspire-fly-crate",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-33.9, 42.1, 17.3, 10.0],
+      "lump": {"name": "sunspire-fly-1", "crate-type": "'iron", "fly-bit": ["int32", 0]}
+    },
+    // 25073   sunspire-fly-2
+    {
+      "trans": [-16.0, 33.32, -20.0],
+      "etype": "sunspire-fly-crate",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-16.0, 33.32, -20.0, 10.0],
+      "lump": {"name": "sunspire-fly-2", "crate-type": "'iron", "fly-bit": ["int32", 1]}
+    },
+    // 25074   sunspire-fly-3
+    {
+      "trans": [37.8, 44.26, -0.1],
+      "etype": "sunspire-fly-crate",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [37.8, 44.26, -0.1, 10.0],
+      "lump": {"name": "sunspire-fly-3", "crate-type": "'iron", "fly-bit": ["int32", 2]}
+    },
+    // 25075   sunspire-fly-4
+    {
+      "trans": [11.6, 44.0, -51.73],
+      "etype": "sunspire-fly-crate",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [11.6, 44.0, -51.73, 10.0],
+      "lump": {"name": "sunspire-fly-4", "crate-type": "'iron", "fly-bit": ["int32", 3]}
+    },
+    // 25076   sunspire-fly-5
+    {
+      "trans": [1.0, 53.05, -80.12],
+      "etype": "sunspire-fly-crate",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [1.0, 53.05, -80.12, 10.0],
+      "lump": {"name": "sunspire-fly-5", "crate-type": "'iron", "fly-bit": ["int32", 4]}
+    },
+    // 25077   sunspire-fly-6
+    {
+      "trans": [61.0, 46.0, -75.3],
+      "etype": "sunspire-fly-crate",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [61.0, 46.0, -75.3, 10.0],
+      "lump": {"name": "sunspire-fly-6", "crate-type": "'iron", "fly-bit": ["int32", 5]}
+    },
+    // 25078   sunspire-fly-7
+    {
+      "trans": [-31.46, 33.2, -25.85],
+      "etype": "sunspire-fly-crate",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-31.46, 33.2, -25.85, 10.0],
+      "lump": {"name": "sunspire-fly-7", "crate-type": "'iron", "fly-bit": ["int32", 6]}
+    },
+    // 25079   sunspire-wf-sfx-1
+    {
+      "trans": [-17.6089, 32.22, -49.8844],
+      "etype": "sunspire-waterfall-sfx",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-17.6089, 32.22, -49.8844, 32.0],
+      "lump": {"name": "sunspire-wf-sfx-1"}
+    },
+    // 25080   sunspire-wf-sfx-2
+    {
+      "trans": [1.9504, 32.22, -59.4232],
+      "etype": "sunspire-waterfall-sfx",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [1.9504, 32.22, -59.4232, 32.0],
+      "lump": {"name": "sunspire-wf-sfx-2"}
+    },
+    // 25081   sunspire-wf-sfx-3
+    {
+      "trans": [-41.8435, 32.22, -31.6204],
+      "etype": "sunspire-waterfall-sfx",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-41.8435, 32.22, -31.6204, 32.0],
+      "lump": {"name": "sunspire-wf-sfx-3"}
+    },
+    // 25082   sunspire-orb-branch-1
+    {
+      "trans": [-7.0, 34.45, -29.6],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-7.0, 34.45, -29.6, 6.0],
+      "lump": {"name": "sunspire-orb-branch-1"}
+    },
+    // 25083   sunspire-orb-branch-2
+    {
+      "trans": [-12.1, 34.49, -32.8],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-12.1, 34.49, -32.8, 6.0],
+      "lump": {"name": "sunspire-orb-branch-2"}
+    },
+    // 25084   sunspire-orb-branch-3
+    {
+      "trans": [-15.4, 35.52, -38.42],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-15.4, 35.52, -38.42, 6.0],
+      "lump": {"name": "sunspire-orb-branch-3"}
+    },
+    // 25085   sunspire-orb-branch-4
+    {
+      "trans": [-20.7, 36.95, -43.38],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-20.7, 36.95, -43.38, 6.0],
+      "lump": {"name": "sunspire-orb-branch-4"}
+    },
+    // 25086   sunspire-orb-branch-5
+    {
+      "trans": [-32.8, 34.26, -29.64],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-32.8, 34.26, -29.64, 6.0],
+      "lump": {"name": "sunspire-orb-branch-5"}
+    },
+    // 25087   sunspire-orb-branch-6
+    {
+      "trans": [-19.6, 34.74, 10.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-19.6, 34.74, 10.0, 6.0],
+      "lump": {"name": "sunspire-orb-branch-6"}
+    },
+    // 25088   sunspire-orb-branch-7
+    {
+      "trans": [-15.9, 34.03, 9.55],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-15.9, 34.03, 9.55, 6.0],
+      "lump": {"name": "sunspire-orb-branch-7"}
+    },
+    // 25089   sunspire-orb-branch-8
+    {
+      "trans": [29.9, 34.18, -49.0],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [29.9, 34.18, -49.0, 6.0],
+      "lump": {"name": "sunspire-orb-branch-8"}
+    },
+    // 25090   sunspire-orb-branch-9
+    {
+      "trans": [27.82, 43.2, -7.7],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [27.82, 43.2, -7.7, 6.0],
+      "lump": {"name": "sunspire-orb-branch-9"}
+    },
+    // 25091   sunspire-orb-branch-10
+    {
+      "trans": [31.92, 44.15, -4.55],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [31.92, 44.15, -4.55, 6.0],
+      "lump": {"name": "sunspire-orb-branch-10"}
+    },
+    // 25092   sunspire-orb-branch-11
+    {
+      "trans": [57.1, 47.07, -66.4],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [57.1, 47.07, -66.4, 6.0],
+      "lump": {"name": "sunspire-orb-branch-11"}
+    },
+    // 25093   sunspire-orb-branch-12
+    {
+      "trans": [60.25, 47.15, -71.54],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [60.25, 47.15, -71.54, 6.0],
+      "lump": {"name": "sunspire-orb-branch-12"}
+    },
+    // 25094   sunspire-fly-reward
+    {
+      "trans": [-42.3, 43.77, 24.5],
+      "etype": "sunspire-prize",
+      "game_task": "(game-task complete)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-42.3, 43.77, 24.5, 15.0],
+      "lump": {"name": "sunspire-fly-reward", "eco-info": ["cell-info", "(game-task none)"], "movie-pos": ["movie-pos", [-42.3, 42.112, 24.5, 110.0], [-33.9, 42.112, 17.3, 160.0], [-16, 33.332, -20, 10.0], [37.8, 44.272, -0.1, -40.0], [11.6, 44.012, -51.73, 105.0], [1.0, 53.062, -80.12, 10.0], [61, 46.012, -75.3, 90.0], [-31.46, 33.212, -25.85, 45.0]]}
+    },
+    // 25095   sunspire-orb-stair-1
+    {
+      "trans": [-36.42, 50.24, -25.3],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-36.42, 50.24, -25.3, 6.0],
+      "lump": {"name": "sunspire-orb-stair-1"}
+    },
+    // 25096   sunspire-orb-stair-2
+    {
+      "trans": [-36.22, 46.39, -31.72],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-36.22, 46.39, -31.72, 6.0],
+      "lump": {"name": "sunspire-orb-stair-2"}
+    },
+    // 25097   sunspire-orb-stair-3
+    {
+      "trans": [-30.16, 42.4, -34.14],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-30.16, 42.4, -34.14, 6.0],
+      "lump": {"name": "sunspire-orb-stair-3"}
+    },
+    // 25098   sunspire-orb-stair-4
+    {
+      "trans": [-25.6, 38.41, -29.51],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-25.6, 38.41, -29.51, 6.0],
+      "lump": {"name": "sunspire-orb-stair-4"}
+    },
+    // 25099   sunspire-orb-chute-1
+    {
+      "trans": [-43.5974, 53.3359, -10.9798],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-43.5974, 53.3359, -10.9798, 6.0],
+      "lump": {"name": "sunspire-orb-chute-1"}
+    },
+    // 25100   sunspire-orb-chute-2
+    {
+      "trans": [-42.6764, 51.3856, -7.4128],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-42.6764, 51.3856, -7.4128, 6.0],
+      "lump": {"name": "sunspire-orb-chute-2"}
+    },
+    // 25101   sunspire-orb-chute-3
+    {
+      "trans": [-41.7554, 49.277, -3.8458],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-41.7554, 49.277, -3.8458, 6.0],
+      "lump": {"name": "sunspire-orb-chute-3"}
+    },
+    // 25102   sunspire-orb-chute-4
+    {
+      "trans": [-41.08, 47.63, -1.23],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-41.08, 47.63, -1.23, 6.0],
+      "lump": {"name": "sunspire-orb-chute-4"}
+    },
+    // 25103   sunspire-orb-approach-1
+    {
+      "trans": [-33.3, 43.18, 13.35],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-33.3, 43.18, 13.35, 6.0],
+      "lump": {"name": "sunspire-orb-approach-1"}
+    },
+    // 25104   sunspire-orb-approach-2
+    {
+      "trans": [-30.65, 43.18, 10.15],
+      "etype": "money",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-30.65, 43.18, 10.15, 6.0],
+      "lump": {"name": "sunspire-orb-approach-2"}
+    },
+    // 25105   sunspire-islet-lift
+    {
+      "trans": [29.65, 33.1, 3.35],
+      "etype": "sunspire-plat",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [29.65, 33.1, 3.35, 23.0],
+      "lump": {"name": "sunspire-islet-lift", "lift-height": ["meters", 9.36], "travel-secs": ["float", 1.92], "lift-x": ["meters", 0.2], "lift-z": ["meters", -0.77]}
+    },
+    // 25106   sunspire-race-lift
+    {
+      "trans": [26.55, 33.12, -88.4],
+      "etype": "sunspire-plat",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [26.55, 33.12, -88.4, 23.0],
+      "lump": {"name": "sunspire-race-lift", "lift-height": ["meters", 18.36], "travel-secs": ["float", 2.97], "lift-x": ["meters", 0.62], "lift-z": ["meters", 0.74]}
+    },
+    // 25107   sunspire-gate-lift
+    {
+      "trans": [-48.85, 33.13, 38.8],
+      "etype": "sunspire-plat",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [-48.85, 33.13, 38.8, 23.0],
+      "lump": {"name": "sunspire-gate-lift", "lift-height": ["meters", 9.009999999999998], "travel-secs": ["float", 1.88], "lift-x": ["meters", 0.08], "lift-z": ["meters", -0.73]}
+    },
+    // 25108   sunspire-temple-lift
+    {
+      "trans": [73.9, 33.12, -76.82],
+      "etype": "sunspire-plat",
+      "game_task": "(game-task none)",
+      "quat": [0, 0, 0, 1],
+      "bsphere": [73.9, 33.12, -76.82, 23.0],
+      "lump": {"name": "sunspire-temple-lift", "lift-height": ["meters", 12.980000000000004], "travel-secs": ["float", 2.34], "lift-x": ["meters", -0.65], "lift-z": ["meters", 0.07]}
+    }
+  ]
+}

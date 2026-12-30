@@ -15,13 +15,24 @@ namespace ReJak.Launcher;
 // The first screen in a new download. It stays away once the game files are in place.
 public partial class MainWindow
 {
-    private readonly GameSetup setup;
+    private GameSetup CurrentSetup => new(installation, section);
+    private string DiscPrompt => $"Choose your {section.Label()} ISO";
     private CancellationTokenSource? importing;
     private bool closing;
 
-    private void StartSetup()
+    private bool NeedsJak3Setup()
     {
-        var need = setup.Need();
+        if (section != GameTitle.Jak3 || CurrentSetup.Need() == SetupNeed.Nothing) return false;
+        DebugMenu.Visibility = Visibility.Collapsed;
+        ReplayPage.Visibility = Visibility.Collapsed;
+        StartSetup(launching: true);
+        return true;
+    }
+
+    // Let the player configure Jak 3 and browse checkpoints before choosing a disc.
+    private void StartSetup(bool launching = false)
+    {
+        var need = !launching && section == GameTitle.Jak3 ? SetupNeed.Nothing : CurrentSetup.Need();
         if (need == SetupNeed.Nothing)
         {
             Play.Focus();
@@ -34,14 +45,19 @@ public partial class MainWindow
         if (need == SetupNeed.Rebuild) Import(null);
     }
 
-    private void AskForDisc(string problem = "Choose your Jak 1 ISO", string advice = "")
+    private void AskForDisc(string? problem = null, string advice = "")
     {
-        bool canRetry = setup.Need() == SetupNeed.Rebuild;
+        bool canRetry = CurrentSetup.Need() == SetupNeed.Rebuild;
+        bool copied = section == GameTitle.Jak3 && canRetry;
+        if (copied && (problem is null || problem == DiscPrompt)) problem = "Build Jak 3 from your saved disc";
+        problem ??= DiscPrompt;
         SetupTitle.Text = problem;
+        AutomationProperties.SetName(SetupBrowse, $"Browse for your {section.Label()} ISO");
         SetupAdvice.Text = advice;
         SetupAdvice.Visibility = advice.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         SetupMeter.Visibility = SetupCancel.Visibility = Visibility.Collapsed;
-        SetupBrowse.Visibility = Visibility.Visible;
+        SetupBack.Visibility = section == GameTitle.Jak3 ? Visibility.Visible : Visibility.Collapsed;
+        SetupBrowse.Visibility = copied ? Visibility.Collapsed : Visibility.Visible;
         SetupRetry.Visibility = canRetry ? Visibility.Visible : Visibility.Collapsed;
         TaskbarStatus.ProgressState = TaskbarItemProgressState.None;
         var next = canRetry ? SetupRetry : SetupBrowse;
@@ -77,7 +93,7 @@ public partial class MainWindow
         sounds.Confirm();
         var choose = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Choose your Jak 1 ISO",
+            Title = DiscPrompt,
             Filter = "PS2 disc image (*.iso)|*.iso",
         };
         if (choose.ShowDialog(this) == true) Import(choose.FileName);
@@ -87,6 +103,15 @@ public partial class MainWindow
     {
         sounds.Confirm();
         Import(null);
+    }
+
+    private void BackFromSetup(object sender, RoutedEventArgs e)
+    {
+        if (importing is not null) return;
+        Setup.Visibility = Visibility.Collapsed;
+        Home.Visibility = Visibility.Visible;
+        Play.Focus();
+        sounds.Back();
     }
 
     private void CancelSetup(object sender, RoutedEventArgs e)
@@ -102,7 +127,8 @@ public partial class MainWindow
         if (importing is not null) return;
         using var cancel = new CancellationTokenSource();
         importing = cancel;
-        SetupAdvice.Visibility = SetupBrowse.Visibility = SetupRetry.Visibility = Visibility.Collapsed;
+        UpdateGamePicker();
+        SetupBack.Visibility = SetupAdvice.Visibility = SetupBrowse.Visibility = SetupRetry.Visibility = Visibility.Collapsed;
         SetupMeter.Visibility = SetupCancel.Visibility = Visibility.Visible;
         SetupCancel.IsEnabled = true;
         ShowProgress(iso is null ? SetupStage.Levels : SetupStage.Disc, 0);
@@ -112,12 +138,12 @@ public partial class MainWindow
         try
         {
             CheckIdle();
-            await setup.Run(iso, (stage, fraction) =>
+            await CurrentSetup.Run(iso, (stage, fraction) =>
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, () => ShowProgress(stage, fraction)), cancel.Token);
         }
         catch (OperationCanceledException)
         {
-            problem = "Choose your Jak 1 ISO";
+            problem = DiscPrompt;
         }
         catch (SetupException error)
         {
@@ -131,6 +157,7 @@ public partial class MainWindow
         finally
         {
             importing = null;
+            UpdateGamePicker();
         }
 
         if (closing) Close();
@@ -176,12 +203,15 @@ public partial class MainWindow
 
     private void NavigateSetup(Key key)
     {
-        var choices = new[] { SetupRetry, SetupBrowse, SetupCancel }.Where(button => button.IsVisible).ToArray();
+        var choices = new[] { SetupRetry, SetupBrowse, SetupBack, SetupCancel }.Where(button => button.IsVisible).ToArray();
         int at = Array.FindIndex(choices, button => button.IsFocused);
         switch (key)
         {
             case Key.Escape when importing is not null:
                 CancelSetup(this, new());
+                break;
+            case Key.Escape when SetupBack.IsVisible:
+                BackFromSetup(this, new());
                 break;
             case Key.Escape:
                 Close();

@@ -26,10 +26,11 @@ internal sealed class ControllerListener : IDisposable
     private ControllerListener(Process process) => (this.process, ProcessId) = (process, process.Id);
 
     /// <summary>Returns null if the game program can't run. The rest of the page works without it.</summary>
-    public static ControllerListener? Start(Installation installation)
+    public static ControllerListener? Start(Installation installation, GameTitle title = GameTitle.Jak1)
     {
-        if (!File.Exists(installation.Game)) return null;
-        var start = new ProcessStartInfo(installation.Game)
+        var program = installation.GameProgram(title);
+        if (!File.Exists(program)) return null;
+        var start = new ProcessStartInfo(program)
         {
             WorkingDirectory = installation.Project, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true,

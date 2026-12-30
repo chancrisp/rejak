@@ -552,7 +552,12 @@
                   )
                 )
               )
-            (matrix-axis-angle! s5-0 (-> *camera* local-down) (-> s4-0 y))
+              ;; Movement already represents a change in angle. Apply it after stick easing.
+              (when (not *mouse-look-used?*)
+                (-! (-> s4-0 y) (-> *mouse-look* x))
+                (+! (-> s4-0 x) (-> *mouse-look* y))
+                (set! *mouse-look-used?* #t))
+              (matrix-axis-angle! s5-0 (-> *camera* local-down) (-> s4-0 y))
             (matrix*! (-> self tracking inv-mat) (-> self tracking inv-mat) s5-0)
             (when (not (logtest? (-> self options) (cam-slave-options-u32 ALLOW_Z_ROT)))
               (if (< (vector-dot (-> self tracking inv-mat vector 1) (-> *camera* local-down)) 0.0)
@@ -837,6 +842,10 @@
             )
         (let ((v1-15 (new 'stack-no-clear 'vector)))
           0.0
+          (when (not *mouse-look-used?*)
+            (-! f24-0 (-> *mouse-look* x))
+            (+! f1-2 (-> *mouse-look* y))
+            (set! *mouse-look-used?* #t))
           (when (< (-> self max-angle-offset) 1820.4445)
             (set! f24-0 0.0)
             (set! f1-2 0.0)
@@ -2077,10 +2086,30 @@
   (the-as symbol 0)
   )
 
+;; Only the currently piloted street vehicle refreshes this timestamp.
+;; BIKE_MODE also belongs to races and the tube, so it isn't sufficient by itself.
+(define *rejak-street-drive-time* (the-as time-frame 0))
+(define *rejak-street-look-time* (the-as time-frame 0))
+
+(defbehavior rejak-street-camera? camera-slave ()
+  (and *rejak-jak2-reimagined*
+       *target* (focus-test? *target* pilot)
+       (nonzero? *rejak-street-drive-time*)
+       (< (- (-> *display* game-clock frame-counter) *rejak-street-drive-time*) (seconds 0.1))
+       (logtest? (-> *camera* settings slave-options) (cam-slave-options BIKE_MODE))
+       (not (-> self have-phony-joystick))
+       (not (logtest? (-> *camera* settings master-options) (cam-master-options IGNORE_ANALOG)))
+       (not (logtest? (-> self options) (cam-slave-options-u32 BLOCK_RIGHT_STICK BUTT_CAM HAVE_BUTT_HANDLE)))))
+
 (defbehavior cam-string-follow camera-slave ()
   (let ((f30-0 (vector-length (-> self view-flat))))
     (cond
-      ((logtest? (-> self options) (cam-slave-options-u32 STICKY_ANGLE))
+      ;; Give a quick glance across a junction time to settle before forward
+      ;; motion pulls the view back. The heading limit and collision still apply.
+      ((or (logtest? (-> self options) (cam-slave-options-u32 STICKY_ANGLE))
+           (and (rejak-street-camera?)
+                (nonzero? *rejak-street-look-time*)
+                (not (time-elapsed? *rejak-street-look-time* (seconds 0.4)))))
        (let ((gp-0 (new 'stack-no-clear 'vector)))
          (let ((s5-0 (new 'stack-no-clear 'vector)))
            (vector-cross! s5-0 (-> self view-flat) (-> *camera* local-down))
@@ -2468,6 +2497,18 @@
            )
          )
         )
+      (when (and (rejak-street-camera?)
+                 (or (< 32 (abs (- (the-as int (-> *cpad-list* cpads 0 rightx)) 128)))
+                     (and (not *mouse-look-used?*) (!= (-> *mouse-look* x) 0.0))))
+        (set! *rejak-street-look-time* (current-time)))
+      ;; Driving keeps the game's heading limit and recentering. Rotate through
+      ;; the same yaw path as a stick, without passing mouse deltas into steering.
+      (when (and (logtest? (-> *camera* settings slave-options) (cam-slave-options BIKE_MODE))
+                 (not (logtest? (-> self options) (cam-slave-options-u32 BLOCK_RIGHT_STICK)))
+                 (not (-> self have-phony-joystick))
+                 (not *mouse-look-used?*))
+        (-! f30-2 (fmax (degrees -45.0) (fmin (degrees 45.0) (-> *mouse-look* x))))
+        (set! *mouse-look-used?* #t))
       (cond
         ((!= f30-2 0.0)
          (logior! (-> self options) (cam-slave-options-u32 PLAYER_MOVING_CAMERA))
@@ -2532,7 +2573,9 @@
               s4-0
               gp-3
               s5-3
-              (fmin 546.13336 (* 0.5 (- f0-97 (-> self max-angle-offset))))
+              ;; The original cap is three degrees per frame at 60 Hz.
+              (fmin (if (rejak-street-camera?) (* (degrees 180.0) (seconds-per-frame)) 546.13336)
+                    (* 0.5 (- f0-97 (-> self max-angle-offset))))
               )
             (vector-matrix*! (-> self view-flat) (-> self view-flat) s4-0)
             )
@@ -2755,6 +2798,76 @@
   )
 
 ;; WARN: Return type mismatch float vs vector.
+;; Both input paths leave ceilings, obstructions and wall collision to Jak II.
+(define *rejak-orbit-yaw* 0.0)
+(define *rejak-orbit-pitch* 0.0)
+(define *rejak-orbit-radius* 0.0)
+(define *rejak-orbit-time* (the-as time-frame 0))
+(define *rejak-orbit-active?* #f)
+
+(defbehavior rejak-free-camera? camera-slave ()
+  (and (not (-> self string-relative))
+       (not (-> self string-val-locked))
+       (not (-> self have-phony-joystick))
+       (not (logtest? (-> self options) (cam-slave-options-u32 BLOCK_RIGHT_STICK)))
+       (not (logtest? (-> *camera* settings slave-options) (cam-slave-options BIKE_MODE)))
+       (not (logtest? (-> *camera* settings master-options) (cam-master-options IGNORE_ANALOG)))))
+
+(defbehavior rejak-stick-orbit? camera-slave ()
+  ;; Stay on the native path until the player moves the right stick. Discard
+  ;; the requested angle on scripted camera changes, travel and mount transitions.
+  (and *rejak-jak2-reimagined*
+       *target*
+       (not (focus-test? *target* pilot tube mech flut board in-head dead grabbed teleporting))
+       (not (logtest? (-> self options) (cam-slave-options-u32 BUTT_CAM HAVE_BUTT_HANDLE NO_ROTATE)))
+       (or (and *rejak-orbit-active?* (not (time-elapsed? *rejak-orbit-time* (seconds 0.1))))
+           (rejak-right-stick-moved?))))
+
+(defun rejak-stick-rate ((axis float))
+  ;; Fine control near center with full turn rate at the edge.
+  (* axis (+ 0.55 (* 0.45 axis axis))))
+
+(defbehavior rejak-input-orbit camera-slave ()
+  (let ((flat (-> self view-flat)))
+    (when (or (not *rejak-orbit-active?*) (time-elapsed? *rejak-orbit-time* (seconds 0.1)))
+      (let* ((z (vector-length flat))
+             (y (-> self view-off y)))
+        (set! *rejak-orbit-yaw* (atan (-> flat x) (-> flat z)))
+        (set! *rejak-orbit-pitch* (atan y z))
+        (set! *rejak-orbit-radius* (sqrtf (+ (* y y) (* z z))))))
+    (set! *rejak-orbit-active?* #t)
+    (set! *rejak-orbit-time* (current-time))
+    (when (not *mouse-look-used?*)
+      (set! *mouse-look-used?* #t)
+      (cond
+        (*mouse-camera?*
+         (-! *rejak-orbit-yaw* (-> *mouse-look* x))
+         (+! *rejak-orbit-pitch* (-> *mouse-look* y)))
+        (*rejak-jak2-reimagined*
+         (let* ((center (rejak-stick-center))
+                (edge (fmax 110.0 (+ center 1.0)))
+                (yaw (analog-input-horizontal-third
+                       (the-as int (-> *cpad-list* cpads 0 rightx)) 128.0 center edge 1.0))
+                (pitch (analog-input-vertical-third
+                         (the-as int (-> *cpad-list* cpads 0 righty)) 128.0 center edge 1.0)))
+           (when (-> *setting-control* user-default camera-stick-dir)
+             (set! yaw (- yaw)))
+           (+! *rejak-orbit-yaw* (* (rejak-stick-rate yaw) (degrees 150.0) (seconds-per-frame)))
+           (-! *rejak-orbit-pitch* (* (rejak-stick-rate pitch) (degrees 90.0) (seconds-per-frame))))))
+      (while (< *rejak-orbit-yaw* -32768.0) (+! *rejak-orbit-yaw* 65536.0))
+      (while (> *rejak-orbit-yaw* 32768.0) (-! *rejak-orbit-yaw* 65536.0))
+      (set! *rejak-orbit-pitch* (fmax (degrees -5.0) (fmin (degrees 65.0) *rejak-orbit-pitch*)))
+      (seek! *rejak-orbit-radius* (* 0.9 (-> self string-max-val z)) (* 16384.0 (seconds-per-frame))))
+    (logior! (-> self options) (cam-slave-options-u32 PLAYER_MOVING_CAMERA))
+    (set! (-> self butt-timer) (the-as uint 0))
+    (set! (-> self view-off y) (* *rejak-orbit-radius* (sin *rejak-orbit-pitch*)))
+    (set! (-> self view-off z) (* *rejak-orbit-radius* (cos *rejak-orbit-pitch*)))
+    (set! (-> flat x) (* (-> self view-off z) (sin *rejak-orbit-yaw*)))
+    (set! (-> flat y) 0.0)
+    (set! (-> flat z) (* (-> self view-off z) (cos *rejak-orbit-yaw*)))
+    (set! (-> self joystick-saved-view-off quad) (-> self view-off quad)))
+  (none))
+
 (defbehavior cam-string-code camera-slave ()
   (if *debug-segment*
       (cam-debug-reset-coll-tri)
@@ -2763,9 +2876,12 @@
   (if (logtest? (-> self options) (cam-slave-options-u32 LINE_OF_SIGHT))
       (cam-string-line-of-sight)
       )
-  (if (not (paused?))
-      (cam-string-joystick)
-      )
+  (when (not (paused?))
+    (cond
+      ((and (or *mouse-camera?* (rejak-stick-orbit?)) (rejak-free-camera?)) (rejak-input-orbit))
+      (else
+        (set! *rejak-orbit-active?* #f)
+        (cam-string-joystick))))
   (let ((gp-0 (new-stack-vector0)))
     (vector--float*!
       gp-0
@@ -2802,6 +2918,11 @@
       (cam-string-move)
       )
     )
+  (when *rejak-orbit-active?*
+    ;; Keep the spline in sync for a seamless hand-off to sticks and scripted views.
+    (tracking-spline-method-10 (-> self position-spline) (-> self string-trans))
+    (set! (-> self trans quad) (-> self string-trans quad))
+    (return (-> self trans)))
   (tracking-spline-method-17 (-> self position-spline) (-> self string-trans) 0.04096 4096.0 #t)
   (let ((f30-0 (-> self clock clock-ratio)))
     (let ((gp-2 (max 2 (the int (+ 0.5 (-> self clock time-adjust-ratio))))))
@@ -2857,6 +2978,12 @@
     (set! (-> self string-min-val quad) (-> *camera* string-min value quad))
     (let ((v0-0 (-> self string-max-val)))
       (set! (-> v0-0 quad) (-> *camera* string-max value quad))
+      (when (rejak-free-camera?)
+        (*! (-> v0-0 z)
+            (case (-> *pc-settings* camera-distance)
+              ((1) 1.15)
+              ((2) 1.3)
+              (else 1.0))))
       v0-0
       )
     )
@@ -3298,6 +3425,9 @@
       (when (not (logtest? (-> *camera* settings master-options) (cam-master-options IGNORE_ANALOG)))
         ;; og:preserve-this
         (let ((f0-0 (analog-input-vertical-third (the-as int (-> *cpad-list* cpads 0 righty)) 128.0 32.0 110.0 0.05)))
+          (when (not *mouse-look-used?*)
+            (set! (-> self view-off-param)
+                  (fmax 0.0 (fmin 1.0 (+ (-> self view-off-param) (/ (-> *mouse-look* y) 16384.0))))))
           (cond
             ((< (* 0.05 (- 1.0 (-> self view-off-param))) f0-0)
              (+! (-> self view-off-param) (* 0.05 (- 1.0 (-> self view-off-param))))
@@ -3328,7 +3458,10 @@
               (s4-0 (new-stack-vector0))
               )
           (cond
-            ((!= f0-16 0.0)
+            ((or (!= f0-16 0.0) (and (not *mouse-look-used?*) (!= (-> *mouse-look* x) 0.0)))
+             (when (not *mouse-look-used?*)
+               (-! f0-16 (-> *mouse-look* x))
+               (set! *mouse-look-used?* #t))
              (matrix-axis-angle! gp-0 (-> *camera* local-down) f0-16)
              (vector-matrix*! (-> self view-flat) (-> self view-flat) gp-0)
              )

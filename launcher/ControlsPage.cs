@@ -32,9 +32,9 @@ public partial class MainWindow
             controls = store.ReadControls(Selected);
         }
         catch (Exception error) { Report(error); return; }
-        ControlsTitle.Text = $"{Selected} controls";
+        ControlsTitle.Text = $"{EditionName} controls";
         BuildControlRows();
-        listener = ControllerListener.Start(installation);
+        listener = ControllerListener.Start(installation, section);
         if (listener is { } started)
         {
             started.Connections += () => Dispatcher.BeginInvoke(() => { if (listener == started) ShowControls(); });
@@ -122,7 +122,14 @@ public partial class MainWindow
     private string CellText(GameAction action, Device device)
     {
         if (Controls.CanAssign(action, device))
-            return controls.Describe(action, device, listener?.Family ?? "xbox") ?? "-";
+        {
+            var binding = controls.Describe(action, device, listener?.Family ?? "xbox");
+            if (binding is null) return "-";
+            if (Selected == Edition.Jak3 && device == Device.Keyboard &&
+                Controls.Jak3DrivingAction(action) is { } driving)
+                return $"{binding} / {driving}";
+            return binding;
+        }
         if (device == Device.Controller)
             return action.Name.StartsWith("Move", StringComparison.Ordinal) ? "Left stick" : "Right stick";
         return MouseLooks && action.Name.StartsWith("Camera", StringComparison.Ordinal) ? "Mouse" : "";

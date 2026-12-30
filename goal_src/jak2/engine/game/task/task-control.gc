@@ -127,15 +127,18 @@
                 )
               )
             (let ((node-open? (open? node)))
-              (if (and (logtest? (-> node flags) (game-task-node-flag task-manager))
-                       (and (-> node info) (or node-open? (and (logtest? (-> node flags) (game-task-node-flag closed))
-                                                               (not (task-node-closed? (-> node info final-node)))
-                                                               )
-                                               )
-                            )
-                       )
-                  (script-eval '(task-manager) :key node)
-                  )
+              ;; An open mission can belong to a level that isn't loaded,
+              ;; especially after debug travel. Level activation runs this
+              ;; pass again when its scripts and entities are ready.
+              (when (and (logtest? (-> node flags) (game-task-node-flag task-manager))
+                         (-> node info)
+                         (or node-open?
+                             (and (logtest? (-> node flags) (game-task-node-flag closed))
+                                  (not (task-node-closed? (-> node info final-node)))))
+                         (or (not (-> node info level))
+                             (= (level-status *level* (-> node info level)) 'active)))
+                (script-eval '(task-manager) :key node)
+                )
               (when node-open?
                 (if (-> node on-open)
                     (script-eval (-> node on-open) :key node)
@@ -496,6 +499,8 @@
   )
 
 (defun restart-mission ()
+  ;; A deliberate restart from the pause menu goes back to the mission start.
+  (rejak-clear-retry)
   (let ((restart? #t))
     (let ((mgr-status #f))
       (let ((v1-1 (the-as connection (-> *task-manager-engine* alive-list next0))))
@@ -2154,7 +2159,7 @@
     )
   ;; og:preserve-this added this so we can see it during the code-hook
   :post (behavior ()
-    (if *debug-segment*
+    (if (and *debug-segment* (not *rejak-debug-checkpoint*))
         (format *stdcon* "task-manager: alive in code task ~A~%" (game-task->string (-> self node-info task)))
         )
     )

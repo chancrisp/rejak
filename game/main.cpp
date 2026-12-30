@@ -27,7 +27,10 @@
 #include "common/versions/versions.h"
 
 #include "game/common/game_common_types.h"
+#include "game/external/jak2_trials.h"
 #include "game/external/rejak_debug.h"
+#include "game/external/rejak_journey.h"
+#include "game/external/rejak_trophies.h"
 #include "graphics/gfx.h"
 #include "graphics/gfx_test.h"
 #include "system/hid/controller_listener.h"
@@ -111,7 +114,16 @@ int main(int argc, char** argv) {
 
   // CLI flags
   bool show_version = false;
+#if defined(REJAK_SHARED_DESKTOP)
+  extern const char* rejak_desktop_game();
+  std::string game_name = rejak_desktop_game();
+#elif defined(REJAK_JAK3_DESKTOP)
+  std::string game_name = "jak3";
+#elif defined(REJAK_JAK2_DESKTOP)
+  std::string game_name = "jak2";
+#else
   std::string game_name = "jak1";
+#endif
   bool verbose_logging = false;
   bool disable_avx2 = false;
   bool disable_display = false;
@@ -120,6 +132,10 @@ int main(int argc, char** argv) {
   bool enable_portable = false;
   bool disable_save_location_override = false;
   std::string debug_checkpoint;
+  bool time_trial = false;
+  std::string replay_mission;
+  std::string adventure;
+  bool extra_checkpoints = false;
   std::string profile_until_event = "";
   std::string gpu_test = "";
   std::string gpu_test_out_path = "";
@@ -129,7 +145,7 @@ int main(int argc, char** argv) {
   std::vector<std::string> game_args;
   CLI::App app{"OpenGOAL Game Runtime"};
   app.add_flag("--version", show_version, "Display the built revision");
-  app.add_option("-g,--game", game_name, "The game name: 'jak1' or 'jak2'");
+  app.add_option("-g,--game", game_name, "The game name: 'jak1', 'jak2' or 'jak3'");
   app.add_flag("-v,--verbose", verbose_logging, "Enable verbose logging on stdout");
   app.add_flag(
       "--port", port_number,
@@ -140,8 +156,15 @@ int main(int argc, char** argv) {
                "Print gamepad presses until stdin closes, without starting the game");
   app.add_flag("--reimagined-terrain", Gfx::g_global_settings.reimagined_terrain,
                "Enable the Reimagined terrain detail prototype for Jak 1");
+  app.add_flag("--jak2-reimagined", Gfx::g_global_settings.jak2_reimagined,
+               "Enable Jak II Reimagined lighting, surfaces and handling");
+  app.add_flag("--rejak-trial", time_trial, "Run a Jak II Reimagined Debug Mode time trial");
   auto* debug_mode = app.add_option("--rejak-debug", debug_checkpoint,
-                                    "Start a Jak 1 checkpoint in the dedicated debug profile");
+                                    "Start a checkpoint in the selected game's dedicated debug profile");
+  auto* replay = app.add_option("--rejak-replay", replay_mission,
+                                "Replay a mission in a separate practice profile");
+  auto* journey = app.add_option("--rejak-journey", adventure, "Play a chapter of The Last Seed");
+  app.add_flag("--rejak-checkpoints", extra_checkpoints, "Enable extra mission retries in Jak II");
   app.add_flag("--profile", enable_profiling, "Enables profiling immediately from startup");
   app.add_flag("--portable", enable_portable,
                "Save settings and saves relative to the game's executable, takes precedence over "
@@ -165,6 +188,10 @@ int main(int argc, char** argv) {
   define_common_cli_arguments(app);
   app.allow_extras();
   CLI11_PARSE(app, argc, argv);
+  if (Gfx::g_global_settings.jak2_reimagined && game_name != "jak2") {
+    lg::error("--jak2-reimagined requires --game jak2.");
+    return 1;
+  }
 
 #ifdef REJAK_DESKTOP
   // Explorer and taskbar pins can start the desktop executable without a shortcut.
@@ -186,7 +213,9 @@ int main(int argc, char** argv) {
       return 1;
     }
     const auto& root = file_util::get_jak_project_dir();
-    const auto launcher = (in_checkout ? root / "out" : folder) / "launcher" / "ReJak.Launcher.exe";
+    const bool side_build = in_checkout && (game_name == "jak2" || game_name == "jak3");
+    const auto launcher = (in_checkout ? root / "out" : folder) /
+                          (side_build ? "launcher-" + game_name : "launcher") / "ReJak.Launcher.exe";
     // The launcher supplies explicit game arguments. Standalone native builds
     // still boot directly when the optional edition picker isn't installed.
     error.clear();
@@ -211,7 +240,7 @@ int main(int argc, char** argv) {
       CloseHandle(child.hProcess);
       return 0;
     }
-    user_config_dir_override = root / ".rejak-player";
+    user_config_dir_override = root / (side_build ? ".rejak-" + game_name + "-player" : ".rejak-player");
     game_args = {"-boot", "-fakeiso"};
   }
 #endif
@@ -233,15 +262,57 @@ int main(int argc, char** argv) {
   // Log the version the game is compiled against so we don't have to guess
   lg::info("Compiled Version: {}", build_revision());
 
+  if (journey->count()) {
+    if (debug_mode->count() || time_trial || extra_checkpoints || replay->count() ||
+        enable_portable || disable_save_location_override || user_config_dir_override.empty() ||
+        (game_name != "jak1" && game_name != "jak2" && game_name != "jak3") ||
+        game_args != std::vector<std::string>{"-boot", "-fakeiso"} ||
+        !rejak::journey::begin(adventure, project_path_override, user_config_dir_override,
+                               game_name_to_version(game_name))) {
+      lg::error("Invalid ReJak session. Select an unlocked chapter of The Last Seed.");
+      return 1;
+    }
+    lg::info("ReJak: The Last Seed / {} (trophies disabled)", adventure);
+  }
+
+  if (replay->count() || extra_checkpoints) {
+    const bool reimagined_start = replay->count() && game_name == "jak1" &&
+                                  Gfx::g_global_settings.reimagined_terrain &&
+                                  game_args == std::vector<std::string>{"-boot", "-fakeiso", "-reimagined"};
+    if (debug_mode->count() || (replay->count() && replay_mission.empty()) ||
+        (game_name != "jak1" && game_name != "jak2" && game_name != "jak3") ||
+        enable_portable || disable_save_location_override || user_config_dir_override.empty() ||
+        (!reimagined_start && game_args != std::vector<std::string>{"-boot", "-fakeiso"}) ||
+        !rejak::session::begin(replay_mission, extra_checkpoints, project_path_override,
+                               user_config_dir_override, game_name_to_version(game_name))) {
+      lg::error("Invalid ReJak session. Replays require a separate local profile.");
+      return 1;
+    }
+    if (replay->count()) {
+      lg::info("ReJak mission replay: {} (trophies disabled)", replay_mission);
+    }
+    if (extra_checkpoints) {
+      lg::info("ReJak mission checkpoints enabled");
+    }
+  }
+
   if (debug_mode->count()) {
-    if (game_name != "jak1" || enable_portable || disable_save_location_override ||
+    if ((game_name != "jak1" && game_name != "jak2" && game_name != "jak3") || enable_portable ||
+        disable_save_location_override ||
         game_args != std::vector<std::string>{"-boot", "-debug", "-fakeiso"} ||
         !rejak::debug::start_session(debug_checkpoint, project_path_override,
-                                     user_config_dir_override)) {
-      lg::error("Debug Mode requires a checkpoint and an isolated .rejak-debug profile.");
+                                     user_config_dir_override, game_name_to_version(game_name))) {
+      lg::error("Debug Mode requires a checkpoint and an isolated {} profile.",
+                game_name == "jak1" ? ".rejak-debug" : ".rejak-" + game_name + "-debug");
       return 1;
     }
     lg::info("ReJak Debug Mode: {} (trophies disabled)", debug_checkpoint);
+  }
+  if (time_trial &&
+      (!Gfx::g_global_settings.jak2_reimagined || !debug_mode->count() ||
+       !rejak::trials::launch(rejak::debug::checkpoint(), user_config_dir_override))) {
+    lg::error("Select a Jak II Reimagined course in Debug Mode to start a time trial.");
+    return 1;
   }
 
   // Override the user's config dir, potentially (either because it was explicitly provided
@@ -278,6 +349,7 @@ int main(int argc, char** argv) {
   GameLaunchOptions game_options;
   game_options.disable_display = disable_display;
   game_options.game_version = game_name_to_version(game_name);
+  rejak::trophies::select_game(game_options.game_version);
   game_options.server_port =
       port_number == -1 ? DECI2_PORT - 1 + (int)game_options.game_version : port_number;
 

@@ -329,6 +329,40 @@
   )
 
 
+;; Each entry references a formation of a different size. Use the real
+;; actor groups so the HUD and the retry both count defeated enemies.
+(defun rejak-drill-count ((battle hover-enemy-manager) (waves int))
+  (let ((count 0))
+    (dotimes (i waves)
+      (+! count (-> battle actor-group (-> *drill-turret-13-battle* i wave) length)))
+    count))
+
+(defun rejak-drill-resume ((battle hover-enemy-manager))
+  (let ((skip (rejak-drill-progress)))
+    (when (and battle (or (= skip 5) (= skip 8))
+               (= (-> battle command-table) *drill-turret-13-battle*)
+               (zero? (-> battle num-spawned)) (task-node-open? (game-task-node drill-ship-resolution)))
+      ;; Give this manager a suffix without mutating the shared script.
+      (let ((commands (new 'static 'boxed-array :type hover-enemy-battle-command :length 0 :allocated-length 13))
+            (cleared (rejak-drill-count battle skip)))
+        (set! (-> commands length) (- (-> *drill-turret-13-battle* length) skip))
+        (dotimes (i (-> commands length))
+          (set! (-> commands i) (-> *drill-turret-13-battle* (+ i skip))))
+        (set! (-> battle command-table) commands)
+        (set! (-> battle num-spawned) cleared)
+        (set! (-> *game-info* counter) (the float (- (-> battle total-to-spawn) cleared)))
+        (format #t "ReJak: turret resumed after ~D waves, ~D guards left~%"
+                skip (- (-> battle total-to-spawn) cleared)))))
+  (none))
+
+(defun rejak-drill-update ((battle hover-enemy-manager))
+  (when (and battle (< (rejak-drill-progress) 8) (nonzero? (-> battle num-spawned)))
+    (let ((cleared (- (-> battle num-spawned) (-> battle alive-count))))
+      (cond
+        ((>= cleared (rejak-drill-count battle 8)) (rejak-reach-wave 8))
+        ((>= cleared (rejak-drill-count battle 5)) (rejak-reach-wave 5)))))
+  (none))
+
 (defstate active (turret)
   :virtual #t
   :enter (behavior ()
@@ -450,6 +484,8 @@
             )
           )
         )
+      (when (= *rejak-checkpoints* #t)
+        (rejak-drill-update (the-as hover-enemy-manager (handle->process (-> self hover-battle)))))
       (if (= (-> *game-info* counter) 0.0)
           (set! (-> self cgh-timer) (+ (current-time) (seconds 4)))
           (set! (-> self cgh-timer) (+ (current-time) (the int (* 300.0 (rand-vu-float-range 0.2 0.4)))))
@@ -533,6 +569,8 @@
   (case (-> arg0 event-type)
     (('trigger-battle)
      (set! (-> this hud-cgh-event) 'force-show)
+     (when (and (= *rejak-checkpoints* #t) (-> this use-cgh-hud))
+       (rejak-drill-resume (the-as hover-enemy-manager (handle->process (-> this hover-battle)))))
      (send-event (handle->process (-> this hover-battle)) 'trigger)
      )
     (else

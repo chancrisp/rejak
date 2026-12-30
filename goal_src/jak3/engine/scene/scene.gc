@@ -1514,13 +1514,15 @@
         (the-as
           (function process-drawable symbol)
           (if (logtest? (-> self scene scene-flags) (scene-flags scf1))
-              (lambda :behavior scene-player () (when (cpad-pressed? 0 triangle)
-                                                  (set! (-> self aborted?) #t)
-                                                  (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons triangle))
-                                                  (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons triangle))
-                                                  #t
-                                                  )
-                                             )
+              (lambda :behavior scene-player ()
+                ;; Only skippable scenes install this callback. Escape and right-click
+                ;; follow the same path as Triangle, including clearing the press.
+                (set! *rejak-menu-mode* 'prompt)
+                (when (cpad-pressed? 0 triangle)
+                  (set! (-> self aborted?) #t)
+                  (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons triangle))
+                  (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons triangle))
+                  #t))
               false-func
               )
           )

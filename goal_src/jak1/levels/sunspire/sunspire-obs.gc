@@ -1,0 +1,817 @@
+;;-*-Lisp-*-
+(in-package goal)
+(require "engine/common-obs/plat-eco.gc")
+(require "engine/common-obs/crates.gc")
+(require "engine/common-obs/babak.gc")
+(require "engine/game/main.gc")
+
+;; Sunspire Aqueduct gameplay entities
+;; Includes:
+;;  - sunspire-plat: hovering Blue Eco platforms & smooth sinusoidal Precursor Lifts
+;;  - sunspire-bouncer: glowing Precursor Eco Launch Pads
+;;  - sunspire-lurker: animated Babak Lurkers (real *babak-sg* model + patrol/chase/combat)
+;;  - sunspire-fly-crate: 7 hopping Red Scout Fly crates unlocking Power Cell #3!
+;;  - sunspire-portal: Arrival Warp Pad returning to Sandover Village with HUD prompt
+;;  - sunspire-waterfall-sfx: 3D waterfall splash mist & ambient sound emitters
+
+(define *sunspire-flies-mask* 0)
+(define *sunspire-cell-count* 0)
+(define *sunspire-reward-index* 0)
+(define *sunspire-reward-pos* (new 'static 'vector :w 1.0))
+(define *sunspire-fly-count* 0)
+
+;; Separate the flow in the falls from the airborne mist. These launchers
+;; occupy unused slots above the base game's group and particle ranges.
+(defpart 3100
+  :init-specs
+  ((:texture (bigpuff effects))
+   (:num 0.13)
+   (:x (meters -2.25) (meters 4.5))
+   (:y (meters 0.13) (meters 0.48))
+   (:z (meters -1.65) (meters 3.3))
+   (:scale-x (meters 1.4) (meters 2.2))
+   (:rot-z (degrees 0) (degrees 360))
+   (:scale-y :copy scale-x)
+   (:r 84.0) (:g 122.0) (:b 132.0) (:a 21.0 17.0)
+   (:vel-x (meters -0.003) (meters 0.006))
+   (:vel-y (meters 0.004) (meters 0.009))
+   (:vel-z (meters -0.002) (meters 0.005))
+   (:scalevel-x (meters 0.006))
+   (:rotvel-z (degrees -0.07) (degrees 0.14))
+   (:scalevel-y :copy scalevel-x)
+   (:fade-a -0.093)
+   (:timer (seconds 1.42))
+   (:flags (bit2 bit3))))
+
+(defpart 3101
+  :init-specs
+  ((:texture (lakedrop effects))
+   (:num 0.39)
+   (:x (meters -2.25) (meters 4.5))
+   (:y (meters 0.16) (meters 0.34))
+   (:z (meters -1.3) (meters 2.6))
+   (:scale-x (meters 0.07) (meters 0.18))
+   (:scale-y :copy scale-x)
+   (:r 98.0) (:g 133.0) (:b 142.0) (:a 65.0 45.0)
+   (:vel-x (meters -0.011) (meters 0.022))
+   (:vel-y (meters 0.013) (meters 0.024))
+   (:vel-z (meters -0.009) (meters 0.018))
+   (:fade-a -0.39)
+   (:accel-y (meters -0.00035))
+   (:timer (seconds 0.72))
+   (:flags (bit3))))
+
+(defpart 3102
+  :init-specs
+  ((:texture (starflash effects))
+   (:num 0.112)
+   (:x (meters -0.89) (meters 1.78))
+   (:y (meters 0.22))
+   (:z (meters -0.89) (meters 1.78))
+   (:scale-x (meters 0.19) (meters 0.46))
+   (:rot-z (degrees 0) (degrees 90))
+   (:scale-y :copy scale-x)
+   (:r 74.0) (:g 144.0) (:b 206.0) (:a 88.0)
+   (:vel-y (meters 0.009) (meters 0.011))
+   (:rotvel-z (degrees 0.27))
+   (:fade-a -0.41)
+   (:timer (seconds 0.78))
+   (:flags (bit2 bit3 bit14))))
+
+;; A short-lived horizontal footprint. The global renderer has no crate
+;; shadow geometry. Let the mark vanish as soon as the lid breaks open.
+(defpart 3103
+  :init-specs
+  ((:texture (middot effects))
+   (:num 1.0)
+   (:x (meters 0.12))
+   (:y (meters 0.074))
+   (:z (meters -0.09))
+   (:scale-x (meters 3.16))
+   (:rot-y (degrees 0))
+   (:scale-y (meters 2.92))
+   (:r 8.0) (:g 10.0) (:b 16.0) (:a 18.0)
+   (:timer (seconds 0.05))
+   (:flags (bit2 left-multiply-quat))
+   (:rotate-y (degrees 0))))
+
+;; Launch pads have a low teal updraft. Save the tall blue column for a
+;; refill vent. The direction of the next jump and its orb stay visible.
+(defpart 3106
+  :init-specs
+  ((:texture (middot effects))
+   (:num 0.123)
+   (:x (meters -1.23) (meters 2.46))
+   (:y (meters 0.12) (meters 0.16))
+   (:z (meters -1.23) (meters 2.46))
+   (:scale-x (meters 0.1) (meters 0.13))
+   (:scale-y (meters 0.53) (meters 0.72))
+   (:r 45.0) (:g 174.0) (:b 201.0) (:a 118.0)
+   (:vel-y (meters 0.009) (meters 0.015))
+   (:fade-a -0.55)
+   (:timer (seconds 0.72))
+   (:flags (bit2 bit3 bit14))))
+
+(defpart 3107
+  :init-specs
+  ((:texture (starflash effects))
+   (:num 18.0)
+   (:x (meters -1.13) (meters 2.26))
+   (:y (meters 0.16))
+   (:z (meters -1.13) (meters 2.26))
+   (:scale-x (meters 0.32) (meters 0.47))
+   (:rot-z (degrees 0) (degrees 90))
+   (:scale-y :copy scale-x)
+   (:r 113.0) (:g 181.0) (:b 211.0) (:a 124.0)
+   (:vel-x (meters -0.007) (meters 0.014))
+   (:vel-y (meters 0.022) (meters 0.037))
+   (:vel-z (meters -0.007) (meters 0.014))
+   (:rotvel-z (degrees 0.48))
+   (:fade-a -0.87)
+   (:timer (seconds 0.48))
+   (:flags (bit2 bit3 bit14))))
+
+(defpartgroup group-sunspire-spring
+  :id 742
+  :bounds (static-bspherem 0 2 0 5)
+  :parts ((sp-item 3106 :fade-after (meters 30) :falloff-to (meters 47))
+          (sp-item 3102 :fade-after (meters 24) :falloff-to (meters 40))))
+
+(defpartgroup group-sunspire-spindrift
+  :id 740
+  :bounds (static-bspherem 0 1 0 7)
+  :parts ((sp-item 3100 :fade-after (meters 40) :falloff-to (meters 57))
+          (sp-item 3101 :fade-after (meters 24) :falloff-to (meters 42))))
+
+(defpartgroup group-sunspire-vent
+  :id 741
+  :bounds (static-bspherem 0 2 0 5)
+  :parts ((sp-item 3102 :fade-after (meters 30) :falloff-to (meters 44))
+          (sp-item 150 :fade-after (meters 38) :falloff-to (meters 60))
+          (sp-item 151 :fade-after (meters 30) :falloff-to (meters 46))))
+
+(defun sunspire-vent-paint ((aid uint))
+  ;; Keep the engine vent's pickup, recharge and sound. Its normal eruption
+  ;; covers the entrance to the bridge. Reuse its larger launch control.
+  (let ((e (entity-by-aid aid)))
+    (when (and e (-> e extra process) (type-type? (-> e extra process type) ventblue))
+      (let* ((v (the-as ventblue (-> e extra process)))
+             (ctrl (-> v part)))
+        (when (and (nonzero? ctrl) (= (-> ctrl group) group-part-vent-blue-active)
+                   (>= (-> ctrl length) (-> (get-part-group 741) length)))
+          (kill-and-free-particles ctrl)
+          (initialize ctrl (get-part-group 741) v)))))
+  (none))
+
+(defun sunspire-ease ((u float))
+  (let ((t (fmin 1.0 (fmax 0.0 u))))
+    (* t t (- 3.0 (* 2.0 t)))))
+
+;; =============================================================================
+;; 1. HOVERING BLUE ECO PLATFORMS & SMOOTH PRECURSOR LIFTS
+;; =============================================================================
+(deftype sunspire-plat (plat-eco)
+  ((base-pos     vector :inline)
+   (dest-pos     vector :inline)
+   (lift-mode    symbol)
+   (lift-state   symbol)
+   (guide-view   symbol)
+   (lift-time    time-frame)
+   (phase-offset float)
+   (drift-x      meters)
+   (drift-z      meters)
+   (travel-secs  float))
+  (:states
+   sunspire-plat-active))
+
+;; The horizontal travel points at the exit. During a hands-off ascent, let
+;; the regular follow camera ease around to show that landing. Any steering
+;; or camera input cancels the assist for the rest of this ride.
+(defbehavior sunspire-show-landing sunspire-plat ((u float))
+  (let ((pad (-> *cpad-list* cpads 0)))
+    (cond
+      ((or *mouse-camera?* (not *camera*) (movie?)
+           (> (abs (- (the int (-> pad rightx)) 128)) 18)
+           (> (abs (- (the int (-> pad righty)) 128)) 18)
+           ;; Walking onto the pad is normal. Honor movement as soon as
+           ;; the ascent starts, and camera input even during boarding.
+           (and (> u 0.0)
+                (or (> (abs (- (the int (-> pad leftx)) 128)) 18)
+                    (> (abs (- (the int (-> pad lefty)) 128)) 18))))
+       (set! (-> self guide-view) #f))
+      ((and (-> self guide-view) (> u 0.0) (= (-> *camera* num-slaves) 1)
+            (-> *camera* slave 0) (-> *camera* slave 0 0 next-state)
+            (= (-> *camera* slave 0 0 next-state name) 'cam-string))
+       (let* ((arm (-> *camera* slave 0 0 view-flat))
+              (x (- (-> self base-pos x) (-> self dest-pos x)))
+              (z (- (-> self base-pos z) (-> self dest-pos z)))
+              (angle (atan (- (* (-> arm z) x) (* (-> arm x) z))
+                           (+ (* (-> arm x) x) (* (-> arm z) z))))
+              (ramp (sunspire-ease (* 7.0 (fmin u (- 1.0 u)))))
+              (turn (fmin 0.92 (fmax -0.92 (/ angle (degrees 37))))))
+         (when (> (fabs angle) (degrees 3))
+           (send-event *camera* 'joystick (* turn ramp) 0.0))))))
+  (none))
+
+(defbehavior sunspire-ride-lift sunspire-plat ()
+  ;; Recovery lifts wait at the bottom for a rider. The height check excludes
+  ;; swimmers and players jumping over the pad from the upper level.
+  (let* ((at (-> self root trans))
+         (riding (and *target*
+                      (< (vector-vector-xz-distance (-> *target* control trans) at) (meters 2.72))
+                      (< (fabs (- (-> *target* control trans y) (-> at y))) (meters 0.36))
+                      (logtest? (-> *target* control status) (cshape-moving-flags onsurf))))
+         (u (fmin 1.0 (/ (* 0.0033333334 (the float (- (current-time) (-> self lift-time))))
+                         (-> self travel-secs)))))
+    (case (-> self lift-state)
+      (('bottom)
+       (when riding (sunspire-show-landing 0.0))
+       (cond
+         ((not riding)
+          (set! (-> self guide-view) #t)
+          (set-time! (-> self lift-time)))
+         ((time-elapsed? (-> self lift-time) (seconds 0.32))
+          (set-time! (-> self lift-time))
+          (set! (-> self lift-state) 'up)
+          (sound-play "blue-eco-on" :position (the-as symbol at)))))
+      (('up)
+       (if riding (sunspire-show-landing u) (set! (-> self guide-view) #f))
+       (vector-lerp! at (-> self base-pos) (-> self dest-pos) (sunspire-ease u))
+       (when (>= u 1.0)
+         (set! (-> self lift-state) 'top)
+         (set-time! (-> self lift-time))))
+      (('top)
+       (cond
+         (riding (set-time! (-> self lift-time)))
+         ((time-elapsed? (-> self lift-time) (seconds 1.45))
+          (set-time! (-> self lift-time))
+          (set! (-> self lift-state) 'down))))
+      (('down)
+       (vector-lerp! at (-> self dest-pos) (-> self base-pos) (sunspire-ease u))
+       (when (>= u 1.0)
+         (set! (-> self lift-state) 'bottom)
+         (set-time! (-> self lift-time))))))
+  (none))
+
+(defstate sunspire-plat-active (sunspire-plat)
+  :event plat-event
+  :trans rider-trans
+  :code
+    (behavior ()
+      (loop
+        (let ((t-sec (* 0.0033333334 (the float (current-time)))))
+          (cond
+            ((-> self lift-mode) (sunspire-ride-lift))
+            (else
+             ;; The second landing of each pair sweeps gently across the
+             ;; route, with one full bob per half traverse. Use the ordinary
+             ;; rider transform for both axes, including when standing still.
+             (let* ((phase (* 65536.0 0.14 (+ t-sec (-> self phase-offset))))
+                    (drift (sin phase))
+                    (bob (* (meters 0.26) (sin (* 2.0 phase)))))
+               (vector-copy! (-> self root trans) (-> self base-pos))
+               (+! (-> self root trans x) (* (-> self drift-x) drift))
+               (+! (-> self root trans z) (* (-> self drift-z) drift))
+               (+! (-> self root trans y) bob)))))
+        (when (nonzero? (-> self part))
+          (spawn (-> self part) (-> self root trans)))
+        (ja :num! (loop!))
+        (suspend)))
+  :post rider-post)
+
+(defmethod init-from-entity! ((this sunspire-plat) (arg0 entity-actor))
+  (logior! (-> this mask) (process-mask platform))
+  (baseplat-method-24 this)
+  (process-drawable-from-entity! this arg0)
+  (initialize-skeleton this *plat-eco-lit-sg* '())
+  (logior! (-> this skel status) (janim-status inited))
+  (update-transforms! (-> this root))
+  (baseplat-method-21 this)
+  (set! (-> this part) (create-launch-control group-standard-plat this))
+  (logclear! (-> this mask) (process-mask actor-pause))
+  (vector-copy! (-> this base-pos) (-> this root trans))
+  (vector-copy! (-> this dest-pos) (-> this root trans))
+  (let ((lh (res-lump-float arg0 'lift-height :default 0.0))
+        (lx (res-lump-float arg0 'lift-x :default 0.0))
+        (lz (res-lump-float arg0 'lift-z :default 0.0)))
+    (set! (-> this lift-mode) (or (!= lh 0.0) (!= lx 0.0) (!= lz 0.0)))
+    (+! (-> this dest-pos x) lx)
+    (+! (-> this dest-pos y) lh)
+    (+! (-> this dest-pos z) lz))
+  (set! (-> this travel-secs) (fmax 0.5 (res-lump-float arg0 'travel-secs :default 2.0)))
+  (set! (-> this lift-state) 'bottom)
+  (set! (-> this guide-view) #t)
+  (set-time! (-> this lift-time))
+  (set! (-> this phase-offset) (res-lump-float arg0 'phase-offset :default 0.0))
+  (set! (-> this drift-x) (res-lump-float arg0 'drift-x :default 0.0))
+  (set! (-> this drift-z) (res-lump-float arg0 'drift-z :default 0.0))
+  (go sunspire-plat-active)
+  (none))
+
+
+;; =============================================================================
+;; 2. PRECURSOR ECO LAUNCH PADS (High-arc spring bounce up to Aqueduct & Overlook!)
+;; =============================================================================
+;; The target keeps this surface for the entire flight. The actor heap can
+;; move or retire a pad in the meantime, so keep one surface in level data.
+;; Track the full arc, with enough air control to turn back toward shore.
+(define *sunspire-spring-motion* (new 'static 'surface :name 'launch-jump))
+(surface-interp! *sunspire-spring-motion* *jump-mods* *jump-mods* 0.0)
+(set! (-> *sunspire-spring-motion* transv-max) (meters 12.4))
+(set! (-> *sunspire-spring-motion* target-speed) (meters 12.4))
+(set! (-> *sunspire-spring-motion* seek0) 0.52)
+(set! (-> *sunspire-spring-motion* seek90) 0.45)
+
+(deftype sunspire-bouncer (plat-eco)
+  ((spring-height meters)
+   (armed         symbol)
+   (cooldown      time-frame))
+  (:states
+   sunspire-bouncer-active))
+
+(defstate sunspire-bouncer-active (sunspire-bouncer)
+  :event plat-event
+  :trans plat-trans
+  :code
+    (behavior ()
+      (loop
+        (when *target*
+          (let ((dist (vector-vector-xz-distance (-> *target* control trans) (-> self root trans))))
+            (when (> dist (meters 2.8))
+              (set! (-> self armed) #t))
+            (when (and (-> self armed) (< dist (meters 1.82))
+                       (time-elapsed? (-> self cooldown) (seconds 0.65))
+                       (< (fabs (- (-> *target* control trans y) (-> self root trans y))) (meters 0.48))
+                       (not (logtest? (-> *target* state-flags) (state-flags dying grabbed being-attacked)))
+                       (send-event *target* 'jump (-> self spring-height) (-> self spring-height) *sunspire-spring-motion*))
+              (set! (-> self armed) #f)
+              (set-time! (-> self cooldown))
+              (launch-particles :system *sp-particle-system-3d* (-> *part-id-table* 3107) (-> self root trans))
+              (sound-play "blue-eco-on" :position (the-as symbol (-> self root trans)))
+              (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 178 (seconds 0.14))
+              (activate! (-> self smush) -0.4 60 150 1.0 1.0)
+              (set! (-> self bouncing) #t))))
+        (ja :num! (loop!))
+        (suspend)))
+  :post plat-post)
+
+(defmethod init-from-entity! ((this sunspire-bouncer) (arg0 entity-actor))
+  (logior! (-> this mask) (process-mask platform))
+  (baseplat-method-24 this)
+  (process-drawable-from-entity! this arg0)
+  (initialize-skeleton this *plat-eco-lit-sg* '())
+  (logior! (-> this skel status) (janim-status inited))
+  (update-transforms! (-> this root))
+  (baseplat-method-21 this)
+  ;; The grass is the continuous collision surface under this inset plate.
+  ;; A second rim here blocks the approach before the trigger can fire.
+  (clear-collide-with-as (-> this root))
+  (set! (-> this armed) #t)
+  (set! (-> this part) (create-launch-control (get-part-group 742) this))
+  (logclear! (-> this mask) (process-mask actor-pause))
+  (set! (-> this spring-height) (res-lump-float arg0 'spring-height :default (meters 20.0)))
+  (set! (-> this cooldown) 0)
+  (go sunspire-bouncer-active)
+  (none))
+
+
+;; =============================================================================
+;; 3. ANIMATED BABAK LURKERS (Real *babak-sg* skeleton + patrol/chase/melee combat!)
+;; =============================================================================
+(deftype sunspire-lurker (process-drawable)
+  ((root          collide-shape-moving :override)
+   (home-pos      vector :inline)
+   (patrol-radius float)
+   (patrol-angle  float)
+   (intent        symbol)
+   (intent-start  time-frame))
+  (:states
+   sunspire-lurker-active
+   sunspire-lurker-die))
+
+;; The custom BSP has no nav meshes. Each home is a flat, convex piece of
+;; walkable ground. The authoring check reserves the full body radius around
+;; it, including inside corners and the edges of the high watercourse.
+(defbehavior sunspire-lurker-intent sunspire-lurker ((intent symbol))
+  (unless (= intent (-> self intent))
+    (set! (-> self intent) intent)
+    (set-time! (-> self intent-start))
+    (ja-channel-push! 1 (seconds 0.12))
+    (case intent
+      (('notice) (ja :group! babak-spot-ja))
+      (('rush) (ja :group! babak-charge-ja))
+      (('recover) (ja :group! babak-give-up-ja))
+      (else (ja :group! babak-walk-ja)))
+    (ja :num-func num-func-identity :frame-num 0.0))
+  (none))
+
+(defstate sunspire-lurker-active (sunspire-lurker)
+  :event
+    (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+      (case message
+        (('attack 'instant-death)
+         (when (and proc (= message 'attack))
+           (send-event proc 'get-attack-count 1))
+         (logclear! (-> self mask) (process-mask attackable))
+         (go sunspire-lurker-die)
+         'die)))
+  :code
+    (behavior ()
+      (sunspire-lurker-intent 'walk)
+      (loop
+        (let* ((dt (seconds-per-frame))
+               (at (-> self root trans))
+               (home (-> self home-pos))
+               (goal (new 'stack-no-clear 'vector))
+               (radius (-> self patrol-radius))
+               (player (if *target* (-> *target* control trans) home))
+               (dist (vector-vector-xz-distance at player))
+               (height (fabs (- (-> player y) (-> at y))))
+               (near (and *target* (< height (meters 3.1))
+                          (< (vector-vector-xz-distance home player) (+ radius (meters 1.8)))
+                          (not (logtest? (-> *target* state-flags) (state-flags dying grabbed do-not-notice)))))
+               (speed (meters 0.0)))
+          (vector-copy! goal player)
+          (case (-> self intent)
+            (('walk)
+             (cond
+               ((and near (< dist (meters 8.5))) (sunspire-lurker-intent 'notice))
+               (else
+                (+! (-> self patrol-angle) (* 65536.0 0.083 dt))
+                (set! (-> goal x) (+ (-> home x) (* radius 0.63 (cos (-> self patrol-angle)))))
+                (set! (-> goal z) (+ (-> home z) (* radius 0.58 (sin (-> self patrol-angle)))))
+                (set! speed (meters 2.4)))))
+            (('notice)
+             (cond
+               ((not near) (sunspire-lurker-intent 'walk))
+               ((time-elapsed? (-> self intent-start) (seconds 0.42))
+                (sunspire-lurker-intent 'rush))))
+            (('rush)
+             (cond
+               ((or (not near) (time-elapsed? (-> self intent-start) (seconds 1.55)))
+                (sunspire-lurker-intent 'recover))
+               ((and (< dist (meters 2.12)) (< height (meters 1.35)))
+                ;; A hit has one active window, then the player gets space to
+                ;; counter. Do not drive a solid body through the player's head.
+                (unless (logtest? (-> *target* state-flags) (state-flags dangerous flop-hit-ground))
+                  (send-event *target* 'attack #f
+                    (static-attack-info ((mode 'generic) (shove-up (meters 1.4)) (shove-back (meters 2.55))))))
+                (sunspire-lurker-intent 'recover))
+               ((> dist (meters 1.95)) (set! speed (meters 6.25)))))
+            (('recover)
+             (when (time-elapsed? (-> self intent-start) (seconds 0.94))
+               (sunspire-lurker-intent 'walk))))
+          (set! (-> goal y) (-> home y))
+          (let* ((dx (- (-> goal x) (-> at x)))
+                 (dz (- (-> goal z) (-> at z)))
+                 (len (sqrtf (+ (* dx dx) (* dz dz)))))
+            (when (> len (meters 0.05))
+              (seek-to-point-toward-point! (-> self root) goal 131072.0 (seconds 0.09))
+              (let ((k (/ (fmin len (* dt speed)) len)))
+                (+! (-> at x) (* dx k))
+                (+! (-> at z) (* dz k)))))
+          ;; Yield if the hero closes the gap during the wind-up or hurt time.
+          (when (and *target* (< height (meters 2.1)))
+            (let ((gap (vector-vector-xz-distance at player)))
+              (when (and (> gap (meters 0.01)) (< gap (meters 1.79)))
+                (let ((k (/ (fmin (- (meters 1.79) gap) (* dt (meters 13.0))) gap)))
+                  (+! (-> at x) (* k (- (-> at x) (-> player x))))
+                  (+! (-> at z) (* k (- (-> at z) (-> player z))))))))
+          (let ((r (vector-vector-xz-distance at home)))
+            (when (> r radius)
+              (vector-lerp! at home at (/ radius r))))
+          (set! (-> at y) (-> home y))
+          (case (-> self intent)
+            (('notice 'recover) (ja :num! (seek!)))
+            (('rush) (ja :num! (loop! 1.12)))
+            (else (ja :num! (loop! 0.9)))))
+        (suspend)))
+  :post transform-post)
+
+;; A defeated guard or opened fly box cannot respawn to drop an orb again.
+;; Use native immediate collection so none of its reward can roll off a ledge.
+(define *sunspire-bonus* (new 'static 'fact-info :options (fact-options instant-collect)))
+
+(defstate sunspire-lurker-die (sunspire-lurker)
+  :code
+    (behavior ()
+      (clear-collide-with-as (-> self root))
+      (process-entity-status! self (entity-perm-status dead complete) #t)
+      (let ((drop-pt (new 'stack-no-clear 'vector)))
+        (vector-copy! drop-pt (-> self root trans))
+        (+! (-> drop-pt y) (meters 1.2))
+        (birth-pickup-at-point drop-pt (pickup-type money) 2.0 #f *entity-pool* *sunspire-bonus*)
+        (birth-pickup-at-point drop-pt (pickup-type eco-pill) 1.0 #t *entity-pool* (the-as fact-info #f)))
+      (ja-channel-push! 1 (seconds 0.08))
+      (ja-no-eval :group! babak-death-ja :num! (seek! max 1.3) :frame-num 0.0)
+      (suspend-for (seconds 0.74)
+        (ja :num! (seek! max 1.3)))
+      (logior! (-> self draw status) (draw-status hidden))
+      (deactivate self))
+  :post ja-post)
+
+(defmethod init-from-entity! ((this sunspire-lurker) (arg0 entity-actor))
+  ;; Keep the steering vectors alive across a suspend and an attack event.
+  (stack-size-set! (-> this main-thread) 768)
+  (let ((cshape (new 'process 'collide-shape-moving this (collide-list-enum usually-hit-by-player))))
+    (set! (-> cshape dynam) (copy *standard-dynamics* 'process))
+    (set! (-> cshape reaction) default-collision-reaction)
+    (set! (-> cshape no-reaction) (the-as (function collide-shape-moving collide-shape-intersect vector vector none) nothing))
+    (let ((grp (new 'process 'collide-shape-prim-group cshape (the-as uint 2) 0)))
+      (set! (-> grp prim-core collide-as) (collide-kind enemy))
+      (set! (-> grp collide-with) (collide-kind target))
+      (set! (-> grp prim-core action) (collide-action solid))
+      (set-vector! (-> grp local-sphere) 0.0 (meters 2.0) 0.0 (meters 3.0))
+      (set-root-prim! cshape grp)
+      (let ((s1 (new 'process 'collide-shape-prim-sphere cshape (the-as uint 3))))
+        (set! (-> s1 prim-core collide-as) (collide-kind enemy))
+        (set! (-> s1 collide-with) (collide-kind target))
+        (set! (-> s1 prim-core action) (collide-action solid))
+        (set! (-> s1 prim-core offense) (collide-offense touch))
+        (set-vector! (-> s1 local-sphere) 0.0 (meters 0.94) 0.0 (meters 0.93))
+        (append-prim grp s1))
+      (let ((s2 (new 'process 'collide-shape-prim-sphere cshape (the-as uint 3))))
+        (set! (-> s2 prim-core collide-as) (collide-kind enemy))
+        (set! (-> s2 collide-with) (collide-kind target))
+        ;; Keep the airborne hit target without a second solid ceiling.
+        (set! (-> s2 prim-core action) (collide-action))
+        (set! (-> s2 prim-core offense) (collide-offense touch))
+        (set-vector! (-> s2 local-sphere) 0.0 (meters 2.18) 0.0 (meters 0.81))
+        (append-prim grp s2)))
+    (set! (-> cshape nav-radius) (meters 1.5))
+    (backup-collide-with-as cshape)
+    (set! (-> this root) cshape))
+  (process-drawable-from-entity! this arg0)
+  (initialize-skeleton this *babak-sg* '())
+  (when (-> this draw shadow)
+    (set! (-> this draw shadow-ctrl)
+          (new 'process 'shadow-control (meters -1) (meters 1) (meters 150) (the-as float 17) (meters 48)))
+    (update-direction-from-time-of-day (-> this draw shadow-ctrl)))
+  (logior! (-> this mask) (process-mask enemy attackable))
+  (logclear! (-> this mask) (process-mask actor-pause))
+  (vector-copy! (-> this home-pos) (-> this root trans))
+  (set! (-> this patrol-radius) (res-lump-float arg0 'patrol-radius :default (meters 6.5)))
+  (set! (-> this patrol-angle) (* 0.37 (-> this home-pos x)))
+  (set! (-> this intent) #f)
+  (set! (-> this intent-start) 0)
+  (if (and (-> this entity) (logtest? (-> this entity extra perm status) (entity-perm-status complete)))
+    (deactivate this)
+    (go sunspire-lurker-active))
+  (none))
+
+
+;; =============================================================================
+;; 4. 7 RED SCOUT FLY CRATES (Hopping red crates -> 7/7 unlocks Power Cell #3!)
+;; =============================================================================
+(defun sunspire-collected? ((aid uint))
+  (let ((ent (entity-by-aid aid)))
+    (if ent (logtest? (-> ent extra perm status) (entity-perm-status dead complete)) #f)))
+
+(defun sunspire-cell-done? ((slot int))
+  (sunspire-collected? (the-as uint (case slot ((0) 25012) ((1) 25013) (else 25094)))))
+
+(defun sunspire-count-cells ()
+  (+ (if (sunspire-cell-done? 0) 1 0)
+     (if (sunspire-cell-done? 1) 1 0)
+     (if (sunspire-cell-done? 2) 1 0)))
+
+(defun sunspire-count-orbs ()
+  ;; Called once when opening progress. Derive the total from the same
+  ;; persistent actor records as the level, including partially opened caches.
+  ;; 25104 is the last placed orb. Rescue lifts start at 25105.
+  (let ((count 0))
+    (dotimes (i 104)
+      (let ((id (+ i 25001)))
+        (cond
+          ((and (>= id 25014) (<= id 25022) (!= id 25016))
+           (let ((e (entity-by-aid (the-as uint id))))
+             (when e (+! count (-> e extra perm user-int8 1)))))
+          ((or (= id 25063) (= id 25064))
+           (let ((e (entity-by-aid (the-as uint id))))
+             (when e (+! count (-> e extra perm user-int16 0)))))
+          ((sunspire-collected? (the-as uint id))
+           (cond
+             ((and (>= id 25068) (<= id 25071)) (+! count 2))
+             ((and (>= id 25072) (<= id 25078)) (+! count 3))
+             ((or (and (>= id 25023) (<= id 25060)) (and (>= id 25065) (<= id 25067))
+                  (and (>= id 25082) (<= id 25093)) (>= id 25095))
+              (+! count 1)))))))
+    count))
+
+(defun sunspire-restore-progress ()
+  ;; Use actor perms for this level. It does not occupy a campaign task slot.
+  (set! *sunspire-flies-mask* 0)
+  (set! *sunspire-fly-count* 0)
+  (set! *sunspire-cell-count* (sunspire-count-cells))
+  (set! *sunspire-reward-index* 0)
+  (dotimes (i 7)
+    (when (sunspire-collected? (the-as uint (+ 25072 i)))
+      (logior! *sunspire-flies-mask* (ash 1 i))
+      (+! *sunspire-fly-count* 1)))
+  (none))
+
+;; Keep a real entity for the Fly reward, including a safe place to recover it
+;; after dying or leaving the level between the last crate and the pickup.
+(deftype sunspire-prize (fuel-cell)
+  ()
+  (:states sunspire-prize-locked))
+
+(defstate sunspire-prize-locked (sunspire-prize)
+  :code
+    (behavior ()
+      (until (= *sunspire-flies-mask* 127)
+        (suspend))
+      (when (nonzero? *sunspire-reward-index*)
+        (vector-copy! (-> self root trans) *sunspire-reward-pos*)
+        (vector-copy! (-> self base) *sunspire-reward-pos*)
+        (vector-copy! (-> self old-base) *sunspire-reward-pos*))
+      (set! (-> self movie-pos-index) *sunspire-reward-index*)
+      (logclear! (-> self draw status) (draw-status hidden))
+      (restore-collide-with-as (-> self root))
+      (update-transforms! (-> self root))
+      (set-time! (-> self birth-time))
+      (go-virtual wait)))
+
+(defmethod init-from-entity! ((this sunspire-prize) (arg0 entity-actor))
+  (initialize this)
+  (process-drawable-from-entity! this arg0)
+  (initialize-params this 0 1024.0)
+  (logclear! (-> this fact options) (fact-options can-collect))
+  (clear-collide-with-as (-> this root))
+  (logior! (-> this draw status) (draw-status hidden))
+  (logclear! (-> this mask) (process-mask actor-pause))
+  (update-transforms! (-> this root))
+  (go sunspire-prize-locked)
+  (none))
+
+;; The exposed banks receive direct sunlight. Let the brass keep its paint
+;; under the broad sky light while retaining the normal crate interactions.
+(deftype sunspire-chest (crate) ())
+
+(defmethod art-init ((this sunspire-chest))
+  (let ((parent-art (method-of-type crate art-init))) (parent-art this))
+  ;; On re-entry hide the shell from its first frame. Leave the native
+  ;; crate state to restore any unclaimed orbs and retire the actor.
+  (when (and (-> this entity) (>= (-> this entity extra perm user-int8 0) 1))
+    (logior! (-> this draw status) (draw-status hidden))
+    (clear-collide-with-as (-> this root))
+    ;; The stock crate swaps a complete chest to eco-pill-random. An empty
+    ;; site must not scatter free green eco on each visit to the valley.
+    (when (logtest? (-> this entity extra perm status) (entity-perm-status complete))
+      (set! (-> this fact pickup-type) (pickup-type none))
+      (set! (-> this fact pickup-amount) 0.0)))
+  (set-vector! (-> this draw color-mult) 0.71 0.72 0.77 1.0)
+  (set-vector! (-> this draw color-emissive) 0.015 0.02 0.03 1.0)
+  (the-as crate this))
+
+(deftype sunspire-fly-crate (crate-buzzer)
+  ((fly-bit int32)))
+
+(defun sunspire-crate-contacts ()
+  ;; Resting treasure chests sleep and the fly boxes only run crate-post
+  ;; while jumping. Use the fixed footprints of the surviving boxes.
+  (when *target*
+    (dotimes (i 16)
+      (let ((e (entity-by-aid (the-as uint (if (< i 9) (+ i 25014) (+ i 25063))))))
+        (when (and e (-> e extra process) (type-type? (-> e extra process type) crate))
+          (let ((box (the-as crate (-> e extra process))))
+            (when (and (not (logtest? (-> box draw status) (draw-status hidden)))
+                       (< (vector-vector-distance (-> *target* control trans) (-> box base)) (meters 34)))
+              (launch-particles :system *sp-particle-system-3d* (-> *part-id-table* 3103) (-> box base))))))))
+  (none))
+
+(defmethod params-init ((this sunspire-fly-crate) (arg0 entity))
+  (let ((parent-init (method-of-type crate-buzzer params-init))) (parent-init this arg0))
+  (set! (-> this fly-bit) (res-lump-value arg0 'fly-bit int :default (the-as uint128 0)))
+  (set! (-> this look) 'iron)
+  (set! (-> this defense) 'wood)
+  (none))
+
+(defmethod art-init ((this sunspire-fly-crate))
+  (let ((parent-art (method-of-type crate-buzzer art-init))) (parent-art this))
+  (set-vector! (-> this draw color-mult) 0.88 0.67 0.58 1.0)
+  (set-vector! (-> this draw color-emissive) 0.06 0.02 0.01 1.0)
+  (the-as crate this))
+
+(defstate die (sunspire-fly-crate)
+  :virtual #t
+  :code
+    (behavior ((arg0 symbol) (arg1 int))
+      (clear-collide-with-as (-> self root))
+      (if (nonzero? (-> self sound)) (stop! (-> self sound)))
+      (logior! (-> self draw status) (draw-status hidden))
+      (when (and (not arg0) (not (logtest? *sunspire-flies-mask* (ash 1 (-> self fly-bit)))))
+        (sound-play "icrate-break" :position (the-as symbol (-> self root trans)))
+        (sound-play "buzzer-pickup" :position (the-as symbol (-> self root trans)))
+        (process-spawn part-tracker :init part-tracker-init group-crate-explode -1 #f #f #f (-> self root trans) :to *entity-pool*)
+        (logior! *sunspire-flies-mask* (ash 1 (-> self fly-bit)))
+        (+! *sunspire-fly-count* 1)
+        (send-event (ppointer->process (-> *hud-parts* buzzers)) 'show)
+        (let ((drop-pt (new 'stack-no-clear 'vector)))
+          (vector-copy! drop-pt (-> self base))
+          (+! (-> drop-pt y) (meters 1.3))
+          (process-spawn part-tracker :init part-tracker-init group-buzzer-effect -1 #f #f #f drop-pt :to *entity-pool*)
+          (birth-pickup-at-point drop-pt (pickup-type money) 3.0 #f *entity-pool* *sunspire-bonus*)
+          (when (= *sunspire-flies-mask* 127)
+            (set! *sunspire-reward-index* (+ 1 (-> self fly-bit)))
+            (vector-copy! *sunspire-reward-pos* drop-pt)
+            (+! (-> *sunspire-reward-pos* y) (meters 0.37))))
+        (process-entity-status! self (entity-perm-status dead complete) #t))
+      (deactivate self)))
+
+
+;; =============================================================================
+;; 5. ARRIVAL WARP PAD AND RETRY POINTS
+;; =============================================================================
+(defun sunspire-landing ((pos vector) (x float) (y float) (z float) (radius float) (name string))
+  (when (and (< (fabs (- (-> pos y) y)) (meters 0.65))
+             (< (+ (square (- (-> pos x) x)) (square (- (-> pos z) z))) (square radius))
+             (not (string= name (-> *game-info* current-continue name))))
+    (set-continue! *game-info* name))
+  (none))
+
+(defun sunspire-update-landing ()
+  ;; Only commit a retry point after landing. A jump above a lower route,
+  ;; taking damage, or falling past a wall must never move the checkpoint.
+  (when (and *target* (-> *game-info* current-continue)
+             (logtest? (-> *target* control status) (cshape-moving-flags onsurf))
+             (not (logtest? (-> *target* state-flags) (state-flags dying grabbed being-attacked))))
+    (let ((p (-> *target* control trans)))
+      (sunspire-landing p (meters -38.5) (meters 42.1) (meters 18.5) (meters 7.0) "sunspire-start")
+      (sunspire-landing p (meters 13.0) (meters 42.0) (meters -25.0) (meters 5.6) "sunspire-east")
+      (sunspire-landing p (meters 16.85) (meters 44.0) (meters -51.3) (meters 5.0) "sunspire-rest")
+      (sunspire-landing p (meters 48.5) (meters 46.0) (meters -68.6) (meters 6.0) "sunspire-dial")
+      (sunspire-landing p (meters 22.0) (meters 53.0) (meters -79.0) (meters 4.8) "sunspire-high")
+      (sunspire-landing p (meters -48.0) (meters 53.0) (meters -19.4) (meters 6.5) "sunspire-head")
+      (sunspire-landing p (meters -10.0) (meters 33.32) (meters -25.0) (meters 7.75) "sunspire-garden")))
+  (none))
+
+(deftype sunspire-portal (process-drawable)
+  ((root trsqv :override)
+   (last-check time-frame))
+  (:states
+   sunspire-portal-idle))
+
+(defstate sunspire-portal-idle (sunspire-portal)
+  :code
+    (behavior ()
+      (sunspire-restore-progress)
+      (suspend)
+      (sunspire-vent-paint (the-as uint 25004))
+      (sunspire-vent-paint (the-as uint 25005))
+      (loop
+        (sunspire-crate-contacts)
+        (when (time-elapsed? (-> self last-check) (seconds 0.12))
+          (set-time! (-> self last-check))
+          (sunspire-update-landing)
+          (set! *sunspire-cell-count* (sunspire-count-cells)))
+        (when (and *target* (nonzero? (-> self part))
+                   (< (vector-vector-distance (-> *target* control trans) (-> self root trans)) (meters 38.0)))
+          (spawn (-> self part) (-> self root trans)))
+        (when (and *target* (= *master-mode* 'game) (not (paused?))
+                   (< (vector-vector-distance (-> *target* control trans) (-> self root trans)) (meters 3.4)))
+          (sunspire-warp-prompt "RETURN TO SANDOVER VILLAGE")
+          (when (cpad-pressed? 0 triangle)
+            (sound-play "blue-eco-on" :position (the-as symbol (-> self root trans)))
+            (start 'play (get-continue-by-name *game-info* "village1-hut"))))
+        (suspend))))
+
+(defmethod init-from-entity! ((this sunspire-portal) (arg0 entity-actor))
+  (stack-size-set! (-> this main-thread) 512)
+  (set! (-> this last-check) 0)
+  (set! (-> this root) (new 'process 'trsqv))
+  (process-drawable-from-entity! this arg0)
+  (set! (-> this part) (create-launch-control (get-part-group 743) this))
+  (logclear! (-> this mask) (process-mask actor-pause))
+  (go sunspire-portal-idle)
+  (none))
+
+
+;; =============================================================================
+;; 6. 3D WATERFALL AMBIENT MIST & WATER AUDIO EMITTER
+;; =============================================================================
+(deftype sunspire-waterfall-sfx (process-drawable)
+  ((root trsqv :override))
+  (:states sunspire-waterfall-sfx-idle))
+
+(defstate sunspire-waterfall-sfx-idle (sunspire-waterfall-sfx)
+  :code
+    (behavior ()
+      (loop
+        (when (and *target*
+                   (< (vector-vector-distance (-> *target* control trans) (-> self root trans)) (meters 60.0)))
+          (when (nonzero? (-> self part))
+            (spawn (-> self part) (-> self root trans)))
+          (update! (-> self sound)))
+        (suspend))))
+
+(defmethod init-from-entity! ((this sunspire-waterfall-sfx) (arg0 entity-actor))
+  (set! (-> this root) (new 'process 'trsqv))
+  (process-drawable-from-entity! this arg0)
+  (set! (-> this part) (create-launch-control (get-part-group 740) this))
+  (set! (-> this sound) (new 'process 'ambient-sound
+                         (static-sound-spec "waterfall" :volume 41.0 :fo-min 3 :fo-max 32)
+                         (-> this root trans)))
+  (logclear! (-> this mask) (process-mask actor-pause))
+  (go sunspire-waterfall-sfx-idle)
+  (none))

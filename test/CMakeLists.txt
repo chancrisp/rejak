@@ -15,6 +15,27 @@ add_executable(rejak-gamepad-test EXCLUDE_FROM_ALL
         ${CMAKE_CURRENT_LIST_DIR}/rejak/test_gamepad_input.cpp)
 target_link_libraries(rejak-gamepad-test PRIVATE runtime)
 
+add_executable(rejak-jak2-prompts-test EXCLUDE_FROM_ALL
+        ${CMAKE_CURRENT_LIST_DIR}/rejak/test_jak2_prompts.cpp)
+target_link_libraries(rejak-jak2-prompts-test PRIVATE runtime)
+
+add_executable(rejak-jak2-textures-test EXCLUDE_FROM_ALL
+        ${CMAKE_CURRENT_LIST_DIR}/rejak/test_jak2_textures.cpp)
+target_link_libraries(rejak-jak2-textures-test PRIVATE common)
+
+add_executable(rejak-jak2-trials-test EXCLUDE_FROM_ALL
+        ${CMAKE_CURRENT_LIST_DIR}/rejak/test_jak2_trials.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/../game/external/jak2_trials.cpp)
+target_link_libraries(rejak-jak2-trials-test PRIVATE common)
+
+add_executable(rejak-seed-test EXCLUDE_FROM_ALL
+        ${CMAKE_CURRENT_LIST_DIR}/rejak/test_seed_world.cpp)
+target_link_libraries(rejak-seed-test PRIVATE rejak_seed_geometry)
+
+add_executable(rejak-jak3-input-test EXCLUDE_FROM_ALL
+        ${CMAKE_CURRENT_LIST_DIR}/rejak/test_jak3_input.cpp)
+target_link_libraries(rejak-jak3-input-test PRIVATE runtime)
+
 add_executable(rejak-music-fade-test EXCLUDE_FROM_ALL
         ${CMAKE_CURRENT_LIST_DIR}/rejak/test_music_fade.cpp)
 target_link_libraries(rejak-music-fade-test PRIVATE runtime)

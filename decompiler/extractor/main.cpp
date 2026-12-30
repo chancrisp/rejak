@@ -1,3 +1,5 @@
+#include <iostream>
+
 #include "common/custom_data/Tfrag3Data.h"
 #include "common/log/log.h"
 #include "common/util/Assert.h"
@@ -140,9 +142,14 @@ const std::unordered_map<std::string, GameIsoFlags> game_iso_flag_names = {
 
 ExtractorErrorCode compile(const fs::path& iso_data_path,
                            const std::string& data_subfolder,
-                           emitter::InstructionSet instr_str) {
+                           emitter::InstructionSet instr_str,
+                           bool compile_loop) {
   // Determine which config to use from the database
   const auto version_info = get_version_info_or_default(iso_data_path);
+  if (compile_loop && version_info.game_name != data_subfolder) {
+    lg::error("The imported disc does not match the requested build.");
+    return ExtractorErrorCode::INVALID_CLI_INPUT;
+  }
 
   Compiler compiler(game_name_to_version(version_info.game_name), instr_str);
   compiler.make_system().set_constant("*iso-data*", absolute(iso_data_path).string());
@@ -170,7 +177,36 @@ ExtractorErrorCode compile(const fs::path& iso_data_path,
   }
 
   compiler.make_system().load_project_file(project_path.string());
-  compiler.run_front_end_on_string("(mi)");
+  if (!compile_loop) {
+    compiler.run_front_end_on_string("(mi)");
+  } else {
+    // The local build driver owns our stdin. Keep the symbol table across
+    // edits without starting the REPL, opening a port or accepting code.
+    // A failed compile exits, so a partial definition is never reused.
+    compiler.make_system().enable_dgo_cache();
+    std::string request;
+    bool first = true;
+    while (std::getline(std::cin, request)) {
+      const bool restore = first && (request == "warm" || request == "resume");
+      if (!restore && request != "build") {
+        lg::error("Expected a build request on stdin.");
+        return ExtractorErrorCode::INVALID_CLI_INPUT;
+      }
+      try {
+        if (restore) {
+          compiler.make_system().restore_compiler_objects("GROUP:iso", request == "warm");
+        }
+        first = false;
+        if (!compiler.make_system().make("GROUP:iso", false, false, false)) {
+          return ExtractorErrorCode::COMPILATION_BAD_PROJECT_PATH;
+        }
+      } catch (const std::exception& e) {
+        lg::error("Compilation failed: {}", e.what());
+        return ExtractorErrorCode::COMPILATION_BAD_PROJECT_PATH;
+      }
+      std::cout << "REJAK_BUILD_OK" << std::endl;
+    }
+  }
 
   return ExtractorErrorCode::SUCCESS;
 }
@@ -210,6 +246,7 @@ int main(int argc, char** argv) {
   bool flag_fail_on_validation = false;
   bool flag_decompile = false;
   bool flag_compile = false;
+  bool compile_loop = false;
   bool flag_play = false;
   bool flag_folder = false;
   std::string game_name = "jak1";
@@ -242,6 +279,7 @@ int main(int argc, char** argv) {
                "Fail on validation errors during extraction");
   app.add_flag("-d,--decompile", flag_decompile, "Decompile the game data");
   app.add_flag("-c,--compile", flag_compile, "Compile the game");
+  app.add_flag("--compile-loop", compile_loop, "Keep the compiler ready for local build requests on stdin");
   app.add_flag("-p,--play", flag_play, "Play the game");
   app.add_flag("-f,--folder", flag_folder, "Take ISO input from a folder");
   app.add_option("--instruction-set", instr_set_name,
@@ -249,6 +287,11 @@ int main(int argc, char** argv) {
   define_common_cli_arguments(app);
   app.validate_positionals();
   CLI11_PARSE(app, argc, argv);
+  if (compile_loop && (!flag_compile || !flag_folder || flag_runall || flag_extract ||
+                       flag_decompile || flag_play)) {
+    lg::error("--compile-loop requires --folder and --compile alone.");
+    return static_cast<int>(ExtractorErrorCode::INVALID_CLI_INPUT);
+  }
 
   emitter::InstructionSet instr_set;
   if (instr_set_name == "x86") {
@@ -442,7 +485,7 @@ int main(int argc, char** argv) {
   }
 
   if (flag_compile) {
-    const auto status_code = compile(iso_data_path, data_subfolder, instr_set);
+    const auto status_code = compile(iso_data_path, data_subfolder, instr_set, compile_loop);
     if (status_code != ExtractorErrorCode::SUCCESS) {
       return static_cast<int>(status_code);
     }

@@ -34,7 +34,9 @@ set(RUNTIME_SOURCE
         external/discord_jak3.cpp
         external/discord_jakx.cpp
         external/discord.cpp
+        external/jak2_trials.cpp
         external/rejak_debug.cpp
+        external/rejak_journey.cpp
         external/rejak_trophies.cpp
         graphics/display.cpp
         graphics/gfx_test.cpp
@@ -66,7 +68,10 @@ set(RUNTIME_SOURCE
         graphics/opengl_renderer/foreground/Merc2.cpp
         graphics/opengl_renderer/foreground/Merc2BucketRenderer.cpp
         graphics/opengl_renderer/foreground/Shadow2.cpp
+        graphics/opengl_renderer/Jak2Lighting.cpp
+        graphics/opengl_renderer/Jak2ShadowMap.cpp
         graphics/opengl_renderer/loader/Loader.cpp
+        graphics/opengl_renderer/loader/SeedScenery.cpp
         graphics/opengl_renderer/loader/LoaderStages.cpp
         graphics/opengl_renderer/loader/PromptArt.cpp
         graphics/opengl_renderer/ocean/CommonOceanRenderer.cpp
@@ -387,6 +392,7 @@ set(RUNTIME_SOURCE
         system/hid/input_bindings.cpp
         system/hid/input_manager.cpp
         system/hid/input_prompts.cpp
+        system/hid/jak2_prompts.cpp
         system/hid/sdl_util.cpp
         system/IOP_Kernel.cpp
         system/iop_thread.cpp
@@ -400,7 +406,11 @@ set(RUNTIME_SOURCE
 add_subdirectory(sound)
 
 # we build the runtime as a static library.
-add_library(runtime STATIC ${RUNTIME_SOURCE} "../third-party/glad/src/glad.c")
+# Reuse the identical geometry object for the game and its standalone checks.
+# A renderer or audio edit should never delay a landing check.
+add_library(rejak_seed_geometry OBJECT external/seed_world.cpp)
+add_library(runtime STATIC ${RUNTIME_SOURCE} "../third-party/glad/src/glad.c"
+        $<TARGET_OBJECTS:rejak_seed_geometry>)
 
 target_link_libraries(runtime common fmt SDL3::SDL3 imgui discord-rpc sound stb_image libco libcurl)
 if (WIN32)
@@ -417,7 +427,7 @@ endif ()
 
 add_executable(gk main.cpp)
 target_link_libraries(gk runtime)
-if (TARGET ffmpeg)
+if (TARGET ffmpeg AND NOT WIN32)
     add_custom_command(TARGET gk POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_RUNTIME_LIBS} $<TARGET_FILE_DIR:gk>)
     if (APPLE)
@@ -431,18 +441,71 @@ if (WIN32)
 
     # Keep gk as the console entry point for development and CLI tools.
     enable_language(RC)
-    add_executable(ReJak WIN32 EXCLUDE_FROM_ALL main.cpp assets/jak1/rejak.rc)
+    option(REJAK_JAK2_DESKTOP "Open the side-by-side Jak II launcher from Explorer" OFF)
+    option(REJAK_JAK3_DESKTOP "Open the side-by-side Jak 3 launcher from Explorer" OFF)
+    set(rejak_assets assets/jak1)
+    if (REJAK_JAK3_DESKTOP)
+        set(rejak_assets assets/jak3)
+    elseif (REJAK_JAK2_DESKTOP)
+        set(rejak_assets assets/jak2)
+    endif ()
+    add_executable(ReJak WIN32 EXCLUDE_FROM_ALL main.cpp ${rejak_assets}/rejak.rc)
     target_link_libraries(ReJak PRIVATE runtime)
-    target_compile_definitions(ReJak PRIVATE REJAK_DESKTOP)
-    target_include_directories(ReJak PRIVATE assets/jak1)
-    set_property(SOURCE assets/jak1/rejak.rc APPEND PROPERTY
-                 OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/jak1/rejak.ico")
+    target_compile_definitions(ReJak PRIVATE REJAK_DESKTOP
+            $<$<BOOL:${REJAK_JAK2_DESKTOP}>:REJAK_JAK2_DESKTOP>
+            $<$<BOOL:${REJAK_JAK3_DESKTOP}>:REJAK_JAK3_DESKTOP>)
+    target_include_directories(ReJak PRIVATE ${rejak_assets})
+    set_property(SOURCE ${rejak_assets}/rejak.rc APPEND PROPERTY
+                 OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${rejak_assets}/rejak.ico")
     set_target_properties(ReJak PROPERTIES VS_DPI_AWARE "PerMonitor")
     if (NOT MINGW)
         target_link_options(ReJak PRIVATE "LINKER:/ENTRY:mainCRTStartup")
     endif ()
     if (TARGET ffmpeg)
-        add_custom_command(TARGET ReJak POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_RUNTIME_LIBS} $<TARGET_FILE_DIR:ReJak>)
+        # Each desktop target shares the same bin directory. Track the files
+        # explicitly so a missing DLL is restored even when no link is needed.
+        set(decoder_dir "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+        if (CMAKE_CONFIGURATION_TYPES)
+            string(APPEND decoder_dir "/$<CONFIG>")
+        endif ()
+        set(decoder_outputs "")
+        foreach (dll IN LISTS FFMPEG_RUNTIME_LIBS)
+            get_filename_component(name "${dll}" NAME)
+            list(APPEND decoder_outputs "${decoder_dir}/${name}")
+        endforeach ()
+        add_custom_command(OUTPUT ${decoder_outputs}
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${decoder_dir}"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_RUNTIME_LIBS} "${decoder_dir}"
+                DEPENDS ${FFMPEG_RUNTIME_LIBS}
+                VERBATIM)
+        add_custom_target(rejak_decoders DEPENDS ${decoder_outputs})
+        add_dependencies(gk rejak_decoders)
+        add_dependencies(ReJak rejak_decoders)
     endif ()
+
+    # Developers working across titles can use a single native build tree.
+    # The existing ReJak target is also used by individual game packages.
+    add_library(rejak_desktop_entry OBJECT EXCLUDE_FROM_ALL main.cpp)
+    target_compile_definitions(rejak_desktop_entry PRIVATE REJAK_DESKTOP REJAK_SHARED_DESKTOP)
+    target_link_libraries(rejak_desktop_entry PRIVATE runtime)
+    add_custom_target(ReJakTrilogy)
+    foreach (game IN ITEMS jak1 jak2 jak3)
+        set(app ReJak-${game})
+        set(assets assets/${game})
+        add_executable(${app} WIN32 EXCLUDE_FROM_ALL external/rejak_desktop.cpp
+                ${assets}/rejak.rc $<TARGET_OBJECTS:rejak_desktop_entry>)
+        target_compile_definitions(${app} PRIVATE REJAK_DEFAULT_TITLE="${game}")
+        target_include_directories(${app} PRIVATE ${assets})
+        target_link_libraries(${app} PRIVATE runtime)
+        set_property(SOURCE ${assets}/rejak.rc PROPERTY
+                OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${assets}/rejak.ico")
+        set_target_properties(${app} PROPERTIES VS_DPI_AWARE "PerMonitor")
+        if (NOT MINGW)
+            target_link_options(${app} PRIVATE "LINKER:/ENTRY:mainCRTStartup")
+        endif ()
+        add_dependencies(ReJakTrilogy ${app})
+        if (TARGET rejak_decoders)
+            add_dependencies(${app} rejak_decoders)
+        endif ()
+    endforeach ()
 endif ()

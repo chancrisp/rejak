@@ -306,6 +306,8 @@
     )
   )
 
+(define-extern rejak-sync-vehicle (function matrix vector vector int int uint uint int none))
+
 (defmethod draw-thrusters ((this vehicle))
   (when (= (-> this controller traffic sync-mask-32) (ash 1 (logand (-> this traffic-priority-id) 31)))
     (let ((f0-1
@@ -357,6 +359,23 @@
     (set-vector! (-> s5-0 0 vector 1) 0.0 0.0 -1.0 1.0)
     (vector-rotate*! (-> s5-0 0 vector 1) (-> s5-0 0 vector 1) (-> s5-0 1))
     (set! (-> this fog-fade) (calc-fade-from-fog (-> this root trans)))
+    ;; Sample the same chassis transform and mounts as the existing lamp sprites.
+    ;; Include occupied zoomers in the daytime so rain can bring up their beams.
+    (when (and *rejak-jak2-reimagined*
+               (< (-> this camera-dist2) (square (meters 56)))
+               (logtest? (-> this flags) (rigid-body-object-flag riding))
+               (not (logtest? (-> this flags) (rigid-body-object-flag lights-dead)))
+               (> (-> this info headlight-count) 0)
+               (> (-> this info taillight-count) 0))
+      (rejak-sync-vehicle (-> s5-0 1)
+                          (-> this info headlight-local-pos 0)
+                          (-> this info taillight-local-pos 0)
+                          (the int (-> this info headlight-count))
+                          (the int (-> this info taillight-count))
+                          (the-as uint (-> this pid))
+                          (the-as uint (-> *display* game-clock frame-counter))
+                          (the int (* 4096.0 (* (-> this fog-fade)
+                                                (+ 0.6 (* 0.4 (-> this lights-factor))))))))
     (let ((f30-1 (* (-> this fog-fade) (-> this lights-factor))))
       (when (< 0.0 f30-1)
         (let ((s4-0 (new 'stack-no-clear 'sprite-glow-data))

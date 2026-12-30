@@ -6,6 +6,7 @@
 #include "common/util/Timer.h"
 #include "common/util/string_util.h"
 
+#include "goalc/make/BuildFileTimes.h"
 #include "goalc/make/CompilerReport.h"
 #include "goalc/make/Tools.h"
 
@@ -381,6 +382,40 @@ std::vector<std::string> MakeSystem::get_dependencies(const std::string& target)
   return result;
 }
 
+std::optional<MakeSystem::PackageInputs> MakeSystem::package_inputs(
+    const std::string& target) const {
+  PackageInputs inputs;
+  for (const auto& output : get_dependencies(target)) {
+    const auto& rule = *m_output_to_step.at(output);
+    // For these tools, all other dependencies are outputs visited by the
+    // graph walk (including members read from the DGO descriptor). Other
+    // tools can read additional inputs, e.g. JSON includes in a custom level.
+    if (rule.tool != "goalc" && rule.tool != "copy" && rule.tool != "dgo" &&
+        rule.tool != "game-cnt" && rule.tool != "tpage-dir") {
+      return {};
+    }
+    inputs.files.insert(inputs.files.end(), rule.input.begin(), rule.input.end());
+    if (rule.tool == "goalc") {
+      inputs.objects.emplace_back(rule.input.at(0), output);
+    }
+  }
+  return inputs;
+}
+
+void MakeSystem::enable_dgo_cache() {
+  m_tools.at("dgo") = std::make_shared<DgoTool>(true);
+}
+
+void MakeSystem::restore_compiler_objects(const PackageInputs& graph, size_t count) {
+  if (count > graph.objects.size()) {
+    throw std::runtime_error("Invalid number of verified compiler objects.");
+  }
+  auto& tool = dynamic_cast<CompilerTool&>(*m_tools.at("goalc"));
+  for (size_t i = 0; i < count; ++i) {
+    tool.restore_object(graph.objects[i].first);
+  }
+}
+
 void MakeSystem::add_tool(std::shared_ptr<Tool> tool) {
   auto& name = tool->name();
   ASSERT(m_tools.find(name) == m_tools.end());
@@ -392,12 +427,12 @@ std::vector<std::string> MakeSystem::filter_dependencies(const std::vector<std::
   std::vector<std::string> result;
   std::unordered_set<std::string> stale_deps;
 
-  std::unordered_set<std::string> compiler_sym_needed;
+  BuildFileTimes times(m_path_map, all_deps.size());
 
   for (auto& to_make : all_deps) {
     auto& rule = m_output_to_step.at(to_make);
     auto& tool = m_tools.at(rule->tool);
-    const ToolInput task = {rule->input, rule->deps, rule->outputs, rule->arg};
+    const ToolInput task = {rule->input, rule->deps, rule->outputs, rule->arg, &times};
 
     bool added = false;
 

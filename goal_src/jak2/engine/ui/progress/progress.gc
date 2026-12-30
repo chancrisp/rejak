@@ -340,7 +340,10 @@
     )
   )
 
+(define *rejak-ring-pending* -1)
+
 (defbehavior progress-init-by-other progress ((arg0 symbol))
+  (set! *rejak-ring-pending* -1)
   (hide-hud #f)
   (disable-level-text-file-loading)
   (logclear! (-> self mask) (process-mask menu progress actor-pause))
@@ -962,6 +965,102 @@
   0
   )
 
+;; Coordinates for a two-choice prompt are taken from the actual font context.
+;; Discard them each draw so they can never apply to an underlying save slot.
+(define *rejak-choice-menu* (the-as menu-option-list #f))
+(define *rejak-choice-center* (new 'global 'vector))
+
+(defun rejak-choice-position! ((menu progress) (fnt font-context))
+  (set! *rejak-choice-menu* (-> menu current-options))
+  (set! (-> *rejak-choice-center* x) (+ (-> fnt origin x) (* 0.5 (-> fnt width))))
+  (set! (-> *rejak-choice-center* y) (+ (-> fnt origin y) (* 0.5 (-> fnt height))))
+  (none))
+
+(defun rejak-pointer-x ()
+  (if (-> *pc-settings* use-vis?)
+      (-> *menu-pointer* x)
+      (+ 256.0 (/ (- (-> *menu-pointer* x) 256.0) (-> *pc-settings* aspect-ratio-reciprocal)))))
+
+(defun rejak-click! ()
+  (when (> (-> *menu-pointer* z) 0.0)
+    (logior! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons confirm))
+    (set! (-> *menu-pointer* z) 0.0))
+  (none))
+
+(defun rejak-ring-pointer! ((menu progress))
+  ;; The ten spokes rotate by 36 degrees per selection. Wait for the original
+  ;; animation to finish before giving the chosen option its confirm press.
+  (cond
+    ((cpad-pressed? 0 up down l-analog-up l-analog-down triangle start confirm)
+     (set! *rejak-ring-pending* -1))
+    ((and (> (-> *menu-pointer* z) 0.0) (>= (-> *menu-pointer* x) 0.0))
+     (let* ((dx (* 1.0833334 (- (rejak-pointer-x) 256.0)))
+            (dy (- 198.0 (-> *menu-pointer* y)))
+            (r2 (+ (* dx dx) (* dy dy))))
+       (set! *rejak-ring-pending* -1)
+       (cond
+         ((< r2 (* 127.0 127.0)) (rejak-click!))
+         ((< r2 (* 198.0 198.0))
+          (let ((hit (mod (the int (/ (+ (degrees 378.0) (atan dx dy)) (degrees 36.0))) 10)))
+            (when (< hit (length (-> menu current-options options)))
+              (cond
+                ((= hit (-> menu option-index)) (rejak-click!))
+                (else
+                  (set! (-> menu want-option-index) 0)
+                  (set! (-> menu option-index) hit)
+                  (set! *rejak-ring-pending* hit)
+                  (sound-play "ring-select")))))))))
+    ((>= *rejak-ring-pending* 0)
+     (when (= *rejak-ring-pending* (-> menu option-index))
+       (logior! (cpad-pressed 0) (pad-buttons confirm)))
+     (set! *rejak-ring-pending* -1)))
+  (none))
+
+(defun rejak-progress-pointer! ((menu progress))
+  (let* ((opts (-> menu current-options))
+         (count (length (-> opts options)))
+         (x (rejak-pointer-x))
+         (y (-> *menu-pointer* y))
+         (hit -1))
+    (cond
+      ((= *rejak-choice-menu* opts)
+       (let ((dx (- (-> *menu-pointer* x) (-> *rejak-choice-center* x))))
+         (when (and (< (abs (- y (-> *rejak-choice-center* y))) 17.0) (< (abs dx) 62.0))
+           (set! (-> *progress-state* yes-no-choice) (< dx 0.0))
+           (rejak-click!))))
+      ((or (-> menu selected-option) (= opts *main-options*) (= opts *main-options-debug*)) (none))
+      ((or (= opts *save-options-title*) (= opts *load-save-options*))
+       ;; The panel to the right is a preview. Only the left column can select a slot.
+       (let ((pitch (cond ((= opts *save-options-title*) 42.0)
+                          ((= (get-aspect-ratio) 'aspect16x9) 62.0)
+                          (else 54.0))))
+         (when (and (>= x 79.0) (< x 245.0) (>= y 110.0) (-> *bigmap* progress-minimap))
+           (set! hit (the int (/ (- y 110.0) pitch))))))
+      ((and (> count 1) (>= x 79.0) (<= x 434.0))
+       (let* ((space (-> opts y-space))
+              (first (- (-> opts y-center) (/ (* space count) 2)))
+              (step (+ space (if (= opts *unlocked-secrets*) 0 7)))
+              (height (min step 31))
+              (hide-secrets? (and (= opts *title-pc*) (not (memcard-unlocked-secrets? #f)))))
+         ;; Match the offsets and the omitted Secrets row in progress-draw-pc.
+         (cond
+           ((= opts *title-pc*)
+            (+! step 10)
+            (-! first (if hide-secrets? 5 36))
+            (set! height 35))
+           ((= opts *options-pc*) (+! step 10) (-! first 29) (set! height 42)))
+         (dotimes (i count)
+           (let ((top (the float (+ first (* step (if (and hide-secrets? (= i 4)) 3 i))))))
+             (when (and (not (and hide-secrets? (= i 3))) (>= y top) (< y (+ top (the float height))))
+               (set! hit i)))))))
+    (when (and (>= hit 0) (< hit count))
+      (when (!= hit (-> menu option-index))
+        (set! (-> menu want-option-index) 0)
+        (set! (-> menu option-index) hit)
+        (sound-play "roll-over"))
+      (rejak-click!)))
+  (none))
+
 (defmethod respond-to-cpad ((this progress))
   (mc-get-slot-info 0 *progress-save-info*)
   (when (-> this current-options)
@@ -1058,6 +1157,10 @@
   )
 
 (defbehavior progress-trans progress ()
+  (set! *rejak-menu-mode* (if (= (-> self current) 'main) 'pause 'progress))
+  (when (or (!= *rejak-menu-mode* 'pause) (!= (-> self next) 'none)
+            (cpad-pressed? 0 triangle start up down l-analog-up l-analog-down))
+    (set! *rejak-ring-pending* -1))
   ;; og:preserve-this pc port note : added variable
   (let ((speed-mod (if (-> *pc-settings* fast-progress?) (-> *pc-cheat-state* progress-speed) 1.0)))
   (cond
@@ -1287,6 +1390,7 @@
 
 (defbehavior progress-post progress ()
   (local-vars (sv-144 font-context) (sv-148 int) (sv-152 hud-box) (sv-156 symbol))
+  (set! *rejak-choice-menu* #f)
   (when (-> self current-options)
     (let ((gp-0 (-> self current-options options))
           (s4-0 (-> self current-options y-center))
@@ -3030,6 +3134,10 @@
 (defmethod respond-progress ((this menu-bigmap-option) (arg0 progress) (arg1 symbol))
   "Handle progress menu navigation logic."
   (handle-cpad-inputs *bigmap*)
+  (when (and (= (-> *bigmap* bigmap-index) 20) (!= (-> *menu-pointer* w) 0.0))
+    (set! (-> *bigmap* scroll y)
+          (fmax 0.0 (fmin 416.0 (- (-> *bigmap* scroll y) (* 32.0 (-> *menu-pointer* w))))))
+    (cpad-clear! 0 up down))
   (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons confirm))
   (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons confirm))
   0

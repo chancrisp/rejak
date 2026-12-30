@@ -263,11 +263,10 @@
   (none)
   )
 
-(defun setup-speedrun-post-blackout ()
-  (when (and (-> *speedrun-info* needs-post-blackout-setup?)
-             (>= (-> *display* base-frame-counter) (-> *game-info* blackout-time)))
-    (set! (-> *speedrun-info* needs-post-blackout-setup?) #f)
-    (case (-> *speedrun-info* category)
+(defun configure-run-start ((category speedrun-category))
+  ;; A mission replay needs the same switches and vehicles as an individual
+  ;; level. Speedrun timing, UI and saving stay with the caller.
+  (case category
       (((speedrun-category full-game))
        ;; skip intro cutscene
        (close-specific-task! (game-task intro) (task-status need-resolution)))
@@ -412,7 +411,14 @@
       (else
        (format 0
                "setup-speedrun-post-blackout: unrecognized category ~S~%"
-               (enum->string speedrun-category (-> *speedrun-info* category)))))
+               (enum->string speedrun-category category))))
+  (none))
+
+(defun setup-speedrun-post-blackout ()
+  (when (and (-> *speedrun-info* needs-post-blackout-setup?)
+             (>= (-> *display* base-frame-counter) (-> *game-info* blackout-time)))
+    (set! (-> *speedrun-info* needs-post-blackout-setup?) #f)
+    (configure-run-start (-> *speedrun-info* category))
     ;; reset speedrun display (gets hidden on first collectable pickup)
     (set! (-> *speedrun-info* should-display?) #t)
     ;; reset actors to ensure any above changes take effect

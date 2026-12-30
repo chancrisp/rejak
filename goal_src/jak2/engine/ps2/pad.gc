@@ -376,8 +376,92 @@ The cpad-set-buzz! function can be used for vibration.
     (defconstant STICK_DEADZONE 0.3)
     )
 
+;; One input sample per pad frame, even during blends and modal menus.
+(define *mouse-look* (new 'global 'vector))
+(define *mouse-camera?* #f)
+(define *mouse-look-used?* #f)
+(define *menu-pointer* (new 'global 'vector))
+(define *rejak-menu-mode* #f)
+(define *rejak-enter* 0)
+(define *rejak-escape* 0)
+(define *rejak-pad-rate* 0)
+
+(define *rejak-photo?* #f)
+
+(defun rejak-in-photo? ()
+  (and *rejak-photo?* *rejak-jak2-reimagined* (= *master-mode* 'freeze)))
+
+(defun rejak-stick-center ()
+  ;; Accept either neutral byte (127 or 128), even with a zero deadzone.
+  (fmax 1.0 (* 126.0 STICK_DEADZONE)))
+
+(defun rejak-right-stick-moved? ()
+  ;; The input handoff and the camera must agree about which samples count.
+  (let ((center (if *rejak-jak2-reimagined* (the int (rejak-stick-center)) 32)))
+    (or (> (abs (- (the-as int (-> *cpad-list* cpads 0 rightx)) 128)) center)
+        (> (abs (- (the-as int (-> *cpad-list* cpads 0 righty)) 128)) center))))
+
+(defun rejak-menu-key ((state int) (held? symbol) (button pad-buttons))
+  "Choose the meaning of a key on the down edge. Don't repeat it on the next screen."
+  (cond
+    ((not held?) 0)
+    ((zero? state) (if *rejak-menu-mode* (the-as int button) -1))
+    ((and (> state 0) (not *rejak-menu-mode*)) -2)
+    (else state)))
+
+(defun rejak-menu-buttons ((pad cpad-info) (buttons pad-buttons))
+  ;; The runtime supplies both the physical key states and their current binds.
+  (let* ((held (the-as int (-> pad dummy 0)))
+         (confirm-binds (+ (the-as int (-> pad dummy 2)) (* 256 (the-as int (-> pad dummy 3)))))
+         (back-binds (+ (the-as int (-> pad dummy 4)) (* 256 (the-as int (-> pad dummy 5)))))
+         (confirm (case *rejak-menu-mode*
+                    (('startup) (pad-buttons start))
+                    (('debug) (pad-buttons x))
+                    (else (pad-buttons confirm))))
+         (back (case *rejak-menu-mode*
+                 (('pause) (pad-buttons start))
+                 (('debug) (pad-buttons square))
+                 (else (pad-buttons triangle)))))
+    (set! *rejak-enter* (rejak-menu-key *rejak-enter* (logtest? held 1) confirm))
+    (set! *rejak-escape* (rejak-menu-key *rejak-escape* (logtest? held 2) back))
+    (when (or (> *rejak-enter* 0) (= *rejak-enter* -2)) (logclear! buttons confirm-binds))
+    (when (or (> *rejak-escape* 0) (= *rejak-escape* -2)) (logclear! buttons back-binds))
+    (when (> *rejak-enter* 0) (logior! buttons *rejak-enter*))
+    (when (> *rejak-escape* 0) (logior! buttons *rejak-escape*))
+    (when *rejak-menu-mode*
+      ;; The list and pause ring hit-test clicks at their actual positions.
+      (when (and (> (-> *menu-pointer* z) 0.0)
+                 (!= *rejak-menu-mode* 'progress) (!= *rejak-menu-mode* 'pause))
+        (logior! buttons confirm))
+      (when (< (-> *menu-pointer* z) 0.0) (logior! buttons back))
+      (when (> (-> *menu-pointer* w) 0.0) (logior! buttons (pad-buttons up)))
+      (when (< (-> *menu-pointer* w) 0.0) (logior! buttons (pad-buttons down)))
+      (when (= *rejak-menu-mode* 'debug)
+        (cond
+          ((< (-> pad lefty) 30) (logior! buttons (pad-buttons up)))
+          ((> (-> pad lefty) 225) (logior! buttons (pad-buttons down)))
+          ((< (-> pad leftx) 30) (logior! buttons (pad-buttons left)))
+          ((> (-> pad leftx) 225) (logior! buttons (pad-buttons right)))))))
+  buttons)
+
 (defun service-cpads ()
   "Read from cpads and update vibration"
+  (when (and *rejak-debug-checkpoint* (= *master-mode* 'menu)) (set! *rejak-menu-mode* 'debug))
+  (pc-read-menu-pointer! *menu-pointer* (not (not *rejak-menu-mode*)))
+  (pc-read-mouse-look! *mouse-look*)
+  (when (or *rejak-menu-mode* (and (!= *master-mode* 'game) (not (rejak-in-photo?))))
+    (set! (-> *mouse-look* x) 0.0)
+    (set! (-> *mouse-look* y) 0.0))
+  (set! *mouse-look-used?* #f)
+  ;; Discard extended history after a live frame-rate change. Shorter histories
+  ;; stop shifting these slots, but recently-pressed? still checks them.
+  (when (!= *rejak-pad-rate* (-> *pc-settings* target-fps))
+    (set! *rejak-pad-rate* (-> *pc-settings* target-fps))
+    (dotimes (i (-> *cpad-history-list* num-cpads))
+      (let ((history (-> *cpad-history-list* cpads i)))
+        (dotimes (j 12)
+          (set! (-> history button0-abs (+ 3 j)) (pad-buttons))
+          (set! (-> history button0-rel (+ 3 j)) (pad-buttons))))))
   (let ((pads *cpad-list*))
     (dotimes (i (-> pads num-cpads))
       (let ((pad (-> *cpad-list* cpads i))
@@ -552,6 +636,8 @@ The cpad-set-buzz! function can be used for vibration.
                    )
              )
            (let ((buttons-pushed (the-as pad-buttons (-> pad button0))))
+             (when (zero? i)
+               (set! buttons-pushed (rejak-menu-buttons pad buttons-pushed)))
              (cond
                ((< (-> pad lefty) (the-as uint 30))
                 (set! buttons-pushed (logior (pad-buttons l-analog-up) buttons-pushed))
@@ -635,7 +721,9 @@ The cpad-set-buzz! function can be used for vibration.
                 (set! (-> pad stick0-dir) (atan (- f30-0) f28-0))
                 (set! (-> pad stick0-speed) (fmin 1.0 (sqrtf (+ (* f30-0 f30-0) (* f28-0 f28-0)))))
                 )
-              (if (< (-> pad stick0-speed) STICK_DEADZONE)
+              (if (or (< (-> pad stick0-speed) STICK_DEADZONE)
+                      (and (>= (-> pad leftx) 127) (<= (-> pad leftx) 128)
+                           (>= (-> pad lefty) 127) (<= (-> pad lefty) 128)))
                   (set! (-> pad stick0-speed) 0.0)
                   )
               )
@@ -653,6 +741,12 @@ The cpad-set-buzz! function can be used for vibration.
                    )
                (set! (-> pad change-time) (get-current-time))
                )
+           (when (-> *pc-settings* smooth-movement?)
+             (let ((deadzone (fmax 0.0 STICK_DEADZONE)))
+               (set! (-> pad stick0-speed)
+                     (if (> (-> pad stick0-speed) deadzone)
+                         (/ (- (-> pad stick0-speed) deadzone) (- 1.0 deadzone))
+                         0.0))))
            )
           (else
             (cpad-invalid! pad)
@@ -661,6 +755,14 @@ The cpad-set-buzz! function can be used for vibration.
         )
       )
     )
+  ;; Framing a photo must not switch the player's gameplay camera device.
+  (unless (rejak-in-photo?)
+    (cond
+      ((or (!= (-> *mouse-look* x) 0.0) (!= (-> *mouse-look* y) 0.0))
+       (set! *mouse-camera?* #t))
+      ((rejak-right-stick-moved?)
+       (set! *mouse-camera?* #f))))
+  (set! *rejak-menu-mode* #f)
   *cpad-list*
   )
 
@@ -781,7 +883,10 @@ The cpad-set-buzz! function can be used for vibration.
        (set! (-> gp-0 button0-rel 0) (logclear (-> gp-0 button0-abs 0) (-> gp-0 button0-abs 1)))
        )
       )
-    (if (and (-> gp-0 active) (-> gp-0 valid) (-> gp-0 cursor) (#if PC_PORT (not *disable-mouse*) #t))
+    (if (and (-> gp-0 active) (-> gp-0 valid) (-> gp-0 cursor)
+             (#if PC_PORT (not *disable-mouse*) #t)
+             (not (rejak-in-photo?))
+             (not (and *rejak-jak2-reimagined* *rejak-debug-checkpoint*)))
         (add-debug-cursor
           #t
           (bucket-id debug-no-zbuf2)

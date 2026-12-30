@@ -125,6 +125,16 @@ public static class DebugCheckpoints
             new("finalboss-start", "Boss entrance"),
             new("finalboss-fight", "Boss fight"),
         ]),
+        new("Sunspire Aqueduct",
+        [
+            new("sunspire-start", "Arrival overlook"),
+            new("sunspire-east", "East landing"),
+            new("sunspire-rest", "Lookout island"),
+            new("sunspire-dial", "Sanctuary steps"),
+            new("sunspire-high", "Upper aqueduct"),
+            new("sunspire-head", "Western sluice"),
+            new("sunspire-garden", "Waterfall garden"),
+        ]),
     ];
 
     private static readonly HashSet<string> Ids =

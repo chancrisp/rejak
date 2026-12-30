@@ -6,12 +6,19 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>../game/assets/jak1/rejak.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(ReJakJak2Desktop)' == 'true'">../game/assets/jak2/rejak.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(ReJakJak3Desktop)' == 'true'">../game/assets/jak3/rejak.ico</ApplicationIcon>
     <OutputPath>../out/launcher/</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests/**/*.cs;obj/**/*.cs" />
     <Resource Include="Art/Faithful.jpg;Art/Reimagined.jpg;Art/Menu.jpg;Art/ReJak.png" />
+    <Resource Include="../game/assets/jak2/app256.png" Link="Art/DarkEco.png" />
     <EmbeddedResource Include="../game/sound/common/interp_table.inc" LogicalName="interp_table.inc" />
+    <EmbeddedResource Include="../goal_src/jak2/pc/debug/rejak-menu.gc" LogicalName="rejak-menu.gc" />
+    <EmbeddedResource Include="../goal_src/jak3/pc/debug/rejak-menu.gc" LogicalName="rejak-menu-jak3.gc" />
+    <EmbeddedResource Include="../game/external/jak2_trophies.inc" LogicalName="jak2_trophies.inc" />
+    <EmbeddedResource Include="../game/external/jak3_trophies.inc" LogicalName="jak3_trophies.inc" />
   </ItemGroup>
 </Project>

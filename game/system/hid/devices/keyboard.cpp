@@ -115,12 +115,10 @@ void KeyboardDevice::poll_state(std::shared_ptr<PadData> data) {
       if (keyboard_state[SDL_GetScancodeFromKey(sdl_keycode, &keyboard_modifier_state)] &&
           bind.modifiers.has_necessary_modifiers(keyboard_modifier_state) &&
           !is_menu_key_blocked(sdl_keycode, bind) && !is_action_already_active(sdl_keycode)) {
-        data->analog_data.at(bind.pad_data_index) += bind.minimum_in_range ? -127 : 127;
-        data->update_analog_sim_tracker(false);
+        data->set_keyboard_axis(bind.pad_data_index, bind.minimum_in_range, true);
         m_active_actions.push_back(
             {sdl_keycode, bind, [](std::shared_ptr<PadData> data, InputBinding bind) {
-               data->analog_data.at(bind.pad_data_index) += bind.minimum_in_range ? 127 : -127;
-               data->update_analog_sim_tracker(true);
+               data->set_keyboard_axis(bind.pad_data_index, bind.minimum_in_range, false);
              }});
       }
     }

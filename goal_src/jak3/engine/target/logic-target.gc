@@ -1596,7 +1596,10 @@
         )
       )
     )
-  (when (and (cpad-pressed? (-> self control cpad number) r3)
+  ;; The launcher debug session reserves R3 for its menu, including input
+  ;; history replayed by extra control iterations at high frame rates.
+  (when (and (not *rejak-debug-checkpoint*)
+             (cpad-pressed? (-> self control cpad number) r3)
              (zero? (-> self control remaining-ctrl-iterations))
              (not (logtest? (-> *kernel-context* prevent-from-run) (process-mask movie)))
              (not *pause-lock*)
@@ -3117,6 +3120,10 @@
   (set! (-> *setting-control* user-default region-mode) #f)
   (apply-settings *setting-control*)
   (stop arg0)
+  ;; A direct mounted-gun start skips the intro that normally requests the
+  ;; battle overlay. Without its gun manager, arrive-at-continue waits forever.
+  (when (and *rejak-debug-checkpoint* arg1 (string= (-> arg1 name) "desert-scorpion-gun"))
+    (task-node-open! (game-task-node desert-beast-battle-kill-last-beast) 'menu))
   (let ((v1-8 (process-spawn
                 target
                 :init target-init

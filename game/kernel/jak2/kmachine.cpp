@@ -1,6 +1,7 @@
 #include "kmachine.h"
 
 #include <bitset>
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -13,8 +14,16 @@
 #include "common/util/string_util.h"
 
 #include "game/external/discord_jak2.h"
+#include "game/external/jak2_trials.h"
+#include "game/external/rejak_debug.h"
+#include "game/external/rejak_journey.h"
+#include "game/external/rejak_trophies.h"
 #include "game/graphics/display.h"
+#include "game/graphics/gfx.h"
+#include "game/graphics/jak2_photo.h"
+#include "game/graphics/jak2_sky.h"
 #include "game/graphics/jak2_texture_remap.h"
+#include "game/graphics/jak2_traffic.h"
 #include "game/kernel/common/Symbol4.h"
 #include "game/kernel/common/fileio.h"
 #include "game/kernel/common/kboot.h"
@@ -389,7 +398,7 @@ int InitMachine() {
   // if (scePadInit(0) != 1) {
   //   MsgErr("dkernel: !init pad\n");
   // }
-  if (MasterDebug) {
+  if (MasterDebug && rejak::debug::checkpoint().empty()) {
     InitGoalProto();
   } else {
     // shut down the deci2 stuff, we don't need it.
@@ -519,6 +528,66 @@ u64 kopen(u64 fs, u64 name, u64 mode) {
   return fs;
 }
 
+// Use the stack bridge for all six GOAL arguments. The Windows direct
+// trampoline only forwards the first four registers.
+static u64 rejak_sync_sky(u64* args) {
+  auto direction = [](u64 address) {
+    const auto* v = Ptr<math::Vector4f>(u32(address)).c();
+    const math::Vector3f pos{v->x(), v->y(), v->z()};
+    const float d2 = pos.dot(pos);
+    return d2 > 1e-8f ? pos * (1.f / std::sqrt(d2)) : math::Vector3f{0.f, -1.f, 0.f};
+  };
+  jak2_sky::publish({direction(args[0]), direction(args[1]), direction(args[2]),
+                     float(args[3]) / 4096.f, u32(args[4]), float(args[5]) / 4096.f});
+  return 0;
+}
+
+static u64 rejak_sync_vehicle(u64* args) {
+  const auto vectors = [](u64 address) { return Ptr<math::Vector4f>(u32(address)).c(); };
+  jak2_traffic::publish(vectors(args[0]), vectors(args[1]), vectors(args[2]), u32(args[3]),
+                        u32(args[4]), u32(args[5]), u32(args[6]), float(args[7]) / 4096.f);
+  return 0;
+}
+
+static u64 rejak_photo_focus(u64 distance, u64 aperture) {
+  jak2_photo::focus(s32(distance), int(aperture));
+  return 0;
+}
+
+static bool rejak_photo_allowed() {
+  return Gfx::g_global_settings.jak2_reimagined && !rejak::trials::enabled() &&
+         rejak::session::mission().empty();
+}
+
+static u64 rejak_photo_toggle() {
+  return jak2_photo::toggle_requested.exchange(false) && rejak_photo_allowed();
+}
+
+static u64 rejak_photo_save() {
+  if (rejak_photo_allowed()) {
+    jak2_photo::capture_requested = true;
+  }
+  return 0;
+}
+
+static u64 rejak_trial_tick(u64 position, u64 ticks, u64 flags) {
+  if (!rejak::trials::enabled()) {
+    return 0;
+  }
+  const auto* v = Ptr<math::Vector4f>(u32(position)).c();
+  return rejak::trials::tick({v->x() / 4096.f, v->y() / 4096.f, v->z() / 4096.f},
+                             u32(ticks), int(flags));
+}
+
+static u64 rejak_trial_value(u64 field) {
+  return rejak::trials::value(int(field));
+}
+
+static u64 rejak_trial_action(u64 restart) {
+  rejak::trials::action(int(restart));
+  return 0;
+}
+
 void InitMachine_PCPort() {
   // PC Port added functions
   init_common_pc_port_functions(
@@ -535,6 +604,17 @@ void InitMachine_PCPort() {
   make_function_symbol_from_c("__pc-set-active-levels",
                               (void*)kmachine_extras::pc_set_active_levels);
   make_function_symbol_from_c("__pc-get-tex-remap", (void*)lookup_jak2_texture_dest_offset);
+  make_stack_arg_function_symbol_from_c("rejak-sync-sky", (void*)rejak_sync_sky);
+  make_stack_arg_function_symbol_from_c("rejak-sync-vehicle", (void*)rejak_sync_vehicle);
+  jak2_photo::focus(0, 0);
+  jak2_photo::capture_requested = false;
+  jak2_photo::toggle_requested = false;
+  make_function_symbol_from_c("rejak-photo-toggle?", (void*)rejak_photo_toggle);
+  make_function_symbol_from_c("rejak-photo-focus", (void*)rejak_photo_focus);
+  make_function_symbol_from_c("rejak-photo-save!", (void*)rejak_photo_save);
+  make_function_symbol_from_c("rejak-trial-tick", (void*)rejak_trial_tick);
+  make_function_symbol_from_c("rejak-trial-value", (void*)rejak_trial_value);
+  make_function_symbol_from_c("rejak-trial-action", (void*)rejak_trial_action);
   make_function_symbol_from_c("pc-init-autosplitter-struct",
                               (void*)kmachine_extras::init_autosplit_struct);
 
@@ -602,8 +682,29 @@ void InitMachine_PCPort() {
                               (void*)kmachine_extras::pc_sr_mode_init_custom_category_info);
   make_function_symbol_from_c("pc-sr-mode-dump-new-custom-category",
                               (void*)kmachine_extras::pc_sr_mode_dump_new_custom_category);
+  make_function_symbol_from_c("pc-earn-trophy", (void*)rejak::trophies::earn);
+  make_function_symbol_from_c("pc-seed-branch", (void*)rejak::journey::branch);
+  make_function_symbol_from_c("pc-seed-tick", (void*)rejak::journey::tick);
+  make_function_symbol_from_c("pc-seed-guide", (void*)rejak::journey::guide);
+  make_function_symbol_from_c("pc-seed-collision", (void*)rejak::journey::add_collision);
+  intern_from_c("*rejak-adventure*")->value() =
+      rejak::journey::active() ? s7.offset + jak2_symbols::FIX_SYM_TRUE : s7.offset;
 
   // setup string constants
+  const auto& checkpoint = rejak::debug::checkpoint();
+  intern_from_c("*rejak-debug-checkpoint*")->value() =
+      checkpoint.empty() ? s7.offset : make_string_from_c(checkpoint.c_str());
+  const auto& mission = rejak::session::mission();
+  intern_from_c("*rejak-mission*")->value() =
+      mission.empty() ? s7.offset : make_string_from_c(mission.c_str());
+  intern_from_c("*rejak-practice*")->value() =
+      mission.empty() ? s7.offset : s7.offset + jak2_symbols::FIX_SYM_TRUE;
+  intern_from_c("*rejak-checkpoints*")->value() =
+      rejak::session::checkpoints() ? s7.offset + jak2_symbols::FIX_SYM_TRUE : s7.offset;
+  intern_from_c("*rejak-jak2-reimagined*")->value() =
+      Gfx::g_global_settings.jak2_reimagined ? s7.offset + jak2_symbols::FIX_SYM_TRUE : s7.offset;
+  intern_from_c("*rejak-trial?*")->value() =
+      rejak::trials::enabled() ? s7.offset + jak2_symbols::FIX_SYM_TRUE : s7.offset;
   auto user_dir_path = file_util::get_user_config_dir();
   intern_from_c("*pc-user-dir-base-path*")->value() =
       make_string_from_c(user_dir_path.string().c_str());

@@ -2663,6 +2663,7 @@
                     (+! (-> fnt origin y) 23.0)
                     (set-scale! fnt 0.60)
                     )
+        (rejak-choice-position! progress fnt)
                   (cond
                     ((-> choice 0)
                     (format

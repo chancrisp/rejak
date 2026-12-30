@@ -1,5 +1,9 @@
 #include <cstdio>
+#include <filesystem>
+#include <iostream>
 #include <regex>
+#include <sstream>
+#include <unordered_map>
 
 #include "common/log/log.h"
 #include "common/repl/nrepl/ReplServer.h"
@@ -30,11 +34,133 @@ void setup_logging(const bool disable_ansi_colors) {
   lg::initialize();
 }
 
+// Keep the type environment between builds, just like a REPL, without
+// listening on a port or accepting code. One line is one request, containing
+// one or more targets relative to out/<game>. EOF ends the session.
+static int build_from_stdin(const std::string& game,
+                            GameVersion version,
+                            emitter::InstructionSet instr_set) {
+  if (game != "jak1" && game != "jak2" && game != "jak3") {
+    lg::error("Select jak1, jak2 or jak3 for --build-stdin.");
+    return 1;
+  }
+  namespace disk = std::filesystem;
+  const std::string folder = "goal_src/" + game + "/";
+  const std::vector<std::string> bootstrap = {
+      "goal_src/goos-lib.gs",       "goal_src/goal-lib.gc",    "goal_src/common/lib/vf-macros.gc",
+      folder + "compiler-setup.gc", folder + "kernel-defs.gc", folder + "game.gp",
+      folder + "lib/project-lib.gp"};
+  auto project_files = [&]() {
+    std::vector<disk::file_time_type> times;
+    for (const auto& file : bootstrap) {
+      const disk::path path((file_util::get_jak_project_dir() / file).native());
+      times.push_back(disk::exists(path) ? disk::last_write_time(path) : disk::file_time_type{});
+    }
+    return times;
+  };
+  std::unique_ptr<Compiler> compiler;
+  std::unordered_map<std::string, MakeSystem::PackageInputs> graphs;
+  std::vector<disk::file_time_type> loaded;
+  const std::regex target(R"((iso/[A-Za-z0-9_-]+\.[CD]GO|obj/[A-Za-z0-9_-]+\.o))");
+  std::string line;
+  int last_status = 0;
+  while (std::getline(std::cin, line)) {
+    if (line == ":quit") {
+      break;
+    }
+    try {
+      std::istringstream tokens(line);
+      std::vector<std::string> requested;
+      bool list_inputs = false;
+      size_t reuse = 0;
+      std::string name;
+      while (tokens >> name) {
+        if (name == ":inputs" && requested.empty() && !reuse) {
+          list_inputs = true;
+        } else if (name == ":reuse" && requested.empty() && !list_inputs && !reuse) {
+          if (!(tokens >> reuse) || !reuse) {
+            throw std::runtime_error("Expected a verified object count after :reuse.");
+          }
+        } else if (name == ":reset" && requested.empty() && !reuse) {
+          compiler.reset();
+          graphs.clear();
+        } else if (std::regex_match(name, target)) {
+          requested.push_back(name);
+        } else {
+          throw std::runtime_error("Use iso/GAME.CGO, obj/name.o, :reset or :quit.");
+        }
+      }
+      if (!requested.empty()) {
+        const auto files = project_files();
+        if (!compiler || loaded != files) {
+          compiler.reset();
+          graphs.clear();
+          reuse = 0;
+          compiler = std::make_unique<Compiler>(version, instr_set);
+          // compiler-setup.gc has already loaded this title's game.gp.
+          compiler->make_system().enable_dgo_cache();
+          loaded = files;
+        }
+        auto& make = compiler->make_system();
+        if (list_inputs) {
+          for (const auto& file : bootstrap) {
+            if (fs::exists(file_util::get_jak_project_dir() / file)) {
+              fmt::print("[input] {}\n", file);
+              fmt::print("[bootstrap] {}\n", file);
+            }
+          }
+        }
+        for (const auto& path : requested) {
+          const auto output = "out/" + game + "/" + path;
+          if (list_inputs) {
+            if (auto inputs = make.package_inputs(output)) {
+              for (const auto& file : inputs->files) {
+                fmt::print("[input] {}\n", file);
+              }
+              for (const auto& [source, object] : inputs->objects) {
+                fmt::print("[unit] {}\t{}\n", source, object);
+              }
+              graphs[output] = std::move(*inputs);
+            } else {
+              graphs.erase(output);
+              fmt::print("[uncached] {}\n", path);
+            }
+          } else {
+            // Only the first package may seed a fresh compiler. Subsequent
+            // requests use normal live dependency tracking.
+            if (reuse) {
+              make.restore_compiler_objects(graphs.at(output), reuse);
+              fmt::print("[restored] {}\n", reuse);
+              reuse = 0;
+            }
+            graphs.clear();
+            if (!make.make(output, false, false, false)) {
+              throw std::runtime_error("Could not build " + output);
+            }
+          }
+        }
+      }
+      last_status = 0;
+    } catch (const std::exception& e) {
+      // A partially parsed file may have defined new types and macros. Never
+      // use these for the next request, even if it is for a different package.
+      compiler.reset();
+      graphs.clear();
+      lg::error("Build failed: {}", e.what());
+      last_status = 1;
+    }
+    fmt::print("\n[build-stdin] {}\n", last_status == 0 ? "ok" : "failed");
+    std::fflush(stdout);
+  }
+  return last_status;
+}
+
 int main(int argc, char** argv) {
   ArgumentGuard u8_guard(argc, argv);
 
   bool auto_find_user = false;
   std::string cmd = "";
+  bool build_stdin = false;
   std::string username = "#f";
   std::string game = "jak1";
   int nrepl_port = -1;
@@ -50,7 +176,10 @@ int main(int argc, char** argv) {
 
   // TODO - a lot of these flags could be deprecated and moved into `repl-config.json`
   CLI::App app{"OpenGOAL Compiler / REPL"};
-  app.add_option("-c,--cmd", cmd, "Specify a command to run, no REPL is launched in this mode");
+  auto* command =
+      app.add_option("-c,--cmd", cmd, "Specify a command to run, no REPL is launched in this mode");
+  app.add_flag("--build-stdin", build_stdin, "Build targets from stdin without opening a REPL")
+      ->excludes(command);
   app.add_option("-u,--user", username,
                  "Specify the username to use for your user profile in 'goal_src/user/'");
   app.add_option("-p,--port", nrepl_port, "Specify the nREPL port.  Defaults to 8181");
@@ -127,6 +256,9 @@ int main(int argc, char** argv) {
   std::mutex compiler_mutex;
   // if a command is provided on the command line, no REPL just run the compiler on it
   try {
+    if (build_stdin) {
+      return build_from_stdin(game, game_version, instr_set);
+    }
     if (!cmd.empty()) {
       compiler = std::make_unique<Compiler>(game_version, instr_set);
       compiler->run_front_end_on_string(cmd);

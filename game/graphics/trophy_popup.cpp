@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <span>
 
 #include "common/log/log.h"
 #include "common/util/FileUtil.h"
@@ -72,16 +73,41 @@ constexpr TrophyInfo TROPHIES[] = {
     {Id::TopOfTheHeap, "Top of the Heap", "top-of-the-heap.png", Tier::Platinum},
 };
 
+constexpr TrophyInfo JAK2_TROPHIES[] = {
+#define JAK2_TROPHY(id, tier, icon, title, condition) {static_cast<Id>(id), title, icon, Tier::tier},
+#include "game/external/jak2_trophies.inc"
+#undef JAK2_TROPHY
+};
+
+constexpr TrophyInfo JAK3_TROPHIES[] = {
+#define JAK3_TROPHY(id, tier, icon, title, condition) {static_cast<Id>(id), title, icon, Tier::tier},
+#include "game/external/jak3_trophies.inc"
+#undef JAK3_TROPHY
+};
+
 // Persistent IDs start at one. Reject missing or reordered entries at compile time.
-static_assert([] {
-  for (size_t i = 0; i < std::size(TROPHIES); ++i) {
-    if (static_cast<size_t>(TROPHIES[i].id) != i + 1 ||
-        static_cast<size_t>(TROPHIES[i].tier) >= std::size(CUPS)) {
+constexpr bool valid_catalog(std::span<const TrophyInfo> entries, size_t count) {
+  for (size_t i = 0; i < entries.size(); ++i) {
+    if (static_cast<size_t>(entries[i].id) != i + 1 ||
+        static_cast<size_t>(entries[i].tier) >= std::size(CUPS)) {
       return false;
     }
   }
-  return std::size(TROPHIES) + 1 == static_cast<size_t>(Id::Count);
-}());
+  return entries.size() == count;
+}
+static_assert(valid_catalog(TROPHIES, static_cast<size_t>(Id::Count) - 1));
+static_assert(valid_catalog(JAK2_TROPHIES, trophies::JAK2_PLATINUM));
+static_assert(valid_catalog(JAK3_TROPHIES, trophies::JAK3_PLATINUM));
+
+std::span<const TrophyInfo> catalog() {
+  if (trophies::game() == GameVersion::Jak3) {
+    return JAK3_TROPHIES;
+  }
+  if (trophies::game() == GameVersion::Jak2) {
+    return JAK2_TROPHIES;
+  }
+  return TROPHIES;
+}
 constexpr double SHOW_SECONDS = 4.0;
 
 std::vector<u8> read_asset(const fs::path& path) {
@@ -153,25 +179,28 @@ std::vector<s16> load_sound(const fs::path& path) {
 
 TrophyPopup::TrophyPopup() {
   trophies::recover_platinum();
-  const auto local = file_util::get_user_settings_dir(GameVersion::Jak1).parent_path() / "trophies";
-  const auto bundled = file_util::get_jak_project_dir() / "game/assets/jak1/trophies";
+  const auto local = file_util::get_user_settings_dir(trophies::game()).parent_path() / "trophies";
+  const auto shared = file_util::get_jak_project_dir() / "game/assets/jak1/trophies";
+  const auto bundled = file_util::get_jak_project_dir() / "game/assets" /
+                       version_to_game_name(trophies::game()) / "trophies";
   GLint previous;
   glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
-  const auto icon = [&](const char* name) {
+  const auto icon = [&](const fs::path& folder, const char* name) {
     const auto custom = load_icon(local / name);
-    return custom ? custom : load_icon(bundled / name);
+    return custom ? custom : load_icon(folder / name);
   };
   static_assert(std::tuple_size_v<decltype(m_cups)> == std::size(CUPS));
   for (size_t i = 0; i < m_cups.size(); ++i) {
-    m_cups[i] = icon(CUPS[i]);
+    m_cups[i] = icon(shared, CUPS[i]);
   }
+  m_icons.resize(catalog().size());
   for (size_t i = 0; i < m_icons.size(); ++i) {
-    m_icons[i] = icon(TROPHIES[i].icon);
+    m_icons[i] = icon(bundled, catalog()[i].icon);
   }
   glBindTexture(GL_TEXTURE_2D, previous);
   m_sound = load_sound(local / "unlock.wav");
   if (m_sound.empty()) {
-    m_sound = load_sound(bundled / "unlock.wav");
+    m_sound = load_sound(shared / "unlock.wav");
   }
 }
 
@@ -193,13 +222,13 @@ void TrophyPopup::draw() {
     }
     m_started = now;
     snd::play_ui_sound(m_sound);
-    lg::info("ReJak trophy earned: {}", TROPHIES[static_cast<size_t>(*m_current) - 1].title);
+    lg::info("ReJak trophy earned: {}", catalog()[static_cast<size_t>(*m_current) - 1].title);
   }
 
   // A foreground draw list adds no input targets and works with the debug menu closed.
   auto* list = ImGui::GetForegroundDrawList();
   const auto index = static_cast<size_t>(*m_current) - 1;
-  const auto& trophy = TROPHIES[index];
+  const auto& trophy = catalog()[index];
   const double elapsed = now - m_started;
   const float opacity =
       std::clamp(std::min((elapsed + 0.02) / 0.14, (SHOW_SECONDS - elapsed) / 0.3), 0.0, 1.0);

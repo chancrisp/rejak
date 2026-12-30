@@ -1,5 +1,9 @@
 #include "BucketRenderer.h"
 
+#include <utility>
+
+#include "game/graphics/opengl_renderer/Jak2Lighting.h"
+
 #include "fmt/format.h"
 #include "third-party/imgui/imgui.h"
 
@@ -94,6 +98,16 @@ void PrintRenderer::render(DmaFollower& dma,
   }
   printf("transfers: %d\n\n", transfers);
 }
+
+SharedRenderState::SharedRenderState(std::shared_ptr<TexturePool> _texture_pool,
+                                     std::shared_ptr<Loader> _loader,
+                                     GameVersion _version)
+    : shaders(_version),
+      texture_pool(std::move(_texture_pool)),
+      loader(std::move(_loader)),
+      version(_version) {}
+
+SharedRenderState::~SharedRenderState() = default;
 
 void SharedRenderState::reset() {
   has_pc_data = false;

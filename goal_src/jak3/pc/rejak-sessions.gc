@@ -1,0 +1,43 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; A replay goes through the game's task graph and equipment rules. Opening a
+;; continue point alone can leave the mission inactive or its doors locked.
+(define-extern *rejak-mission* string)
+(define-extern *rejak-practice* symbol)
+(define-extern *rejak-adventure* symbol)
+(define *rejak-queued-mission* (game-task none))
+
+(defun rejak-mission-start ()
+  (set! *rejak-queued-mission* (game-task none))
+  (when (and (= *rejak-practice* #t) *rejak-mission*)
+    (let ((tasks (-> *game-info* play-list)))
+      (dotimes (i (-> tasks length))
+        (let ((task (-> tasks i)))
+          (when (and (-> task name) (string= *rejak-mission* (-> task name))
+                     (-> task play-continue) (nonzero? (-> task play-node))
+                     (get-continue-by-name *game-info* (-> task play-continue)))
+            ;; This process is isolated from campaign and replay boots. Keep
+            ;; the temple's streaming requests and bearing, but start on the
+            ;; lower gallery instead of its roof. Use absolute heights so
+            ;; reloading a chapter cannot move the player down a second time.
+            (when (and (= *rejak-adventure* #t)
+                       (string= (-> task play-continue) "templex-after-intro"))
+              (let ((entry (get-continue-by-name *game-info* (-> task play-continue))))
+                (set! (-> entry trans y) (meters 72.44))
+                (set! (-> entry camera-trans y) (meters 77.3))))
+            (set! *rejak-queued-mission* (the-as game-task i))
+            (return (-> task play-continue))))))
+    (format #t "ReJak: unavailable replay ~S~%" *rejak-mission*))
+  (the-as string #f))
+
+(defun rejak-open-mission ()
+  ;; Consume the request once. Death and restart must use the manager's own
+  ;; checkpoints, and loading a file must never reapply this launch request.
+  (when (nonzero? *rejak-queued-mission*)
+    (let ((task *rejak-queued-mission*))
+      (set! *rejak-queued-mission* (game-task none))
+      (play-task task #f #f)
+      (format #t "ReJak: replay started ~A, checkpoint ~A~%"
+              (-> *game-info* play-list task name) (-> *game-info* play-list task play-continue))))
+  (none))

@@ -27,14 +27,16 @@ public partial class MainWindow
         try
         {
             var profile = store.ProfilePath(Selected);
-            var trophies = TrophyStore.Read(profile);
-            var local = Path.Combine(profile, "OpenGOAL", "jak1", "trophies");
-            var bundled = Path.Combine(installation.Project, "game", "assets", "jak1", "trophies");
+            var trophies = TrophyStore.Read(profile, section);
+            var title = section.Id();
+            var local = Path.Combine(profile, "OpenGOAL", title, "trophies");
+            var bundled = Path.Combine(installation.Project, "game", "assets", title, "trophies");
+            var shared = Path.Combine(installation.Project, "game", "assets", "jak1", "trophies");
             BitmapSource? Art(string file) => TrophyArtwork.Load(local, bundled, file);
             var cups = trophies.Select(t => t.Tier).Distinct()
-                .ToDictionary(tier => tier, tier => Art(tier.ToLowerInvariant() + ".png"));
+                .ToDictionary(tier => tier, tier => TrophyArtwork.Load(local, shared, tier.ToLowerInvariant() + ".png"));
 
-            CollectionTitle.Text = $"{Selected} trophies";
+            CollectionTitle.Text = $"{EditionName} trophies";
             CollectionCount.Text = $"{trophies.Count(t => t.Earned)} / {trophies.Count} earned";
             collectionRows = trophies.Select(t =>
                 new TrophyRow(t, cups[t.Tier], new(() => Art(t.Icon)))).ToArray();
@@ -65,7 +67,7 @@ public partial class MainWindow
         TrophyState.Text = row.State;
         var goal = row.Item.Requirement;
         // Keep noun phrases like "Precursor Orbs" on the same line.
-        int split = goal.Length <= 23 ? -1 : goal.LastIndexOf(' ', 20);
+        int split = goal.Length <= 23 ? -1 : goal.LastIndexOf(' ', sequel ? goal.Length / 2 + 3 : 20);
         GoalFirst.Text = split < 0 ? goal : goal[..split];
         GoalSecond.Text = split < 0 ? "" : goal[(split + 1)..];
         if (e.RemovedItems.Count != 0 && Mouse.LeftButton == MouseButtonState.Pressed) sounds.Move();

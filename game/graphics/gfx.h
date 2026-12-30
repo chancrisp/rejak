@@ -104,6 +104,7 @@ struct GfxGlobalSettings {
   // fancy effect things
   bool hack_no_tex = false;
   bool reimagined_terrain = false;
+  bool jak2_reimagined = false;  // launch-only edition, shared by GOAL and the renderer
 
   // collision renderer settings
   bool collision_enable = false;

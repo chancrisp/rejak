@@ -971,18 +971,21 @@
       (set! (-> self rotxvv) 0.0)
       )
     )
-  (+! (-> self rotyv) (* (-> self rotyvv) (seconds-per-frame)))
+  ;; The 0.8 drag below is per update. Match the other mounted guns' stick
+  ;; acceleration at high frame rates while integrating angles in game time.
+  (+! (-> self rotyv) (* (-> self rotyvv) (seconds-per-frame-high-fps)))
   (set! (-> self rotyv) (fmax -98304.0 (fmin 98304.0 (-> self rotyv))))
   (set! (-> self roty)
         (the float (sar (shl (the int (+ (-> self roty) (* (-> self rotyv) (seconds-per-frame)))) 48) 48))
         )
   (set! (-> self rotyv) (* 0.8 (-> self rotyv)))
-  (+! (-> self rotxv) (* (-> self rotxvv) (seconds-per-frame)))
+  (+! (-> self rotxv) (* (-> self rotxvv) (seconds-per-frame-high-fps)))
   (set! (-> self rotxv) (fmax -65536.0 (fmin 65536.0 (-> self rotxv))))
   (set! (-> self rotx)
         (the float (sar (shl (the int (+ (-> self rotx) (* (-> self rotxv) (seconds-per-frame)))) 48) 48))
         )
   (set! (-> self rotxv) (* 0.8 (-> self rotxv)))
+  (when arg0 (rejak-aim-turret! self 1.0 1.0))
   (cond
     ((>= (-> self rotx) 5461.3335)
      (set! (-> self rotx) 5461.3335)

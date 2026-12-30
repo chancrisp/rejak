@@ -162,7 +162,7 @@ void MouseDevice::process_event(const SDL_Event& event,
     // https://wiki.libsdl.org/SDL3/SDL_MouseMotionEvent
     m_xcoord = event.motion.x;
     m_ycoord = event.motion.y;
-    if (m_control_camera && g_game_version == GameVersion::Jak1) {
+    if (m_control_camera && g_game_version != GameVersion::JakX) {
       m_look_x += event.motion.xrel;
       m_look_y += event.motion.yrel;
     } else if (m_control_camera) {

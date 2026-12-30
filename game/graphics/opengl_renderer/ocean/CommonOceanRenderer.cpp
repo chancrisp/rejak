@@ -2,6 +2,8 @@
 
 #include "common/log/log.h"
 
+#include "game/graphics/opengl_renderer/Jak2Lighting.h"
+
 constexpr int OCEAN_TEX_TBP_JAK1 = 8160;  // todo
 constexpr int OCEAN_TEX_TBP_JAK2 = 672;
 
@@ -343,7 +345,14 @@ void CommonOceanRenderer::flush_near(SharedRenderState* render_state, ScopedProf
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_ogl.index_buffer[bucket]);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, m_next_free_index[bucket] * sizeof(u32),
                  m_indices[bucket].data(), GL_STREAM_DRAW);
+    auto* lighting = bucket == 0 && m_next_free_index[bucket] ? render_state->jak2_lighting.get() : nullptr;
+    if (lighting) {
+      lighting->begin_surfaces();
+    }
     glDrawElements(GL_TRIANGLE_STRIP, m_next_free_index[bucket], GL_UNSIGNED_INT, nullptr);
+    if (lighting) {
+      lighting->end_surfaces();
+    }
     prof.add_draw_call();
     prof.add_tri(m_next_free_index[bucket]);
   }
@@ -532,7 +541,14 @@ void CommonOceanRenderer::flush_mid(SharedRenderState* render_state, ScopedProfi
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_ogl.index_buffer[bucket]);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, m_next_free_index[bucket] * sizeof(u32),
                  m_indices[bucket].data(), GL_STREAM_DRAW);
+    auto* lighting = bucket == 0 && m_next_free_index[bucket] ? render_state->jak2_lighting.get() : nullptr;
+    if (lighting) {
+      lighting->begin_surfaces();
+    }
     glDrawElements(GL_TRIANGLE_STRIP, m_next_free_index[bucket], GL_UNSIGNED_INT, nullptr);
+    if (lighting) {
+      lighting->end_surfaces();
+    }
     prof.add_draw_call();
     prof.add_tri(m_next_free_index[bucket]);
   }

@@ -183,6 +183,7 @@
     (let ((option-array (-> this current-options options))
           (has-generic-history? (has-history? *progress-pc-generic-store*)))
       (when (and option-array (= (-> this menu-transition) 0.0))
+        (rejak-progress-dispatch! this)
         (let ((in-generic-page? (and (= (-> option-array length) 1)
                                      (or (type? (-> option-array 0) menu-generic-scrolling-page)
                                          (type? (-> option-array 0) menu-generic-details-page)))))
@@ -269,8 +270,53 @@
 
 ;; - input handling
 
+(defun rejak-set-slider! ((slider menu-generic-slider-option) (x float) (wide? symbol))
+  ;; Match the bar endpoints in progress-generic-draw-pc. Stage the rounded
+  ;; value in the widget. Confirm and Cancel still belong to respond-progress.
+  (let* ((pct (fmin 1.0 (fmax 0.0 (/ (- x 135.0) (if wide? 231.0 230.0)))))
+         (lo (-> slider min-value))
+         (hi (-> slider max-value))
+         (step (-> slider step)))
+    (when (and (> step 0.0) (> hi lo))
+      (let ((steps (the int (+ 0.5 (/ (* pct (- hi lo)) step)))))
+        (set! (-> slider value) (fmin hi (+ lo (* step (the float steps))))))))
+  (none))
+
+(defun rejak-scrolling-pointer! ((page menu-generic-scrolling-page))
+  (when (and (not (-> *progress-pc-generic-store* clear-screen?))
+             (zero? (-> *progress-pc-generic-store* keybind-select-time)))
+    (let* ((wide? (= (get-aspect-ratio) 'aspect16x9))
+           (top (if wide? 86.0 112.0))
+           (height (if wide? 253.0 200.0))
+           (line (/ height (if wide? 7.0 5.0)))
+           (x (rejak-pointer-x))
+           (y (- (-> *menu-pointer* y) top))
+           (editing? (!= (-> page selected-option-index) -1)))
+      (when (and (>= x 65.0) (<= x 447.0) (>= y 0.0) (< y height))
+        (let ((row (the int (+ (-> *progress-pc-generic-store* current-menu-scroll-index) (/ y line)))))
+          (when (and (>= row 0) (< row (-> page menu-options length))
+                     (or (not editing?) (= row (-> page selected-option-index))))
+            (when (!= row (-> *progress-pc-generic-store* current-menu-hover-index))
+              (set! (-> *progress-pc-generic-store* current-menu-hover-index) row)
+              (sound-play "roll-over"))
+            (let ((item (-> page menu-options row)))
+              (when (and editing? (> (-> *menu-pointer* z) 0.0) (>= x 130.0) (<= x 371.0)
+                         (type? item menu-generic-slider-option))
+                (rejak-set-slider! (the-as menu-generic-slider-option item) x wide?)))
+            (rejak-click!))))
+      ;; Wheel changes the highlighted value while editing. The second click
+      ;; applies the value through the regular game handler. Back cancels it.
+      (when (and editing? (!= (-> *menu-pointer* w) 0.0))
+        (cpad-clear! 0 up down)
+        (let ((direction (if (> (-> *menu-pointer* w) 0.0) (pad-buttons right) (pad-buttons left))))
+          ;; Carousels check pressed, sliders check held.
+          (logior! (cpad-pressed 0) direction)
+          (logior! (cpad-hold 0) direction)))))
+  (none))
+
 (defmethod respond-progress ((this menu-generic-scrolling-page) (progress progress) (selected? symbol))
   "Handle progress menu navigation logic."
+  (rejak-scrolling-pointer! this)
   (let ((selected-item? #f))
     (if (= (-> this selected-option-index) -1)
       (cond
@@ -430,6 +476,24 @@
   0)
 
 (defmethod respond-progress ((this menu-generic-details-page) (progress progress) (selected? symbol))
+  ;; Details use discrete pages, unlike the smoothly scrolling options.
+  (when (and (not selected?) (= (-> this selected-entry-index) -1)
+             (zero? (-> *progress-pc-generic-store* keybind-select-time))
+             (not (-> *progress-pc-generic-store* clear-screen?))
+             (>= (-> *menu-pointer* x) 0.0))
+    (let* ((wide? (= (get-aspect-ratio) 'aspect16x9))
+           (rows (if wide? 12 10))
+           (height (if wide? 253.0 200.0))
+           (x (rejak-pointer-x))
+           (y (- (-> *menu-pointer* y) (if wide? 86.0 112.0)))
+           (old (-> *progress-pc-generic-store* current-menu-hover-index))
+           (hit (+ (* (/ old rows) rows) (the int (/ y (/ height rows))))))
+      (when (and (>= x 65.0) (<= x 447.0) (>= y 0.0) (< y height)
+                 (>= hit 0) (< hit (-> this entries length)) (nonzero? (-> this entries hit)))
+        (when (!= old hit)
+          (set! (-> *progress-pc-generic-store* current-menu-hover-index) hit)
+          (sound-play "roll-over"))
+        (rejak-click!))))
   (if (= (-> this selected-entry-index) -1)
     (cond
       ((or (cpad-pressed? 0 down l-analog-down)

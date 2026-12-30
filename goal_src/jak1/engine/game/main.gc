@@ -10,6 +10,9 @@
 (require "engine/common-obs/generic-obs.gc")
 (require "pc/pckernel.gc")
 
+(define-extern *rejak-adventure* symbol)
+(define-extern rejak-seed-frame (function none))
+
 ;; DECOMP BEGINS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -426,6 +429,7 @@
       (add-ee-profile-frame 'draw :r #x40 :b #x40)
       (with-profiler "draw-hook"
         (*draw-hook*))
+      (when (= *rejak-adventure* #t) (rejak-seed-frame))
       (add-ee-profile-frame 'draw :g #x80)
       (with-profiler "menu"
         (#when PC_PORT

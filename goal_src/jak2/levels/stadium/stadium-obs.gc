@@ -1877,7 +1877,8 @@
 
 (defmethod deactivate ((this stad-samos))
   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
-  (if (valid? (-> this hud) (the-as type #f) "" #t 0)
+  ;; Validate the pointer alone. handle->process checks the PID in the upper half.
+  (if (and (-> this hud process) (valid? (-> this hud process) (the-as type #f) "" #t 0))
       (send-event (handle->process (-> this hud)) 'hide-and-die)
       )
   (kill-lightning this)

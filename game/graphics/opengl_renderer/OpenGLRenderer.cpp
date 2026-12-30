@@ -8,6 +8,7 @@
 #include "game/graphics/opengl_renderer/DepthCue.h"
 #include "game/graphics/opengl_renderer/DirectRenderer.h"
 #include "game/graphics/opengl_renderer/EyeRenderer.h"
+#include "game/graphics/opengl_renderer/Jak2Lighting.h"
 #include "game/graphics/opengl_renderer/ProgressRenderer.h"
 #include "game/graphics/opengl_renderer/ShadowRenderer.h"
 #include "game/graphics/opengl_renderer/SkyRenderer.h"
@@ -155,6 +156,9 @@ OpenGLRenderer::OpenGLRenderer(std::shared_ptr<TexturePool> texture_pool,
       init_bucket_renderers_jak1();
       break;
     case GameVersion::Jak2:
+      if (Gfx::g_global_settings.jak2_reimagined) {
+        m_render_state.jak2_lighting = std::make_unique<Jak2Lighting>();
+      }
       init_bucket_renderers_jak2();
       break;
     case GameVersion::Jak3:
@@ -1458,7 +1462,7 @@ void OpenGLRenderer::render(DmaFollower dma,
         read_buffer = GL_COLOR_ATTACHMENT0;
       } else {
         screenshot_src = m_fbo_state.render_fbo;
-        read_buffer = GL_FRONT;
+        read_buffer = GL_COLOR_ATTACHMENT0;
       }
       w = screenshot_src->width;
       h = screenshot_src->height;
@@ -1767,8 +1771,23 @@ void OpenGLRenderer::dispatch_buckets_jak2(DmaFollower dma,
   m_render_state.next_bucket = m_render_state.buckets_base + 16;
   m_render_state.bucket_for_vis_copy = (int)jak2::BucketId::BUCKET_2;
   m_render_state.num_vis_to_copy = jak2::LEVEL_MAX;
+  auto* lighting = m_render_state.jak2_lighting.get();
+  if (lighting) {
+    lighting->begin_frame(m_render_state.render_fb_w, m_render_state.render_fb_h,
+                          m_fbo_state.render_fbo->multisample_count);
+  }
 
   for (size_t bucket_id = 0; bucket_id < m_bucket_renderers.size(); bucket_id++) {
+    // Process the world before the sprite buckets, minimap, screen filter and subtitles.
+    if (lighting && bucket_id == (int)jak2::BucketId::TEX_ALL_SPRITE) {
+      auto p = prof.make_scoped_child("jak2-world-lighting");
+      lighting->composite(m_render_state, screen_vao, p);
+    }
+    // World-space signs, smoke and other sprites share the photograph's
+    // focal plane. Leave the controls, map and subtitles at full sharpness.
+    if (lighting && bucket_id == (int)jak2::BucketId::DEBUG_NO_ZBUF1) {
+      lighting->photo(m_render_state, screen_vao, prof);
+    }
     auto& renderer = m_bucket_renderers[bucket_id];
     auto bucket_prof = prof.make_scoped_child(renderer->name_and_id());
     g_current_renderer = renderer->name_and_id();
@@ -2040,13 +2059,20 @@ void OpenGLRenderer::finish_screenshot(const std::string& output_name,
                                        int read_buffer,
                                        bool quick_screenshot) {
   std::vector<u32> buffer(width * height);
+  GLint old_alignment;
+  glGetIntegerv(GL_PACK_ALIGNMENT, &old_alignment);
   glPixelStorei(GL_PACK_ALIGNMENT, 1);
   GLint oldbuf, oldreadbuf;
   glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldbuf);
-  glGetIntegerv(GL_READ_BUFFER, &oldreadbuf);
   glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
+  // The selected read buffer belongs to the bound framebuffer. In particular,
+  // the window's GL_BACK is not an attachment on the game's offscreen FBO.
+  glGetIntegerv(GL_READ_BUFFER, &oldreadbuf);
   glReadBuffer(read_buffer);
   glReadPixels(x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, buffer.data());
+  glReadBuffer(oldreadbuf);
+  glBindFramebuffer(GL_READ_FRAMEBUFFER, oldbuf);
+  glPixelStorei(GL_PACK_ALIGNMENT, old_alignment);
 
   // set alpha. our renderers mess this up in a way that isn't relevant to the final framebuffer.
   for (auto& px : buffer) {
@@ -2071,8 +2097,6 @@ void OpenGLRenderer::finish_screenshot(const std::string& output_name,
   }
 
   file_util::write_rgba_png(output_name, buffer.data(), width, height);
-  glReadBuffer(oldreadbuf);
-  glBindFramebuffer(GL_READ_FRAMEBUFFER, oldbuf);
 }
 
 void OpenGLRenderer::do_pcrtc_effects(float alp,

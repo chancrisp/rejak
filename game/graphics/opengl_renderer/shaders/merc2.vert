@@ -28,6 +28,10 @@ out vec4 vtx_color;
 out vec2 vtx_st;
 
 out float fog;
+#ifdef REJAK_JAK2_REIMAGINED
+out vec3 facing_normal;
+out vec3 view_vector;
+#endif
 
 struct MercMatrixData {
   mat4 X;
@@ -73,6 +77,10 @@ void main() {
   vec4 transformed = perspective_matrix * vtx_pos;
 
   rotated_nrm = normalize(rotated_nrm);
+#ifdef REJAK_JAK2_REIMAGINED
+  facing_normal = rotated_nrm;
+  view_vector = vtx_pos.xyz;
+#endif
   vec3 light_intensity = light_dir0_fade.xyz * rotated_nrm.x + light_dir1_fade_en.xyz * rotated_nrm.y + light_dir2 * rotated_nrm.z;
   light_intensity = max(light_intensity, vec3(0, 0, 0));
 

@@ -10,14 +10,37 @@
 (defun adjust-pos ((arg0 int) (arg1 int))
   (if (< arg0 arg1) 0 (- arg0 arg1)))
 
+;; An extra page while the aqueduct is loaded. Keep it out of the fixed
+;; campaign task, level-remap and completion tables used by every save.
+(define-extern sunspire-count-orbs (function int))
+(define-extern sunspire-cell-done? (function int symbol))
+(define *sunspire-pause-orbs* 0)
+(define *sunspire-page-info*
+  (new 'static 'level-tasks-info :text-group-index 1 :nb-of-tasks 3 :buzzer-task-index -1))
+
+(defun sunspire-page? ((idx int))
+  (= idx (level-task-data-index max)))
+
+(defun progress-page-info ((idx int))
+  (if (sunspire-page? idx) *sunspire-page-info* (-> *level-task-data* idx)))
+
+(defun progress-page-name ((info level-tasks-info))
+  (if (= info *sunspire-page-info*) "SUNSPIRE AQUEDUCT" (lookup-text! *common-text* (-> info level-name-id) #f)))
+
+(defun sunspire-objective ((slot int))
+  (case slot
+    ((0) "CLIMB THE SUNDIAL")
+    ((1) "EXPLORE THE FALLS")
+    (else "FREE 7 SCOUT FLIES")))
+
 (defmethod draw-fuel-cell-screen ((this progress) (arg0 int))
   (hide-progress-icons)
-  (let ((s5-0 (-> *level-task-data* arg0)))
+  (let ((s5-0 (progress-page-info arg0)))
     (if (and (= *cheat-mode* 'debug) (cpad-hold? 0 l3)) (format *stdcon* "fcd:~d~%" (-> *game-info* fuel-cell-deaths)))
     (set! (-> *progress-process* 0 particles 14 init-pos x) -320.0)
     (set! (-> *progress-process* 0 particles 15 init-pos x) -320.0)
     (set! (-> *progress-process* 0 icons 4 icon-x) -320)
-    (when (and (!= s5-0 #f) (= (-> *game-info* level-opened arg0) 1))
+    (when (and (!= s5-0 #f) (or (sunspire-page? arg0) (= (-> *game-info* level-opened arg0) 1)))
       (let ((sv-112 (- (-> *task-egg-starting-x* (-> s5-0 nb-of-tasks)) (-> this left-x-offset)))
             (sv-128 (the int (* 47.0 (-> this transition-percentage-invert)))))
         0
@@ -41,7 +64,9 @@
           (let ((sv-192 (+ sv-112 (/ (- (* 47 (-> s5-0 nb-of-tasks)) (* sv-128 (-> s5-0 nb-of-tasks))) 2)))
                 (sv-208 0))
             (while (< sv-208 (-> s5-0 nb-of-tasks))
-              (let ((v0-4 (get-task-status (-> s5-0 task-info sv-208 task-id)))
+              (let ((v0-4 (if (sunspire-page? arg0)
+                            (if (sunspire-cell-done? sv-208) (task-status invalid) (task-status need-introduction))
+                            (get-task-status (-> s5-0 task-info sv-208 task-id))))
                     (v1-59 -1)
                     (a0-25 #f))
                 (set! (-> this particle-state s0-0) 2)
@@ -49,7 +74,7 @@
                   ((or (= v0-4 (task-status need-hint)) (= v0-4 (task-status unknown)))
                    (if (= *kernel-boot-message* 'play) (set! (-> this particle-state s0-0) 1)))
                   ((= v0-4 (task-status invalid))
-                   (set! v1-59 (-> s5-0 task-info sv-208 text-index-when-resolved))
+                   (set! v1-59 (if (sunspire-page? arg0) 0 (-> s5-0 task-info sv-208 text-index-when-resolved)))
                    (set! (-> this particle-state s0-0) 3)
                    (set! a0-25 #t))
                   ((= v0-4 (task-status need-introduction)) (set! v1-59 0))
@@ -89,7 +114,9 @@
                 (set-height! s0-1 50)
                 (set-scale! s0-1 0.7)
                 (set! (-> s0-1 flags) (font-flags shadow kerning middle middle-vert large))
-                (print-game-text-scaled (lookup-text! *common-text* (-> s5-0 task-info (-> this task-index) task-name s1-0) #f)
+                (print-game-text-scaled (if (sunspire-page? arg0)
+                                          (sunspire-objective (-> this task-index))
+                                          (lookup-text! *common-text* (-> s5-0 task-info (-> this task-index) task-name s1-0) #f))
                                         f30-0
                                         s0-1
                                         (the int (* 128.0 f30-0)))
@@ -133,13 +160,17 @@
       (set-height! s4-1 70)
       (set! (-> s4-1 flags) (font-flags shadow kerning large))
       (let ((s3-1 print-game-text-scaled))
-        (format (clear *temp-string*) "~D/~D" (-> *game-info* money-per-level arg0) (-> *game-counts* data arg0 money-count))
+        (if (sunspire-page? arg0)
+          (format (clear *temp-string*) "~D/150" *sunspire-pause-orbs*)
+          (format (clear *temp-string*) "~D/~D" (-> *game-info* money-per-level arg0) (-> *game-counts* data arg0 money-count)))
         (s3-1 *temp-string* f30-0 s4-1 (the int (* 128.0 f30-0))))
       (set-width! s4-1 428)
       (+! (-> s4-1 origin x) -220.0)
       (+! (-> s4-1 origin y) 40.0)
       (set! (-> s4-1 flags) (font-flags shadow kerning middle large))
-      (print-game-text-scaled (lookup-text! *common-text* (text-id total-collected) #f)
+      (print-game-text-scaled (if (sunspire-page? arg0)
+                                "CAMPAIGN TOTAL"
+                                (lookup-text! *common-text* (text-id total-collected) #f))
                               (* 0.7 f30-0)
                               s4-1
                               (the int (* 128.0 f30-0)))
@@ -152,7 +183,7 @@
 
 (defmethod draw-buzzer-screen ((this progress) (arg0 int))
   (hide-progress-icons)
-  (let* ((v1-2 (-> *level-task-data* arg0))
+  (let* ((v1-2 (progress-page-info arg0))
          (a0-3 (/ (-> this transition-offset) 16))
          (s4-0 (if (= (-> this level-transition) 1) (- (-> this transition-offset)) (-> this transition-offset)))
          (f30-0 (-> this transition-percentage-invert))
@@ -180,13 +211,17 @@
         (set-height! s4-1 70)
         (set! (-> s4-1 flags) (font-flags shadow kerning large))
         (let ((s3-1 print-game-text-scaled))
-          (format (clear *temp-string*) "~D/~D" s2-0 (-> *game-counts* data arg0 buzzer-count))
+          (if (sunspire-page? arg0)
+            (format (clear *temp-string*) "~D/7" *sunspire-fly-count*)
+            (format (clear *temp-string*) "~D/~D" s2-0 (-> *game-counts* data arg0 buzzer-count)))
           (s3-1 *temp-string* f30-0 s4-1 (the int (* 128.0 f30-0))))
         (set-width! s4-1 428)
         (+! (-> s4-1 origin x) -220.0)
         (+! (-> s4-1 origin y) 40.0)
         (set! (-> s4-1 flags) (font-flags shadow kerning middle large))
-        (print-game-text-scaled (lookup-text! *common-text* (text-id total-collected) #f)
+        (print-game-text-scaled (if (sunspire-page? arg0)
+                                  "CAMPAIGN TOTAL"
+                                  (lookup-text! *common-text* (text-id total-collected) #f))
                                 (* 0.7 f30-0)
                                 s4-1
                                 (the int (* 128.0 f30-0)))
@@ -403,7 +438,11 @@
                                 #f
                                 s4-1
                                 22)
-               (print-game-text "OLD SAVE GAME" arg0 #f s4-1 22))
+               ;; Sunspire has its own page outside the campaign remap.
+               (print-game-text (if (= (-> s3-3 file s1-0 level-index) (-> (lookup-level-info 'sunspire) index))
+                                  "SUNSPIRE AQUEDUCT"
+                                  "OLD SAVE GAME")
+                                arg0 #f s4-1 22))
              (let ((a0-28 arg0)) (set! (-> a0-28 color) (font-color progress-memcard)))
              (cond
                ((or (>= (seconds 2) (- (-> *display* real-frame-counter) (-> this last-option-index-change)))
@@ -1008,7 +1047,8 @@
                 (font-color default)
                 (font-flags shadow kerning large)))
         (let ((s2-1 draw-string-xy))
-          (format (clear *temp-string*) "~D" (the int (+ 0.5 (-> *target* game fuel))))
+          (format (clear *temp-string*) "~D" (if (sunspire-page? (-> this display-level-index))
+                                               *sunspire-cell-count* (the int (+ 0.5 (-> *target* game fuel)))))
           (s2-1 *temp-string*
                 s3-0
                 (the int (+ 456.0 (the float (adjust-pos s5-0 50)) f30-0))
@@ -1016,7 +1056,8 @@
                 (font-color default)
                 (font-flags shadow kerning large)))
         (let ((s2-2 draw-string-xy))
-          (format (clear *temp-string*) "~D" (the int (+ 0.5 (-> *target* fact buzzer))))
+          (format (clear *temp-string*) "~D" (if (sunspire-page? (-> this display-level-index))
+                                               *sunspire-fly-count* (the int (+ 0.5 (-> *target* fact buzzer)))))
           (s2-2 *temp-string*
                 s3-0
                 (the int (+ 469.0 (the float (adjust-pos s5-0 100)) f30-0))

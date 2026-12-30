@@ -2,7 +2,7 @@
  * @file test_rejak_trophies.cpp
  * Standalone test for game/external/rejak_trophies.cpp. Has its own main().
  *
- * Usage: rejak-trophy-test <new scratch directory>
+ * Usage: rejak-trophy-test <new scratch directory> [--jak3]
  *
  * Trophy state lasts for the life of a process, so each game session is a real child process. The
  * scratch directory must not exist yet. It is left behind for inspection.
@@ -223,6 +223,13 @@ int session_main(int argc, char** argv) {
       if (!chunk.empty()) {
         result << chunk << ' ';
       }
+    } else if (cmd == "jak3") {
+      trophies::select_game(GameVersion::Jak3);
+    } else if (cmd == "debug3") {
+      if (!rejak::debug::start_session("wasstada-jump-training", fs::path(profile).parent_path(),
+                                       profile, GameVersion::Jak3)) {
+        return 5;
+      }
     } else if (cmd == "debug") {
       if (!rejak::debug::start_session("swamp-dock1", fs::path(profile).parent_path(), profile)) {
         return 5;
@@ -247,6 +254,35 @@ int session_main(int argc, char** argv) {
     text.pop_back();
   }
   return write_file(argv[3], text + pending) ? 0 : 3;
+}
+
+void test_jak3(const fs::path& root) {
+  static_assert(trophies::JAK3_PLATINUM == 47);
+  const auto profile = root / ".rejak-jak3-player";
+  const auto debug = root / ".rejak-jak3-debug";
+  const auto dir = profile / "OpenGOAL" / "jak3" / "trophies";
+  CHECK_EQ(session(debug, "jak3 debug3 1 41 44 recover"), "");
+  CHECK_EQ(file_count(debug), 0);
+  CHECK_EQ(session(profile, "jak3 -1 0 47 48 1 1 41 44"), "1 41 44");
+  CHECK_EQ(session(profile, "jak3 1 41 44 recover"), "");
+  CHECK_EQ(file_count(dir), 3);
+  CHECK_EQ(fs::exists(trophy_dir(profile)), false);
+  CHECK_EQ(fs::exists(profile / "OpenGOAL" / "jak2"), false);
+  write_ordinary_markers(dir, 2, 40);
+  write_ordinary_markers(dir, 42, 43);
+  CHECK_EQ(session(profile, "jak3 45 recover"), "45");
+  CHECK_EQ(fs::exists(trophy_file(dir, 47)), false);
+  CHECK_EQ(session(profile, "jak3 46 46 recover"), "46 47");
+  CHECK_EQ(session(profile, "jak3 46 recover"), "");
+  CHECK_EQ(file_count(dir), 47);
+  for (int id = 1; id <= 47; ++id) {
+    CHECK_EQ(read_file(trophy_file(dir, id)), expected_trophy_content(id));
+  }
+
+  const auto recovered = root / "recovery" / ".rejak-jak3-player";
+  write_ordinary_markers(recovered / "OpenGOAL" / "jak3" / "trophies", 1, 46);
+  CHECK_EQ(session(recovered, "jak3 recover recover"), "47");
+  CHECK_EQ(session(recovered, "jak3 recover"), "");
 }
 
 void test_debug_session(const fs::path& root) {
@@ -870,8 +906,9 @@ int main(int argc, char** argv) {
   if (argc >= 4 && std::string(argv[1]) == "--session") {
     return session_main(argc, argv);
   }
-  if (argc != 2 || fs::exists(argv[1])) {
-    printf("usage: %s <scratch directory that does not exist yet>\n", argv[0]);
+  const bool jak3 = argc == 3 && std::string(argv[2]) == "--jak3";
+  if ((!jak3 && argc != 2) || fs::exists(argv[1])) {
+    printf("usage: %s <scratch directory that does not exist yet> [--jak3]\n", argv[0]);
     return 2;
   }
 
@@ -886,6 +923,11 @@ int main(int argc, char** argv) {
     set_env(name, fake_home);
   }
 
+  if (jak3) {
+    test_jak3(root);
+    printf("%d Jak 3 checks, %d failures\n", g_checks, g_failures);
+    return g_failures ? 1 : 0;
+  }
   test_debug_session(root);
   test_invalid_id_boundaries(root);
   test_sessions_and_editions(root);

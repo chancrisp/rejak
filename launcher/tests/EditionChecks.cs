@@ -916,7 +916,7 @@ internal static class EditionChecks
             _ = store.Prepare(edition);
             List<SExpr> entries = ValidateGoalSettingsFile(
                 SettingsFilePath(store, edition), allowUnknownKeys: false, store.Read(edition), requireAllManagedKeysPresent: true);
-            AssertHasEntry(entries, "discord-rpc?", ["#f"]);
+            AssertHasEntry(entries, "discord-rpc?", ["#t"]);
 
             string input = JsonFilePath(store, edition, "input-settings.json");
             using (var json = JsonDocument.Parse(File.ReadAllBytes(input)))
@@ -1338,7 +1338,7 @@ internal static class EditionChecks
 
         var entries = ValidateGoalSettingsFile(DebugSettings(store), allowUnknownKeys: false,
             new EditionSettings(120, 1, 0.3f, false, false, false), requireAllManagedKeysPresent: true);
-        AssertHasEntry(entries, "discord-rpc?", ["#f"]);
+        AssertHasEntry(entries, "discord-rpc?", ["#t"]);
         using (var json = JsonDocument.Parse(File.ReadAllBytes(DebugSettings(store, "input-settings.json"))))
             AssertTrue(json.RootElement.GetProperty("keyboard_enabled").GetBoolean(), "The keyboard must be on.");
 
@@ -1361,22 +1361,31 @@ internal static class EditionChecks
         CreateValidSyntheticRoot(root);
         var store = new EditionStore(root);
         _ = store.PrepareDebug("ogre-race");
-        foreach (var edition in new[] { Edition.Faithful, Edition.Reimagined })
+        var editions = Enum.GetValues<Edition>();
+        var jak1 = editions.Where(edition => edition.Game() == GameTitle.Jak1).ToArray();
+        AssertTrue(jak1.ToHashSet().SetEquals([Edition.Faithful, Edition.Reimagined]),
+            "Only Faithful and Reimagined are Jak 1 campaign editions.");
+        var profiles = editions.Select(store.ProfilePath).ToArray();
+        AssertEqual(profiles.Length, profiles.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+            "Each campaign edition needs a separate profile");
+        foreach (var edition in editions)
             AssertTrue(!Directory.Exists(store.ProfilePath(edition)), $"Debug Mode must not create the {edition} profile.");
-        AssertEqual(2, Enum.GetValues<Edition>().Length, "Debug Mode is not an edition; count");
 
-        foreach (var edition in new[] { Edition.Faithful, Edition.Reimagined })
-        {
+        // This fixture has only Jak 1 installed. Give every campaign a save to protect.
+        foreach (var edition in jak1)
             _ = store.Prepare(edition);
-            WriteUtf8NoBom(Path.Combine(store.ProfilePath(edition), "OpenGOAL", "jak1", "saves", "save.bin"), "synthetic save");
+        foreach (var edition in editions)
+        {
+            var save = Path.Combine(store.ProfilePath(edition), "OpenGOAL", edition.Game().Id(), "saves", "save.bin");
+            WriteUtf8NoBom(save, $"synthetic {edition} save");
         }
-        string Editions() => Snapshot(store.ProfilePath(Edition.Faithful)) + Snapshot(store.ProfilePath(Edition.Reimagined));
+        string Editions() => string.Join('\n', profiles.Select(Snapshot));
         var before = Editions();
         _ = store.PrepareDebug("finalboss-fight");
         AssertEqual(before, Editions(), "Edition profiles after a debug launch");
 
         var debug = Snapshot(store.DebugProfilePath);
-        foreach (var edition in new[] { Edition.Faithful, Edition.Reimagined })
+        foreach (var edition in jak1)
         {
             var args = store.Prepare(edition).ArgumentList;
             AssertTrue(!args.Contains("--rejak-debug") && !args.Contains("-debug"), $"{edition} must start the normal game.");

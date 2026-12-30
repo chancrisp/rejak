@@ -76,12 +76,15 @@ u32 Init(GameVersion version) {
     {
       auto p = scoped_prof("startup::gfx::init_main_display");
       std::string title = "OpenGOAL";
-      if (g_game_version == GameVersion::Jak2 || g_game_version == GameVersion::Jak3 ||
-          g_game_version == GameVersion::JakX) {
+      if (g_game_version == GameVersion::JakX) {
         title += " - Work in Progress";
       }
       if (g_game_version == GameVersion::Jak1) {
         title = "ReJak";
+      } else if (g_game_version == GameVersion::Jak2) {
+        title = "ReJak - Jak II";
+      } else if (g_game_version == GameVersion::Jak3) {
+        title = "ReJak - Jak 3";
       } else {
         title += fmt::format(" - {} - {}", version_to_game_name_external(g_game_version),
                              build_revision());

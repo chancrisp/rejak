@@ -1,9 +1,34 @@
-# Play Jak 1 on Windows
+# Play ReJak on Windows
 
-Open `out/build/Release/bin/ReJak.exe` or your local ReJak shortcut. For a fresh checkout, start with [the Windows build](#building-the-windows-launcher). Select **Play** to start **Faithful**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
+The [v0.1 download](https://github.com/chancrisp/rejak/releases/tag/v0.1) includes Jak 1 Faithful. The following instructions cover the current source. For a fresh checkout, start with [the Windows build](#building-the-windows-launcher). See the [Jak II](rejak-jak2.md#local-build) and [Jak 3](rejak-jak3.md#local-builds) guides for their build commands.
+
+Open `out/build/Release/bin/ReJak.exe`, select the game at the top, choose an edition if offered, then select **Play**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
+
+## Jak 1 editions
 
 * **Faithful** keeps the original campaign and your current saves. New profiles start at 120 FPS with VSync off. Existing profiles keep their own settings.
-* **Reimagined** is coming soon and can't be selected yet. So far it has [two Blue Eco platforms on Geyser Rock](rejak-reimagined-ideas.md#geyser-rock) and sharper terrain textures. It uses separate saves. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and a non-inverted horizontal camera.
+* **Reimagined** includes Sunspire Aqueduct, the [Blue Eco platforms on Geyser Rock](rejak-reimagined-ideas.md#geyser-rock) and sharper terrain textures. Select **Reimagined** on the right, then **Play**. It uses separate saves. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and a non-inverted horizontal camera.
+
+To enter **Sunspire Aqueduct** in the Reimagined campaign, stand on the warp pad outside Samos’s hut in Sandover Village. When **Warp to Sunspire Aqueduct** appears, use the action shown. For a quick visit in a separate profile, choose **Debug Mode → Sunspire Aqueduct → Arrival overlook → Launch**.
+
+## The Last Seed
+
+Choose **The Last Seed** beside **Replay** or press **F7** on the home screen. Start at **Sandover Village**. Each chapter requires the corresponding game's disc setup.
+
+1. Gather three lights in Jak 1. Stand on the sun or water drop and use the action shown on screen. Use **Return to chapters** after the seed takes root.
+2. Choose the newly opened tree in Jak II. Follow the lights to the key in Dead Town. Take it and return to the chapter menu.
+3. In Jak 3, light the three matching seals, enter the chamber and turn the key. **Sun Garden** and **Hidden Springs** are separate endings.
+
+Use the arrows or D-pad to highlight a chapter. Choose **Play** or press Enter or A to begin. On a locked chapter, **Show me** selects the next step to unlock it. Replaying Sandover and making the other choice keeps your first path. Chapter progress stays in `.rejak-journey` apart from normal saves, with trophies disabled.
+
+## Atlas and Replay
+
+* **Atlas** (**F5**) reads the selected edition's saves. Use **F2** for objectives or missions. **F6** opens a replay for a supported entry. In the map view, use **F1** to change the collectible filter and **F3** to show or hide collected items.
+* **Import save** (**F4** in the Atlas) previews a save before copying it into an empty slot. Check the game and destination before confirming.
+* **Replay** (**F6** on the home screen) starts a mission with its own equipment and objectives. **F2** switches to boss fights. Replay profiles use `.rejak-jak1-replays`, `.rejak-jak2-replays` or `.rejak-jak3-replays`. Campaign saves and trophies are separate.
+* In Jak II, turn on **Extra checkpoints** in **Settings** for additional retries in the Water Slums and on the Drill Platform. This setting follows the edition you selected.
+
+## Settings
 
 Enter starts the game from **Faithful** or **Play**. F1 opens the settings. Use Up/Down to pick a row, Left/Right to change it, and Enter to save or Escape to cancel. XInput controllers use the D-pad or left stick, A to confirm, X for settings and B to cancel. Frame-rate choices follow the game menu. MSAA depends on GPU support.
 
@@ -69,7 +94,7 @@ Once the checkpoint has loaded, press **.** (period) or click the right stick (*
 
 * To edit **Health** (1–3), **Orbs** (0–2,000) or **Power Cells** (0–101), hold the confirm button and tap Up/Down for steps of one or Right/Left for steps of ten. Release confirm to move between rows. Changing a total leaves individual mission and pickup records alone.
 * Press confirm to toggle **Invincible** or an Eco color. Pick another color to switch, or select the active color again to turn it off.
-* Choose **Travel → area → spot** to jump to any of the launcher's 68 checkpoints across 17 areas. Backing out leaves your current destination unchanged.
+* Choose **Travel → area → spot** to jump to any of the launcher's 75 checkpoints across 18 areas, including seven in Sunspire Aqueduct. Backing out leaves your current destination unchanged.
 * **Retry spot** returns to your last Travel selection, or the launch point if you haven't traveled yet. It works even when a warp gate or cutscene changes the game's own checkpoint. After traveling, reopen the menu and press Down once to reach Retry.
 * Both actions reset nearby actors and keep your current Orbs, Power Cells, Invincible and Eco settings. If you edited Health, each trip starts with the last value you set. Normal deaths still restore health, and Green Eco can heal you after arrival.
 
@@ -170,7 +195,45 @@ dotnet run --project launcher/tests/SetupChecks.csproj -c Release -p:NuGetAudit=
 
 Open `out/build/Release/bin/ReJak.exe`. The first time, choose **Browse** and pick an ISO of your own Jak 1 disc. The launcher checks the disc, copies it and builds the game. This needs 4 GB of free space. You can also [extract the disc by hand](../OPENGOAL.md#extract-assets).
 
-After changing the GOAL code, compile the game again.
+### Menu art and Atlas maps
+
+After importing a game, close the launcher. Use x64 Developer PowerShell from the project root with Python 3.14, Pillow, NumPy and `clang-cl`. The map reader links against `common.lib` and `fmt.lib` in `out/build/Release/lib` from the shared build above.
+
+```powershell
+python scripts/rejak/Prepare-MenuArt.py --game 1
+python scripts/rejak/Build-Atlas.py --game 1
+```
+
+Use `--game 2` for Jak II or `--game 3` for Jak 3 in both commands. The scripts read your extracted levels, actor lists and game text from `out/jak*/fr3` and `decompiler_out/jak*`. They write the lettering and maps under `out/launcher/MenuArt` and `out/launcher/Atlas`. Reopen the launcher and press **F5** to check the map. If a game is missing files, finish its disc setup before rerunning the commands.
+
+### Fast local edits
+
+After the initial disc setup, open **ReJak Dev.cmd** for Jak 1. For Jak II or Jak 3,
+run `& '.\ReJak Dev.cmd' jak2` or `& '.\ReJak Dev.cmd' jak3` from this folder.
+Use Python 3.11 or newer and the current Release build of `goalc`.
+
+| At the prompt | Result |
+| --- | --- |
+| `GAME` | Build the selected game package privately. Leave the prompt open between edits. |
+| `GAME DMI` | Build the game and Drill Platform packages in the same Jak II session. |
+| `use GAME` | Build and update the local game package. Close the game and launcher first. |
+| `native` or `trilogy` | Build one or all desktop executables in `out/build/Release/bin` with a shared runtime. |
+| `launcher` or `use launcher` | Stage the selected launcher or update its local DLL and symbols. |
+| `reset` or `quit` | Force the next script build to compile from scratch or close the session. |
+
+The first package in a session loads the compiler. When a previous build is available,
+the compiler reloads definitions and reuses verified objects up to the first changed
+script or object. Changes to the compiler, startup files or build recipe prevent reuse.
+Further builds use the live dependency graph.
+Run `reset` after moving sources, restoring older files or changing type definitions.
+For a single build, `& '.\ReJak Dev.cmd' jak1 GAME` can skip compilation when
+the compiler, known inputs and output package still match their saved hashes.
+Each package is checked separately. After building Jak II's `GAME DMI` together,
+you can request either package on its own or both in either order.
+Builds go to `out/rejak-dev/<game>`. The last compiler output is in `last-build.log`.
+Before replacing a file, `use` backs up its previous contents under `out/rejak-dev/before`.
+
+To rebuild all GOAL targets including level assets, use the normal full build.
 
 ```powershell
 & .\out\build\Release\bin\goalc.exe --game jak1 --disable-ansi -c '(mi)'
@@ -193,11 +256,11 @@ cmake --build out/build/Release --target rejak-startup-test --parallel 2
 & .\out\build\Release\bin\rejak-startup-test.exe "out/startup-check-$([guid]::NewGuid())"
 ```
 
-Reimagined is locked in the launcher. To work on it, remove `IsEnabled="False"` from its button in [MainWindow.xaml](../launcher/MainWindow.xaml) and rebuild the launcher. It passes `-reimagined` after `--` to enable the [Geyser Rock platforms](../goal_src/jak1/levels/training/rejak-relay.gc). Rebuild the launcher, runtime and `TRA.DGO` together. Faithful and the debug checkpoint picker leave the platforms off.
+The Jak 1 **Reimagined** launch passes `-reimagined` after `--` to enable the [Geyser Rock platforms](../goal_src/jak1/levels/training/rejak-relay.gc). For changes to those platforms, rebuild `TRA.DGO`. Faithful and the debug checkpoint picker leave them off.
 
 The separate `--reimagined-terrain` option before `--` enables the optional path in [tfrag3.frag](../game/graphics/opengl_renderer/shaders/tfrag3.frag). It reconstructs close texture samples, adds a small amount of texture-aligned grain and contrast, then fades back to the usual filtering with distance. It skips tiny textures and backs off near transparency. Launch Faithful to return to the original filtering. To compare the two editions, match the FPS and MSAA settings first.
 
-The launcher pictures in [launcher/Art](../launcher/Art) and the README cover come from in-game screenshots. To replace them, run `python launcher/prepare_scenes.py FAITHFUL.png REIMAGINED.png MENU.png` with three clean 16:9 captures and rebuild the launcher. The script makes the Reimagined picture gray. It needs Python 3.14, Pillow and the game lettering. The ReJak wordmark can be rebuilt with `python launcher/draw_wordmark.py`.
+The backgrounds in [launcher/Art](../launcher/Art) come from in-game screenshots. To replace them, run `python launcher/prepare_scenes.py FAITHFUL.png REIMAGINED.png MENU.png` with three clean 16:9 captures and rebuild the launcher. It needs Python 3.14, Pillow and the game lettering. The ReJak wordmark can be rebuilt with `python launcher/draw_wordmark.py`. The guides use captures of the running launcher in [docs/img/rejak](img/rejak).
 
 The lettering and frame come from your own disc and stay local in `out/launcher/scenes`. The launcher makes them during setup. To regenerate them, run `python launcher/prepare_menu.py` after extracting Jak 1.
 

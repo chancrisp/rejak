@@ -1558,6 +1558,18 @@ into 7 sections, which might explain the weird sizes in the center.
   this
   )
 
+(defun rejak-level-uses-stream? ((lev level) (group art-group))
+  "Does a master art group in this level still reference a streamed animation?"
+  (dotimes (i (-> group length))
+    (let ((anim (as-type (-> group data i) art-joint-anim)))
+      (when anim
+        (let ((master (get-art-group-by-name lev (-> anim master-art-group-name))))
+          (when master
+            (dotimes (slot (-> master length))
+              (when (= (-> master data slot) anim)
+                (return #t))))))))
+  #f)
+
 (defmethod unload! ((this level))
   "Unload a level."
 
@@ -1600,6 +1612,26 @@ into 7 sections, which might explain the weird sizes in the center.
          )
        )
       )
+
+    ;; Cancel requests owned by this heap before its master slots disappear.
+    ;; New Game unloads the title level a frame before the next stream update.
+    (dotimes (i 2)
+      (let* ((buffer (-> *art-control* buffer i))
+             (pending (the-as int (-> buffer pending-load-file))))
+        (when (and (>= pending (the-as int (-> this heap base)))
+                   (< pending (the-as int (-> this heap top-base))))
+          (set-pending-file buffer (the-as string #f) -1 (the-as handle #f) 100000000.0))
+        ;; Debug travel can drop several levels at once. The name may live in
+        ;; another heap. Preserve any different file queued for the next scene.
+        (when (and (= (-> buffer status) 'active)
+                   (-> buffer login?)
+                   (-> buffer art-group)
+                   (or *rejak-travel-pending*
+                       (!= (file-status buffer (-> buffer load-file) (-> buffer load-file-part)) 'active))
+                   (rejak-level-uses-stream? this (-> buffer art-group)))
+          (when (= (file-status buffer (-> buffer load-file) (-> buffer load-file-part)) 'active)
+            (set-pending-file buffer (the-as string #f) -1 (the-as handle #f) 100000000.0))
+          (update buffer))))
 
     ;; unlink art groups.
     (when (or (= (-> this status) 'loaded)
@@ -1660,15 +1692,6 @@ into 7 sections, which might explain the weird sizes in the center.
     (unlink-lightning-spec-by-heap (-> this heap))
     (particle-adgif-cache-flush)
     (set! (-> this loaded-text-info-count) 0)
-    (dotimes (s5-5 2)
-      (let ((v1-90 (-> *art-control* buffer s5-5 pending-load-file)))
-        (if (and (>= (the-as int v1-90) (the-as int (-> this heap base)))
-                 (< (the-as int v1-90) (the-as int (-> this heap top-base)))
-                 )
-            (set-pending-file (-> *art-control* buffer s5-5) (the-as string #f) -1 (the-as handle #f) 100000000.0)
-            )
-        )
-      )
     (let ((v1-100 (-> *game-info* sub-task-list)))
       (dotimes (a0-59 (-> v1-100 length))
         (when (nonzero? a0-59)
@@ -2157,6 +2180,7 @@ into 7 sections, which might explain the weird sizes in the center.
 
 (defun play ((arg0 symbol) (arg1 symbol))
   "Set up the game engine for playing."
+  (local-vars (initial-point string))
   (kmemopen global "level-boot")
   (when *kernel-boot-level*
     (start-debug "using *kernel-boot-level*: ~A~%" *kernel-boot-level*)
@@ -2166,8 +2190,24 @@ into 7 sections, which might explain the weird sizes in the center.
     (kmemclose)
     (return 0)
     )
+  ;; Resolve a launcher checkpoint against this build's continue table. The game
+  ;; will populate the surrounding levels and sound banks from the point itself.
+  (when (and *rejak-debug-checkpoint*
+             (not (and *debug-segment* (get-continue-by-name *game-info* *rejak-debug-checkpoint*))))
+    (format #t "Unknown ReJak checkpoint ~S~%" *rejak-debug-checkpoint*)
+    (set! *rejak-debug-checkpoint* #f))
+  (set! initial-point (if *rejak-debug-checkpoint* *rejak-debug-checkpoint* (rejak-mission-start)))
   (let* ((v1-3 *kernel-boot-message*)
          (s5-0 (cond
+                 (initial-point
+                   ;; Boot preloads just one package. Honor the checkpoint's
+                   ;; display order so shared code is ready before dependent
+                   ;; scenery (sewers, garage) or actors (stadium races).
+                   ;; Special, non-display packages cannot be the boot scene.
+                   (let ((point (get-continue-by-name *game-info* initial-point)))
+                     (if (and (-> point want 0 name) (= (-> point want 0 display?) 'display))
+                         (-> point want 0 name)
+                         (-> point level))))
                  ((or (= v1-3 'demo) (= v1-3 'demo-shared))
                   'demo
                   )
@@ -2243,7 +2283,7 @@ into 7 sections, which might explain the weird sizes in the center.
   (start-debug "PLAY: starting dproc~%")
   (on #t)
   (if arg1
-      (initialize! *game-info* 'game (the-as game-save #f) (the-as string #f))
+      (initialize! *game-info* 'game (the-as game-save #f) initial-point)
       )
   (kmemclose)
   (kmemclose)
@@ -2771,7 +2811,9 @@ into 7 sections, which might explain the weird sizes in the center.
         )
       )
     )
-  (when (= *cheat-mode* 'debug)
+  ;; Adjacent city districts can have the active camera outside their BSP.
+  ;; Keep this continuous diagnostic in the ordinary developer session.
+  (when (and (= *cheat-mode* 'debug) (not *rejak-debug-checkpoint*))
     (dotimes (s5-3 (-> this length))
       (let ((v1-96 (-> this level s5-3)))
         (when (= (-> v1-96 status) 'active)

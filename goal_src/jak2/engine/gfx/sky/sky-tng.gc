@@ -141,6 +141,8 @@ vf31: cam 0 (premultiplied by hmge)
   (none)
   )
 
+(define-extern rejak-sync-sky (function vector vector vector int uint int none))
+
 (defmethod update-time-and-speed ((this sky-work) (arg0 float) (arg1 float))
   "Update based on the given time. Time is used to place suns/moon at the right spot, speed is used to scroll clouds."
   (if (and (level-get-target-inside *level*) (= (-> (level-get-target-inside *level*) info taskname) 'nest))
@@ -149,6 +151,13 @@ vf31: cam 0 (premultiplied by hmge)
   (sky-make-sun-data this 0 arg0)
   (sky-make-sun-data this 1 arg0)
   (sky-make-moon-data this arg0)
+  (when *rejak-jak2-reimagined*
+    (rejak-sync-sky (-> this upload-data sun 0 pos)
+                    (-> this upload-data sun 1 pos)
+                    (-> this upload-data moon pos)
+                    (the int (* arg0 4096.0))
+                    (the-as uint (-> *display* game-clock frame-counter))
+                    (the int (* *rejak-effective-rain* 4096.0))))
   (+! (-> this off-s) (the int (* -8.0 arg1)))
   (+! (-> this off-t) (the int (* 2.0 arg1)))
   (set! (-> this time) arg0)

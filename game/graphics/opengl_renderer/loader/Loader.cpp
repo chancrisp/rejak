@@ -10,6 +10,7 @@
 #include "common/util/compress.h"
 
 #include "game/external/rejak_debug.h"
+#include "game/external/rejak_journey.h"
 #include "game/graphics/opengl_renderer/loader/LoaderStages.h"
 #include "game/graphics/opengl_renderer/loader/PromptArt.h"
 
@@ -330,6 +331,9 @@ void Loader::loader_thread() {
       auto result = std::make_unique<tfrag3::Level>();
       Serializer ser(decomp_data.data(), decomp_data.size());
       result->serialize(ser);
+      if (rejak::journey::active()) {
+        rejak::journey::load_scenery(lev, *result);
+      }
       double import_time = import_timer.getSeconds();
       prof().end_event();
 

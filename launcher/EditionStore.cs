@@ -7,7 +7,58 @@ using System.Text.Json;
 
 namespace ReJak.Launcher;
 
-public enum Edition { Faithful, Reimagined }
+public enum Edition { Faithful, Reimagined, Jak2, Jak3, Jak2Reimagined }
+
+internal enum SeedChapter { Sandover, SunTree, RainTree, SunChamber, RainChamber }
+
+internal readonly record struct SeedProgress(int Sun, int Rain)
+{
+    public bool Available(SeedChapter chapter) => chapter switch
+    {
+        SeedChapter.Sandover => true,
+        SeedChapter.SunTree => Sun >= 1,
+        SeedChapter.RainTree => Rain >= 1,
+        SeedChapter.SunChamber => Sun >= 2,
+        SeedChapter.RainChamber => Rain >= 2,
+        _ => false
+    };
+
+    public bool Finished(SeedChapter chapter) => chapter switch
+    {
+        SeedChapter.Sandover => Sun > 0 || Rain > 0,
+        SeedChapter.SunTree => Sun >= 2,
+        SeedChapter.RainTree => Rain >= 2,
+        SeedChapter.SunChamber => Sun >= 3,
+        SeedChapter.RainChamber => Rain >= 3,
+        _ => false
+    };
+
+    public SeedChapter Resume => (Sun, Rain) switch
+    {
+        (2, _) => SeedChapter.SunChamber,
+        (_, 2) => SeedChapter.RainChamber,
+        (1, _) => SeedChapter.SunTree,
+        (_, 1) => SeedChapter.RainTree,
+        _ => SeedChapter.Sandover
+    };
+}
+
+internal static class EditionNames
+{
+    public static GameTitle Game(this Edition edition) => edition switch
+    {
+        Edition.Jak2 or Edition.Jak2Reimagined => GameTitle.Jak2,
+        Edition.Jak3 => GameTitle.Jak3,
+        _ => GameTitle.Jak1,
+    };
+
+    public static string Label(this Edition edition) => edition switch
+    {
+        Edition.Faithful or Edition.Reimagined => edition.ToString(),
+        Edition.Jak2Reimagined => "Jak II Reimagined",
+        _ => edition.Game().Label(),
+    };
+}
 
 public sealed record EditionSettings(
     int Fps, int Msaa, float Deadzone, bool Subtitles, bool InvertCameraX, bool VSync,
@@ -16,6 +67,8 @@ public sealed record EditionSettings(
 {
     public const int Ps2Saturation = 75;
     public const float MouseXSpeed = 15, MouseYSpeed = 10;
+    public bool SwapTriggers { get; init; } // The in-game R1/R2 setting also affects mapped controls.
+    public bool ExtraCheckpoints { get; init; }
 }
 
 /// <summary>
@@ -27,10 +80,17 @@ public sealed record EditionSettings(
 public sealed class EditionStore(Installation installation)
 {
     public EditionStore(string root) : this(Installation.Checkout(root)) { }
+    internal const string Jak2ReimaginedFlag = "--jak2-reimagined";
 
     // High half of PC_KERNEL_VERSION (1.10) in goal_src/jak1/pc/pckernel-impl.gc. The game discards
     // a settings file whose major or minor version differs.
-    private const ulong SettingsVersion = 0x1000A;
+    private static ulong SettingsVersion(GameTitle title) => title switch
+    {
+        GameTitle.Jak1 => 0x1000A00040000,
+        GameTitle.Jak2 => 0x200000000,
+        GameTitle.Jak3 => 0x300000000,
+        _ => throw new ArgumentOutOfRangeException(nameof(title)),
+    };
 
     // The data needed to start, under the project folder.
     private static readonly string[] GameData =
@@ -54,18 +114,50 @@ public sealed class EditionStore(Installation installation)
         "game/graphics/opengl_renderer/shaders/collision.frag",
     ];
 
+    private static readonly string[] Jak2Data =
+    [
+        "out/jak2/iso/KERNEL.CGO", "out/jak2/iso/GAME.CGO", "out/jak2/iso/TITLE.DGO",
+        "out/jak2/iso/INTROCST.DGO", "out/jak2/iso/PRI.DGO", "out/jak2/iso/CWI.DGO",
+        "out/jak2/iso/VAGDIR.AYB", "out/jak2/iso/VAGWAD.ENG",
+        "out/jak2/fr3/GAME.fr3", "out/jak2/fr3/title.fr3", "out/jak2/fr3/introcst.fr3",
+        "out/jak2/fr3/prison.fr3", "out/jak2/fr3/forexita.fr3", "out/jak2/fr3/ctywide.fr3",
+        "game/graphics/opengl_renderer/shaders/collision.frag",
+    ];
+
+    private static readonly string[] Jak3Data =
+    [
+        "out/jak3/iso/KERNEL.CGO", "out/jak3/iso/GAME.CGO", "out/jak3/iso/TITLE.DGO",
+        "out/jak3/iso/INTROCST.DGO", "out/jak3/iso/WIN.DGO", "out/jak3/iso/WCA.DGO",
+        "out/jak3/iso/VAGDIR.AYB", "out/jak3/iso/VAGWAD.ENG", "out/jak3/iso/VAGWAD.INT", "out/jak3/iso/0COMMON.TXT",
+        "out/jak3/fr3/GAME.fr3", "out/jak3/fr3/title.fr3", "out/jak3/fr3/wasintro.fr3",
+        "out/jak3/fr3/wascitya.fr3", "game/graphics/opengl_renderer/shaders/collision.frag",
+    ];
+
+    private static string[] RequiredFiles(GameTitle title) => title switch
+    {
+        GameTitle.Jak1 => GameData, GameTitle.Jak2 => Jak2Data, GameTitle.Jak3 => Jak3Data,
+        _ => throw new ArgumentOutOfRangeException(nameof(title)),
+    };
+
     private readonly string _root = installation.Project;
 
     /// <summary>True when a finished import left everything the game needs to start.</summary>
-    public static bool HasGameData(string project) => GameData.All(file => HasContent(Path.GetFullPath(file, project)));
+    public static bool HasGameData(string project, GameTitle title = GameTitle.Jak1) =>
+        RequiredFiles(title).All(file => HasContent(Path.GetFullPath(file, project)));
 
     /// <summary>A profile folder, and the values its missing settings keys stand for.</summary>
-    private sealed record Profile(string Name, string Folder, EditionSettings Defaults, bool EngineDefaults, bool Strict = false);
+    private sealed record Profile(string Name, string Folder, EditionSettings Defaults, bool EngineDefaults,
+                                  bool Strict = false, GameTitle Game = GameTitle.Jak1, bool Jak2Enhanced = false);
 
     private Profile ProfileOf(Edition edition) =>
-        new(edition.ToString(), ProfilePath(edition), Defaults(edition), edition == Edition.Faithful);
+        new(edition.Label(), ProfilePath(edition), Defaults(edition),
+            EngineDefaults: edition != Edition.Reimagined, Game: edition.Game(),
+            Jak2Enhanced: edition == Edition.Jak2Reimagined);
 
     public string DebugProfilePath => Path.Combine(_root, ".rejak-debug");
+    public string Jak2DebugProfilePath => Path.Combine(_root, ".rejak-jak2-debug");
+
+    public string Jak3DebugProfilePath => Path.Combine(_root, ".rejak-jak3-debug");
 
     // Strict because this profile must never reach a player's saves, even through a link the player made.
     private Profile DebugProfile =>
@@ -75,25 +167,62 @@ public sealed class EditionStore(Installation installation)
     {
         Edition.Faithful => ".rejak-player",
         Edition.Reimagined => ".rejak-reimagined",
+        Edition.Jak2 => ".rejak-jak2-player",
+        Edition.Jak2Reimagined => ".rejak-jak2-reimagined",
+        Edition.Jak3 => ".rejak-jak3-player",
         _ => throw new ArgumentException("Unknown edition."),
     });
 
-    public EditionSettings Read(Edition edition) => Read(ProfileOf(edition));
+    public EditionSettings Read(Edition edition) => Guard(() =>
+    {
+        var profile = ProfileOf(edition);
+        var settings = Read(profile);
+        return settings with { ExtraCheckpoints = ExtraRetries(profile, out _) };
+    });
+
+    // The game rewrites pc-settings.gc on exit. Store the opt-in beside it,
+    // so an older runtime cannot silently discard it or modify a save slot.
+    private const string RetryFile = "rejak-checkpoints.txt";
+    private static bool ExtraRetries(Profile profile, out byte[]? original)
+    {
+        original = null;
+        if (profile.Game != GameTitle.Jak2 || profile.Strict) return false;
+        var path = SettingsFile(profile, RetryFile);
+        if (!Exists(path)) return false;
+        if (new FileInfo(path).Length <= 32)
+        {
+            original = File.ReadAllBytes(path);
+            var value = Encoding.UTF8.GetString(original).Trim();
+            if (value is "on" or "off") return value == "on";
+        }
+        throw new InvalidDataException($"Check {path}. Set the value to on or off.");
+    }
 
     private EditionSettings Read(Profile profile) => Guard(() =>
     {
         CheckProfile(profile);
         var path = SettingsFile(profile, "pc-settings.gc");
         var defaults = profile.Defaults;
-        if (Exists(path)) return Document.Parse(path, File.ReadAllBytes(path)).Read(defaults);
+        if (Exists(path)) return Document.Parse(path, File.ReadAllBytes(path), profile.Game).Read(defaults);
         // Only seed the high-rate preset for a new profile. Missing keys in
         // existing Faithful files must keep their engine defaults.
+        if (profile.Jak2Enhanced)
+            return defaults with { Fps = 120, Msaa = 4, Deadzone = .18f, VSync = false, InvertCameraX = false };
         return profile.EngineDefaults
             ? defaults with { Fps = 120, VSync = false, InvertCameraX = false }
             : defaults;
     });
 
-    public void Save(Edition edition, EditionSettings settings) => Save(ProfileOf(edition), settings);
+    public void Save(Edition edition, EditionSettings settings) => Guard(() =>
+    {
+        var profile = ProfileOf(edition);
+        CheckProfile(profile);
+        var current = ExtraRetries(profile,out var original);
+        Save(profile,settings);
+        if (profile.Game == GameTitle.Jak2 && current != settings.ExtraCheckpoints)
+            WriteFile(SettingsFile(profile, RetryFile), Encoding.UTF8.GetBytes(settings.ExtraCheckpoints ? "on\n" : "off\n"), original);
+        return true;
+    });
 
     private void Save(Profile profile, EditionSettings settings) => Guard(() =>
     {
@@ -102,11 +231,11 @@ public sealed class EditionStore(Installation installation)
         var path = SettingsFile(profile, "pc-settings.gc");
         if (!Exists(path))
         {
-            WriteFile(path, NewSettingsFile(settings), null);
+            WriteFile(path, NewSettingsFile(settings, profile.Game), null);
             return true;
         }
         var original = File.ReadAllBytes(path);
-        var document = Document.Parse(path, original);
+        var document = Document.Parse(path, original, profile.Game);
         document.Read(profile.Defaults); // Refuse to edit a file we cannot fully interpret.
         var updated = document.Update(settings);
         if (!updated.AsSpan().SequenceEqual(original))
@@ -115,13 +244,16 @@ public sealed class EditionStore(Installation installation)
     });
 
     /// <summary>The keys and buttons saved for an edition, or the defaults for a new one.</summary>
-    public Controls ReadControls(Edition edition) => Guard(() =>
+    public Controls ReadControls(Edition edition) => ReadControls(ProfileOf(edition));
+    internal Controls ReadTrialControls() => ReadControls(Jak2DebugProfile(reimagined: true));
+
+    private Controls ReadControls(Profile profile) => Guard(() =>
     {
-        var profile = ProfileOf(edition);
         var settings = Read(profile);
         var path = SettingsFile(profile, "input-settings.json");
         CheckJson(path);
-        try { return new Controls(Exists(path) ? File.ReadAllText(path) : null, modernCamera: !settings.InvertCameraX); }
+        try { return new Controls(Exists(path) ? File.ReadAllText(path) : null, modernCamera: !settings.InvertCameraX,
+                                  title: profile.Game, swapTriggers: settings.SwapTriggers); }
         catch (FormatException e) { throw new InvalidDataException(DamagedFile + path, e); }
     });
 
@@ -136,11 +268,89 @@ public sealed class EditionStore(Installation installation)
         return true;
     });
 
+    // Opt in per launch. Each runtime consumes its own switches.
     public ProcessStartInfo Prepare(Edition edition) =>
-        // Opt in per launch. No system-wide or persistent game settings change.
-        edition == Edition.Reimagined
-            ? Prepare(ProfileOf(edition), ["--reimagined-terrain"], [], ["-boot", "-fakeiso", "-reimagined"])
-            : Prepare(ProfileOf(edition), [], [], ["-boot", "-fakeiso"]);
+        Prepare(ProfileOf(edition), EditionFlags(edition), [], BootArgs(edition));
+
+    private Profile SeedProfile(Edition edition) =>
+        new("The Last Seed", Path.Combine(_root, ".rejak-journey"), Defaults(edition),
+            EngineDefaults: false, Strict: true, Game: edition.Game());
+
+    // The native runtime writes one immutable marker per chapter. An orphaned
+    // key cannot unlock the chamber if the first chapter is missing.
+    internal SeedProgress ReadSeedProgress() => Guard(() =>
+    {
+        var profile = SeedProfile(Edition.Faithful);
+        CheckProfile(profile);
+        int Completed(string path, int number)
+        {
+            for (var i = 1; i <= 3; ++i)
+            {
+                var file = Path.Combine(profile.Folder, $"{path}-{i}.seed");
+                if (!Exists(file)) return i - 1;
+                var expected = Encoding.ASCII.GetBytes(FormattableString.Invariant($"rejak-seed 1 {i} {number}\n"));
+                if (new FileInfo(file).Length != expected.Length ||
+                    !File.ReadAllBytes(file).AsSpan().SequenceEqual(expected))
+                    throw new InvalidDataException($"The Last Seed could not read {file}. Restore the original progress file and try again.");
+            }
+            return 3;
+        }
+
+        return new SeedProgress(Completed("sun", 1), Completed("rain", 2));
+    });
+
+    internal ProcessStartInfo PrepareSeed(SeedChapter chapter, Edition selected)
+    {
+        var (edition, id) = chapter switch
+        {
+            SeedChapter.Sandover => (Edition.Faithful, "sandover"),
+            SeedChapter.SunTree => (Edition.Jak2, "dead-town-sun"),
+            SeedChapter.RainTree => (Edition.Jak2, "dead-town-rain"),
+            SeedChapter.SunChamber => (Edition.Jak3, "temple-sun"),
+            SeedChapter.RainChamber => (Edition.Jak3, "temple-rain"),
+            _ => throw new ArgumentException("Unknown chapter.")
+        };
+        if (!ReadSeedProgress().Available(chapter))
+            throw new InvalidOperationException("Finish the previous chapter on this path first.");
+        var title = edition.Game();
+        string[] levelFiles = title switch
+        {
+            GameTitle.Jak2 => ["iso/RUI.DGO", "iso/SAG.DGO", "fr3/ruins.fr3", "fr3/sagehut.fr3"],
+            GameTitle.Jak3 => ["iso/WASALL.DGO", "iso/TEMX.DGO", "iso/TEMA.DGO", "fr3/templex.fr3", "fr3/templea.fr3"],
+            _ => ["iso/VI1.DGO", "fr3/village1.fr3"]
+        };
+        if (levelFiles.Any(file => !HasContent(Path.Combine(_root, "out", title.Id(), file))))
+            throw new FileNotFoundException($"Open {title.Label()} and finish disc setup to play this chapter.");
+        // The route owns its scenery, while input and display choices follow
+        // the matching game. No Reimagined, checkpoint or debug launch flags.
+        var source = selected.Game() == title ? selected : edition;
+        var profile = SeedProfile(edition) with { Defaults = Read(source) with { ExtraCheckpoints = false } };
+        return Prepare(profile, [], ["--rejak-journey", id], ["-boot", "-fakeiso"], source);
+    }
+
+    public ProcessStartInfo PrepareReplay(Edition edition, string mission)
+    {
+        if (string.IsNullOrEmpty(mission) || mission.Length > 63 ||
+            mission.Any(c => c is not (>= 'a' and <= 'z' or >= '0' and <= '9' or '-')))
+            throw new ArgumentException("Unknown mission.");
+        var title = edition.Game();
+        var preferences = Read(edition);
+        var practice = new Profile(title.Label() + " replays", Path.Combine(_root,$".rejak-{title.Id()}-replays"),
+            preferences, EngineDefaults:false, Strict:true, Game:title);
+        List<string> flags = ["--rejak-replay",mission];
+        if (preferences.ExtraCheckpoints) flags.Add("--rejak-checkpoints");
+        return Prepare(practice, EditionFlags(edition), flags.ToArray(), BootArgs(edition), edition);
+    }
+
+    private static string[] EditionFlags(Edition edition) => edition switch
+    {
+        Edition.Reimagined => ["--reimagined-terrain"],
+        Edition.Jak2Reimagined => [Jak2ReimaginedFlag],
+        _ => []
+    };
+
+    private static string[] BootArgs(Edition edition) => edition == Edition.Reimagined
+        ? ["-boot", "-fakeiso", "-reimagined"] : ["-boot", "-fakeiso"];
 
     /// <summary>Starts at one campaign checkpoint with the game's debug tools, in a profile of its own.</summary>
     public ProcessStartInfo PrepareDebug(string checkpoint)
@@ -150,34 +360,86 @@ public sealed class EditionStore(Installation installation)
         return Prepare(DebugProfile, [], ["--rejak-debug", checkpoint], ["-boot", "-debug", "-fakeiso"]);
     }
 
-    private ProcessStartInfo Prepare(Profile profile, string[] first, string[] last, string[] game) => Guard(() =>
+    private Profile Jak2DebugProfile(bool reimagined) =>
+        new("Jak II Debug Mode", Jak2DebugProfilePath, Defaults(Edition.Jak2),
+            EngineDefaults: true, Strict: true, Game: GameTitle.Jak2, Jak2Enhanced: reimagined);
+
+    public ProcessStartInfo PrepareJak2Debug(string checkpoint, bool reimagined = false, bool trial = false)
+    {
+        if (!Jak2Checkpoints.Contains(checkpoint))
+            throw new ArgumentException("Unknown Jak II debug checkpoint.");
+        if (trial && (!reimagined || !Jak2Checkpoints.TimeTrials.Spots.Any(spot => spot.Id == checkpoint)))
+            throw new ArgumentException("Choose a Jak II Reimagined time trial.");
+        var debug = Jak2DebugProfile(reimagined);
+        string[] flags = trial ? ["--rejak-debug", checkpoint, "--rejak-trial"] : ["--rejak-debug", checkpoint];
+        return Prepare(debug, reimagined ? [Jak2ReimaginedFlag] : [], flags, ["-boot", "-debug", "-fakeiso"]);
+    }
+
+    public ProcessStartInfo PrepareJak3Debug(string checkpoint)
+    {
+        if (!Jak3Checkpoints.Contains(checkpoint))
+            throw new ArgumentException("Unknown Jak 3 debug checkpoint.");
+        var debug = new Profile("Jak 3 Debug Mode", Jak3DebugProfilePath, Defaults(Edition.Jak3),
+                                EngineDefaults: true, Strict: true, Game: GameTitle.Jak3);
+        return Prepare(debug, [], ["--rejak-debug", checkpoint], ["-boot", "-debug", "-fakeiso"]);
+    }
+
+    private ProcessStartInfo Prepare(Profile profile, string[] first, string[] last, string[] game,
+                                     Edition? useControlsFrom = null) => Guard(() =>
     {
         // Every check runs before the first write.
-        var missing = installation.Programs.Concat(GameData.Select(FromRoot)).Where(file => !HasContent(file))
+        if (profile.Game == GameTitle.Jak3 && installation.Jak3BuildIncomplete)
+            throw new IOException("Jak 3 setup did not finish. Choose Play to rebuild from your saved disc.");
+        var program = installation.GameProgram(profile.Game);
+        var bin = Path.GetDirectoryName(program)!;
+        var programs = program != installation.Game
+            ? installation.Programs.Select(file => Path.Combine(bin, Path.GetFileName(file)))
+            : installation.Programs;
+        var missing = programs.Concat(RequiredFiles(profile.Game).Select(FromRoot)).Where(file => !HasContent(file))
             .Select(file => Path.GetRelativePath(installation.Home, file).Replace('\\', '/')).ToArray();
         if (missing.Length > 0)
         {
             var more = missing.Length > 3 ? $"\nand {missing.Length - 3} more" : "";
             throw new FileNotFoundException(
                 $"Missing or empty game files:\n{string.Join('\n', missing.Take(3))}{more}\n" +
-                (installation.IsDownload
+                (profile.Game != GameTitle.Jak1 ? $"Build the game and import your {profile.Game.Label()} disc, then try again."
+                : installation.IsDownload
                     ? "Unzip the ReJak download again, then restart ReJak."
                     : "Build the Release game and extract the Jak 1 data, then try again."));
         }
 
         var settings = Read(profile);
+        if (ExtraRetries(profile, out _)) last = [.. last, "--rejak-checkpoints"];
         var input = SettingsFile(profile, "input-settings.json");
         CheckJson(input);
         CheckJson(SettingsFile(profile, "display-settings.json"));
+
+        // A practice session follows the selected edition on each launch.
+        // Only the isolated profile receives writes, even on a later retry.
+        byte[]? controls = null;
+        if (useControlsFrom is { } source)
+        {
+            if (!profile.Strict || source.Game() != profile.Game)
+                throw new InvalidOperationException("Replays require a separate profile.");
+            settings = profile.Defaults;
+            var bindings = SettingsFile(ProfileOf(source), "input-settings.json");
+            CheckJson(bindings);
+            if (Exists(bindings)) controls = File.ReadAllBytes(bindings);
+        }
 
         // An existing Faithful file is left as it is: its missing keys already mean the engine
         // defaults. The preview's defaults differ, so they have to be written out.
         if (!profile.EngineDefaults || !Exists(SettingsFile(profile, "pc-settings.gc")))
             Save(profile, settings);
-        if (!Exists(input))
-            WriteFile(input, "{\n  \"keyboard_enabled\": true\n}\n"u8.ToArray(), null);
+        if (useControlsFrom.HasValue || !Exists(input))
+        {
+            var original = Exists(input) ? File.ReadAllBytes(input) : null;
+            var updated = controls ?? "{\n  \"keyboard_enabled\": true\n}\n"u8.ToArray();
+            if (original is null || !original.AsSpan().SequenceEqual(updated))
+                WriteFile(input, updated, original);
+        }
 
-        var start = new ProcessStartInfo(installation.Game)
+        var start = new ProcessStartInfo(program)
         {
             WorkingDirectory = _root,
             UseShellExecute = false,
@@ -185,7 +447,7 @@ public sealed class EditionStore(Installation installation)
         };
         string[] arguments =
         [
-            .. first, "--game", "jak1", "--proj-path", _root, "--config-path", profile.Folder, .. last, "--", .. game,
+            .. first, "--game", profile.Game.Id(), "--proj-path", _root, "--config-path", profile.Folder, .. last, "--", .. game,
         ];
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
@@ -193,7 +455,7 @@ public sealed class EditionStore(Installation installation)
     });
 
     // Faithful matches the engine's own defaults (reset-* in pckernel-h.gc and pckernel-impl.gc).
-    private static EditionSettings Defaults(Edition edition) => edition == Edition.Faithful
+    private static EditionSettings Defaults(Edition edition) => edition != Edition.Reimagined
         ? new(60, 1, 0.3f, false, true, true)
         : new(150, 4, 0.18f, false, false, false);
 
@@ -213,7 +475,7 @@ public sealed class EditionStore(Installation installation)
         : !float.IsFinite(settings.MouseX) || !float.IsFinite(settings.MouseY) ? "Mouse speed must be a number."
         : null;
 
-    private static (string Key, string Value)[] Entries(EditionSettings settings) =>
+    private static (string Key, string Value)[] Entries(EditionSettings settings, GameTitle game = GameTitle.Jak1) =>
     [
         ("fps", settings.Fps.ToString(CultureInfo.InvariantCulture)),
         ("msaa", settings.Msaa.ToString(CultureInfo.InvariantCulture)),
@@ -221,7 +483,7 @@ public sealed class EditionStore(Installation installation)
         ("vsync", Symbol(settings.VSync)),
         ("stick-deadzone", settings.Deadzone.ToString("F4", CultureInfo.InvariantCulture)),
         ("third-camera-h-inverted?", Symbol(settings.InvertCameraX)),
-        ("subtitles?", Symbol(settings.Subtitles)),
+        (game != GameTitle.Jak1 ? "memcard-subtitles?" : "subtitles?", Symbol(settings.Subtitles)),
         ("camera-distance", settings.CameraDistance.ToString(CultureInfo.InvariantCulture)),
         ("smooth-movement?", Symbol(settings.SmoothMovement)),
         ("mouse-enabled?", Symbol(settings.Mouse)),
@@ -246,11 +508,11 @@ public sealed class EditionStore(Installation installation)
     };
 
     // fps comes first because loading it can turn vsync off. Resolution is left for the game to pick.
-    private static byte[] NewSettingsFile(EditionSettings settings) => Encoding.Latin1.GetBytes(
-        "(settings #x1000A00040000\n" +
-        string.Concat(Entries(settings).Where(entry => !Omit(entry.Key, settings) && !MouseDefaults.Contains(entry))
+    private static byte[] NewSettingsFile(EditionSettings settings, GameTitle game) => Encoding.Latin1.GetBytes(
+        $"(settings #x{SettingsVersion(game):X}\n" +
+        string.Concat(Entries(settings, game).Where(entry => !Omit(entry.Key, settings) && !MouseDefaults.Contains(entry))
             .Select(entry => $"  ({entry.Key} {entry.Value})\n")) +
-        "  (discord-rpc? #f)\n  )\n");
+        $"  (discord-rpc? {Symbol(game == GameTitle.Jak1)})\n  )\n");
 
     private string FromRoot(string relative) => Path.GetFullPath(relative, _root);
 
@@ -261,18 +523,18 @@ public sealed class EditionStore(Installation installation)
     }
 
     private static string SettingsFile(Profile profile, string name) =>
-        Path.Combine(profile.Folder, "OpenGOAL", "jak1", "settings", name);
+        Path.Combine(profile.Folder, "OpenGOAL", profile.Game.Id(), "settings", name);
 
     private void CheckProfile(Profile owner)
     {
         if (!Directory.Exists(_root))
             throw new DirectoryNotFoundException($"The ReJak folder was not found: {_root}");
         var profile = owner.Folder;
-        var game = Path.Combine(profile, "OpenGOAL", "jak1");
+        var game = Path.Combine(profile, "OpenGOAL", owner.Game.Id());
         foreach (var folder in new[]
                  {
                      profile, Path.Combine(profile, "OpenGOAL"), game, Path.Combine(game, "settings"),
-                     Path.Combine(game, "saves"),
+                     Path.Combine(game, "saves"), Path.Combine(game, "trophies"),
                  })
         {
             if (File.Exists(folder))
@@ -420,11 +682,14 @@ public sealed class EditionStore(Installation installation)
         private int _versionEnd;
         private int _lastEntryEnd;
 
-        private Document(string path, byte[] bytes) => (_path, _text) = (path, Encoding.Latin1.GetString(bytes));
+        private readonly GameTitle _game;
 
-        public static Document Parse(string path, byte[] bytes)
+        private Document(string path, byte[] bytes, GameTitle game) =>
+            (_path, _text, _game) = (path, Encoding.Latin1.GetString(bytes), game);
+
+        public static Document Parse(string path, byte[] bytes, GameTitle game)
         {
-            var document = new Document(path, bytes);
+            var document = new Document(path, bytes, game);
             document.Parse();
             return document;
         }
@@ -440,7 +705,7 @@ public sealed class EditionStore(Installation installation)
             if (!version.StartsWith("#x", StringComparison.OrdinalIgnoreCase) ||
                 !ulong.TryParse(version.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var number))
                 throw Damaged();
-            if (number >> 32 != SettingsVersion)
+            if (number >> 32 != SettingsVersion(_game) >> 32)
                 throw new InvalidDataException(
                     $"These settings are from a different game version. Rename the file to start with new settings: {_path}");
             _versionEnd = _lastEntryEnd = _position;
@@ -478,7 +743,7 @@ public sealed class EditionStore(Installation installation)
                 Value("fps", defaults.Fps, Integer),
                 Value("msaa", defaults.Msaa, Integer),
                 Value("stick-deadzone", defaults.Deadzone, Number),
-                Value("subtitles?", defaults.Subtitles, Boolean),
+                Value(_game != GameTitle.Jak1 ? "memcard-subtitles?" : "subtitles?", defaults.Subtitles, Boolean),
                 Value("third-camera-h-inverted?", defaults.InvertCameraX, Boolean),
                 Value("vsync", defaults.VSync, Boolean),
                 Value("smooth-movement?", defaults.SmoothMovement, Boolean),
@@ -489,7 +754,10 @@ public sealed class EditionStore(Installation installation)
                 // Its sign once made up for Camera X. The game now ignores it.
                 // An early build also saved 0, which stops the mouse, so that counts as the default.
                 Math.Abs(Value("mouse-xsens", defaults.MouseX, SignedNumber)) is >= 1 and var speed ? speed : defaults.MouseX,
-                Value("mouse-ysens", defaults.MouseY, SignedNumber));
+                Value("mouse-ysens", defaults.MouseY, SignedNumber))
+            {
+                SwapTriggers = _game != GameTitle.Jak1 && Value("controller-swap-r1-r2?", false, Boolean),
+            };
             return Problem(settings) is { } problem
                 ? throw new InvalidDataException($"{problem} Correct this file, then try again: {_path}")
                 : settings;
@@ -498,8 +766,8 @@ public sealed class EditionStore(Installation installation)
         public byte[] Update(EditionSettings settings)
         {
             var current = Read(settings); // Missing keys read as the new value and are added below.
-            var values = Entries(settings);
-            var old = Entries(current);
+            var values = Entries(settings, _game);
+            var old = Entries(current, _game);
             var newline = _text.Contains("\r\n") ? "\r\n" : "\n";
             var edits = new List<(int Start, int End, string Text)>();
 

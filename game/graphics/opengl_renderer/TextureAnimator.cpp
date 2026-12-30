@@ -229,11 +229,17 @@ const tfrag3::IndexTexture* itex_by_name(const tfrag3::Level* level,
 const tfrag3::Texture* tex_by_name(const tfrag3::Level* level, const std::string& name) {
   const tfrag3::Texture* ret = nullptr;
   for (const auto& t : level->textures) {
-    if (t.debug_name == name) {
-      if (ret) {
-        lg::error("Multiple textures named {}", name);
-        ASSERT(ret->data == t.data);
-      }
+    if (t.debug_name != name) {
+      continue;
+    }
+    // Older GAME.fr3 files can contain a private copy for each merc draw
+    // alongside the shared texture. An alias is safe only for identical images.
+    if (ret && (ret->w != t.w || ret->h != t.h || ret->data != t.data)) {
+      lg::error("Conflicting textures named {} in pages {} and {}", name, ret->debug_tpage_name,
+                t.debug_tpage_name);
+      ASSERT_NOT_REACHED();
+    }
+    if (!ret || (t.load_to_pool && !ret->load_to_pool)) {
       ret = &t;
     }
   }

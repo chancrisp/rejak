@@ -6,6 +6,7 @@
 
 #include "game/graphics/gfx.h"
 #include "game/graphics/opengl_renderer/BucketRenderer.h"
+#include "game/graphics/opengl_renderer/background/TFragmentMaterials.h"
 #include "game/graphics/opengl_renderer/background/background_common.h"
 #include "game/graphics/pipelines/opengl.h"
 
@@ -169,6 +170,7 @@ class Tie3 : public BucketRenderer {
   } m_uniforms;
 
   EtieUniforms m_etie_uniforms, m_etie_base_uniforms;
+  Jak2Materials m_jak2_materials;
   const std::vector<GLuint>* m_anim_slot_array;
   static_assert(sizeof(WindWork) == 84 * 16);
 };

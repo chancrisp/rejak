@@ -2157,6 +2157,9 @@
           )
       )
     )
+  ;; Award missed milestones only after loading the complete task and pickup records.
+  (rejak-check-missions this)
+  (rejak-check-collectibles this)
   (label cfg-257)
   arg0
   )

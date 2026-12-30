@@ -63,6 +63,7 @@ int scePadRead(int port, int /*slot*/, u8* rdata) {
   auto cpad = (CPadInfo*)(rdata);
 
   cpad->valid = 0;  // success
+  cpad->dummy[1] = 0;
 
   cpad->status = 0x70 /* (dualshock2) */ | (20 / 2); /* (dualshock2 data size) */
 
@@ -88,10 +89,12 @@ int scePadRead(int port, int /*slot*/, u8* rdata) {
       cpad->button0 |= pad_data->button_data.at(i) << i;
     }
 
-    // Jak 1's pad.gc reads these. The original hardware left them unused.
+    // The PC menus read these separately from the user's gameplay bindings.
     const auto& confirm = pad_data->menu_confirm;
     const auto& back = pad_data->menu_back;
     cpad->dummy[0] = (confirm.held ? 1 : 0) | (back.held ? 2 : 0);
+    // Jak 3 consumes these only in a player's vehicle input handler.
+    cpad->dummy[1] = pad_data->keyboard_move_y < 0 ? 1 : pad_data->keyboard_move_y > 0 ? 2 : 0;
     cpad->dummy[2] = confirm.buttons & 0xff;
     cpad->dummy[3] = confirm.buttons >> 8;
     cpad->dummy[4] = back.buttons & 0xff;

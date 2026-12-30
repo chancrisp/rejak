@@ -6,6 +6,7 @@
 #include "common/util/simd_util.h"
 
 #include "game/graphics/opengl_renderer/BucketRenderer.h"
+#include "game/graphics/opengl_renderer/Jak2Lighting.h"
 #include "game/graphics/pipelines/opengl.h"
 
 DoubleDraw setup_opengl_from_draw_mode(DrawMode mode, u32 tex_unit, bool mipmap) {
@@ -241,6 +242,9 @@ void first_tfrag_draw_setup(const GoalBackgroundCameraData& settings,
 
   auto newcam =
       make_new_cam_mat(settings.rot, settings.perspective, settings.fog.x(), settings.hvdf_off.z());
+  if (render_state->jak2_lighting) {
+    render_state->jak2_lighting->set_view(newcam, settings.trans);
+  }
   if (render_state->version == GameVersion::JakX) {
     // split screen viewports aren't centered on the screen
     const float x_offset = (settings.hvdf_off.x() - 2048.f) / 256.f;

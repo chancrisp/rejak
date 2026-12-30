@@ -4,6 +4,10 @@ out vec4 color;
 in vec4 vtx_color;
 in vec2 vtx_st;
 in float fog;
+#ifdef REJAK_JAK2_REIMAGINED
+in vec3 facing_normal;
+in vec3 view_vector;
+#endif
 
 uniform sampler2D tex_T0;
 
@@ -47,5 +51,20 @@ void main() {
     discard;
   }
 
-   color.xyz = mix(color.xyz, fog_color.rgb, clamp(fog_color.a * fog, 0, 1));
+#ifdef REJAK_JAK2_REIMAGINED
+  if (decal_enable == 0 && gfx_hack_no_tex == 0 && light_dir1_fade_en.w == 0.) {
+    // Give skinned models a soft sky-facing edge. Preserve the authored
+    // light rig, overlays, face decals and mission fade effects.
+    vec3 n = facing_normal * inversesqrt(max(dot(facing_normal, facing_normal), .0001));
+    vec3 v = view_vector * inversesqrt(max(dot(view_vector, view_vector), .0001));
+    float edge = 1. - clamp(abs(dot(n, v)), 0., 1.);
+    float sky = smoothstep(-.7, .8, n.y);
+    vec3 cloth = sqrt(clamp(color.rgb, 0., 1.));
+    vec3 tint = mix(vec3(.38, .52, .76), vec3(1., .84, .54), sky);
+    color.rgb += (.016 + .038 * sky) * cloth +
+                 edge * edge * tint * (.028 + .18 * cloth);
+  }
+#endif
+
+  color.xyz = mix(color.xyz, fog_color.rgb, clamp(fog_color.a * fog, 0, 1));
 }

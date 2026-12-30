@@ -3,8 +3,10 @@
 #include "common/dma/gs.h"
 #include "common/math/Vector.h"
 
+#include "game/external/seed_world.h"
 #include "game/graphics/opengl_renderer/BucketRenderer.h"
 #include "game/graphics/opengl_renderer/DirectRenderer.h"
+#include "game/graphics/opengl_renderer/background/TFragmentMaterials.h"
 #include "game/graphics/opengl_renderer/background/Tie3.h"
 
 using math::Matrix4f;
@@ -115,6 +117,7 @@ class TFragment : public BucketRenderer {
 
   struct TreeCache {
     tfrag3::TFragmentTreeKind kind = tfrag3::TFragmentTreeKind::INVALID;
+    rejak::journey::Layer seed_layer = rejak::journey::Layer::Still;
     GLuint vertex_buffer = -1;
     GLuint index_buffer = -1;
     GLuint single_draw_index_buffer = -1;
@@ -145,7 +148,15 @@ class TFragment : public BucketRenderer {
 
   struct {
     GLuint decal;
+    GLint scroll;
   } m_uniforms;
+
+  struct ScrollRate {
+    float u = 0;
+    float v = 0;
+  };
+  std::vector<ScrollRate> m_scroll_rates;
+  Jak2Materials m_jak2_materials;
 
   struct Cache {
     std::vector<u8> vis_temp;

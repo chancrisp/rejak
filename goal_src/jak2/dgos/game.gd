@@ -235,6 +235,9 @@
   "entity-table.o"
   "loader.o"
   "game-info.o"
+  "rejak-sessions.o"
+  "rejak-checkpoints.o"
+  "rejak-trophies.o"
   "game-task.o"
   "game-save.o"
   "settings.o"
@@ -396,6 +399,7 @@
   "anim-tester-x.o" ;; added
   "vag-player.o" ;; added
   "default-menu-pc.o" ;; added
+  "rejak-menu.o"
   "dir-tpages.go"
   "tpage-11.go"
   "tpage-31.go"
@@ -465,4 +469,5 @@
   "elec-gate.o"
   "cty-guard-turret-button.o"
   "entity-debug.o" ;; added
+  "last-seed.o"
  ))

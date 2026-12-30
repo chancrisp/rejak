@@ -4,6 +4,8 @@
 #include "common/log/log.h"
 #include "common/util/Assert.h"
 
+#include "game/graphics/opengl_renderer/Jak2Lighting.h"
+
 #include "third-party/imgui/imgui.h"
 
 Tie3::Tie3(const std::string& name,
@@ -38,6 +40,7 @@ Tie3::~Tie3() {
 
 void Tie3::init_shaders(ShaderLibrary& shaders) {
   m_uniforms.decal = glGetUniformLocation(shaders[ShaderId::TFRAG3].id(), "decal");
+  m_jak2_materials.init(shaders[ShaderId::TFRAG3].id());
 
   m_etie_uniforms.persp0 = glGetUniformLocation(shaders[ShaderId::ETIE].id(), "persp0");
   m_etie_uniforms.persp1 = glGetUniformLocation(shaders[ShaderId::ETIE].id(), "persp1");
@@ -61,6 +64,7 @@ void Tie3::load_from_fr3_data(const LevelData* loader_data) {
   auto ul = scoped_prof("update-load");
   const tfrag3::Level* lev_data = loader_data->level.get();
   m_wind_vectors.clear();
+  m_jak2_materials.load(*lev_data);
 
   // We changed level! free opengl resources allocated for the previous
   discard_tree_cache();
@@ -567,6 +571,13 @@ void Tie3::draw_matching_draws_for_tree(int idx,
   glPrimitiveRestartIndex(UINT32_MAX);
 
   int last_texture = -1;
+  auto* surfaces = category == tfrag3::TieCategory::NORMAL
+                       ? render_state->jak2_lighting.get()
+                       : nullptr;
+  if (surfaces) {
+    surfaces->begin_surfaces();
+  }
+  GLint previous_material = -1;
   for (size_t draw_idx = tree.category_draw_indices[(int)category];
        draw_idx < tree.category_draw_indices[(int)category + 1]; draw_idx++) {
     const auto& draw = tree.draws->operator[](draw_idx);
@@ -594,9 +605,16 @@ void Tie3::draw_matching_draws_for_tree(int idx,
 
     auto double_draw = setup_tfrag_shader(render_state, draw.mode,
                                           use_envmap ? ShaderId::ETIE_BASE : ShaderId::TFRAG3);
+    if (surfaces && draw.mode.get_ab_enable()) {
+      glDisablei(GL_BLEND, 1);
+    }
 
     glUniform1i(use_envmap ? m_etie_base_uniforms.decal : m_uniforms.decal,
                 draw.mode.get_decal() ? 1 : 0);
+    if (!use_envmap) {
+      m_jak2_materials.bind(draw.tree_tex_id, category == tfrag3::TieCategory::NORMAL,
+                            previous_material);
+    }
 
     prof.add_draw_call();
 
@@ -635,6 +653,9 @@ void Tie3::draw_matching_draws_for_tree(int idx,
     }
   }
 
+  if (surfaces) {
+    surfaces->end_surfaces();
+  }
   if (!m_hide_wind && category == tfrag3::TieCategory::NORMAL) {
     auto wind_prof = prof.make_scoped_child("wind");
     render_tree_wind(idx, geom, settings, render_state, wind_prof);

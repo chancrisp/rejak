@@ -191,6 +191,11 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CODE_COVERAGE)
 endif()
 
 function(build_third_party_lib dir_name target_name)
+    # Discord's build otherwise reformats its source tree on every link,
+    # including Ninja runs with no changed C++ files. Scope this to that library.
+    if(dir_name STREQUAL "discord-rpc")
+        set(CLANG_FORMAT_CMD OFF)
+    endif()
     add_subdirectory(third-party/${dir_name} EXCLUDE_FROM_ALL)
     # Treat third-party headers as system headers.
     get_target_property(INCLUDES ${target_name} INTERFACE_INCLUDE_DIRECTORIES)

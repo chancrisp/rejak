@@ -17,6 +17,7 @@
 
 #include "game/external/discord_jak1.h"
 #include "game/external/rejak_debug.h"
+#include "game/external/rejak_journey.h"
 #include "game/external/rejak_trophies.h"
 #include "game/graphics/display.h"
 #include "game/graphics/gfx.h"
@@ -423,8 +424,10 @@ void PutDisplayEnv(u32 ptr) {
 }
 
 void update_discord_rpc(u32 discord_info) {
+  Discord_RunCallbacks();
   if (gDiscordRpcEnabled) {
     DiscordRichPresence rpc;
+    char details[128];
     char state[128];
     char large_image_key[128];
     char large_image_text[128];
@@ -442,77 +445,61 @@ void update_discord_rpc(u32 discord_info) {
       auto plantboss = Ptr<Symbol>(info->plantboss)->value;
       auto racer = Ptr<Symbol>(info->racer)->value;
       auto flutflut = Ptr<Symbol>(info->flutflut)->value;
-      char* status = Ptr<String>(info->status).c()->data();
       char* level = Ptr<String>(info->level).c()->data();
       const char* full_level_name =
-          get_full_level_name(level_names, level_name_remap, Ptr<String>(info->level).c()->data());
+          get_full_level_name(level_names, level_name_remap, level);
+      const char* area_name = strcmp(full_level_name, "unknown") ? full_level_name : level;
+      const char* edition_name =
+          Gfx::g_global_settings.reimagined_terrain ? "Reimagined" : "Faithful";
       memset(&rpc, 0, sizeof(rpc));
-      if (!indoors(indoor_levels, level)) {
-        char level_with_tod[128];
-        strcpy(level_with_tod, level);
-        strcat(level_with_tod, "-");
-        strcat(level_with_tod, time_of_day_str(time));
-        strcpy(large_image_key, level_with_tod);
-      } else {
-        strcpy(large_image_key, level);
-      }
-      strcpy(large_image_text, full_level_name);
-      if (!strcmp(full_level_name, "unknown")) {
-        strcpy(large_image_key, full_level_name);
-        strcpy(large_image_text, level);
-      }
-      rpc.largeImageKey = large_image_key;
-      if (!strcmp(level, "finalboss")) {
-        strcpy(state, "Fighting Final Boss");
-      } else if (plantboss != offset_of_s7()) {
-        strcpy(state, "Fighting Dark Eco Plant");
-        rpc.largeImageKey = "plant-boss";
-        strcpy(large_image_text, "Dark Eco Plant");
-      } else if (ogreboss != offset_of_s7()) {
-        strcpy(state, "Fighting Klaww");
-        rpc.largeImageKey = "ogreboss";
-        strcpy(large_image_text, "Klaww");
-      } else if (!strcmp(level, "title")) {
-        strcpy(state, "On title screen");
-        rpc.largeImageKey = "title";
-        strcpy(large_image_text, "Title screen");
-      } else if (!strcmp(level, "intro")) {
-        strcpy(state, "Intro");
-      } else if (cutscene != offset_of_s7()) {
-        strcpy(state, "Watching a cutscene");
-        strcpy(large_image_text, fmt::format("Cells: {} | Orbs: {} | Flies: {} | Deaths: {}",
-                                             std::to_string(cells), std::to_string(orbs),
-                                             std::to_string(scout_flies), std::to_string(deaths))
-                                     .c_str());
-      } else {
-        strcpy(state, fmt::format("Cells: {} | Orbs: {} | Flies: {}", std::to_string(cells),
-                                  std::to_string(orbs), std::to_string(scout_flies))
-                          .c_str());
 
-        strcat(large_image_text, fmt::format(" | Deaths: {}", std::to_string(deaths)).c_str());
-      }
-      rpc.largeImageText = large_image_text;
-      rpc.state = state;
-      if (racer != offset_of_s7()) {
-        strcpy(small_image_key, "target-racer");
-        strcpy(small_image_text, "Driving A-Grav Zoomer");
+      // Use uploaded ReJak Discord art keys ("rejak" and "sunspire").
+      const bool in_sunspire = !strcmp(level, "sunspire");
+      std::snprintf(large_image_key, sizeof(large_image_key), "%s",
+                    in_sunspire ? "sunspire" : "rejak");
+      std::snprintf(small_image_key, sizeof(small_image_key), "%s",
+                    in_sunspire ? "rejak" : "");
+      std::snprintf(small_image_text, sizeof(small_image_text), "%s",
+                    in_sunspire ? "ReJak" : "");
+
+      std::snprintf(details, sizeof(details), "%s - %s", edition_name, area_name);
+
+      if (!strcmp(level, "finalboss")) {
+        std::snprintf(state, sizeof(state), "Fighting Final Boss");
+      } else if (plantboss != offset_of_s7()) {
+        std::snprintf(state, sizeof(state), "Fighting Dark Eco Plant");
+      } else if (ogreboss != offset_of_s7()) {
+        std::snprintf(state, sizeof(state), "Fighting Klaww");
+      } else if (!strcmp(level, "title")) {
+        std::snprintf(state, sizeof(state), "On title screen");
+      } else if (!strcmp(level, "intro")) {
+        std::snprintf(state, sizeof(state), "Intro");
+      } else if (cutscene != offset_of_s7()) {
+        std::snprintf(state, sizeof(state), "Watching a cutscene");
+      } else if (racer != offset_of_s7()) {
+        std::snprintf(state, sizeof(state), "A-Grav Zoomer | Cells: %d | Orbs: %d", cells, orbs);
       } else if (flutflut != offset_of_s7()) {
-        strcpy(small_image_key, "flutflut");
-        strcpy(small_image_text, "Riding on Flut Flut");
+        std::snprintf(state, sizeof(state), "Riding Flut Flut | Cells: %d | Orbs: %d", cells, orbs);
       } else {
-        if (!indoors(indoor_levels, level)) {
-          strcpy(small_image_key, time_of_day_str(time));
-          strcpy(small_image_text, "Time of day: ");
-          strcat(small_image_text, get_time_of_day(time).c_str());
-        } else {
-          strcpy(small_image_key, "");
-          strcpy(small_image_text, "");
-        }
+        std::snprintf(state, sizeof(state), "Cells: %d | Orbs: %d | Flies: %d", cells, orbs,
+                      scout_flies);
       }
+
+      if (!indoors(indoor_levels, level)) {
+        std::snprintf(large_image_text, sizeof(large_image_text), "%s | %s | Deaths: %d",
+                      area_name, get_time_of_day(time).c_str(), deaths);
+      } else {
+        std::snprintf(large_image_text, sizeof(large_image_text), "%s | Deaths: %d", area_name,
+                      deaths);
+      }
+
+      rpc.largeImageKey = large_image_key;
+      rpc.largeImageText = large_image_text;
       rpc.smallImageKey = small_image_key;
       rpc.smallImageText = small_image_text;
+      rpc.details = details;
+      rpc.state = state;
       rpc.startTimestamp = gStartTime;
-      rpc.details = status;
       rpc.partySize = 0;
       rpc.partyMax = 0;
       Discord_UpdatePresence(&rpc);
@@ -560,10 +547,21 @@ void InitMachine_PCPort() {
 
   make_function_symbol_from_c("pc-discord-rpc-update", (void*)update_discord_rpc);
   make_function_symbol_from_c("pc-earn-trophy", (void*)rejak::trophies::earn);
+  make_function_symbol_from_c("pc-seed-branch", (void*)rejak::journey::branch);
+  make_function_symbol_from_c("pc-seed-tick", (void*)rejak::journey::tick);
+  make_function_symbol_from_c("pc-seed-guide", (void*)rejak::journey::guide);
+  make_function_symbol_from_c("pc-seed-collision", (void*)rejak::journey::add_collision);
+  intern_from_c("*rejak-adventure*")->value =
+      rejak::journey::active() ? s7.offset + jak1_symbols::FIX_SYM_TRUE : s7.offset;
 
   const auto& checkpoint = rejak::debug::checkpoint();
   intern_from_c("*rejak-debug-checkpoint*")->value =
       checkpoint.empty() ? s7.offset : make_string_from_c(checkpoint.c_str());
+  const auto& mission = rejak::session::mission();
+  intern_from_c("*rejak-mission*")->value =
+      mission.empty() ? s7.offset : make_string_from_c(mission.c_str());
+  intern_from_c("*rejak-practice*")->value =
+      mission.empty() ? s7.offset : s7.offset + jak1_symbols::FIX_SYM_TRUE;
   intern_from_c("*rejak-reimagined*")->value =
       reimagined ? s7.offset + jak1_symbols::FIX_SYM_TRUE : s7.offset;
 

@@ -60,7 +60,7 @@ class MouseDevice : public InputDevice {
   bool m_control_movement = false;
   float m_xsens = -15.0;
   float m_ysens = 10.0;
-  /// Jak 1's camera follows the mouse itself. The other games are given a right stick instead.
+  /// The trilogy consumes relative motion directly. Jak X still uses the right stick.
   float m_look_x = 0.0;
   float m_look_y = 0.0;
 

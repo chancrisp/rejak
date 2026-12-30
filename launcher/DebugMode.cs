@@ -1,6 +1,9 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 namespace ReJak.Launcher;
@@ -13,8 +16,21 @@ public partial class MainWindow
         Home.Visibility = Visibility.Collapsed;
         DebugMenu.Visibility = Visibility.Visible;
         // The last choice stays selected, so repeated tests start from the same place.
-        DebugLevels.ItemsSource ??= DebugCheckpoints.Levels;
+        DebugTitle.Text = sequel ? $"{EditionName} Debug Mode" : "Debug Mode";
+        DebugLevels.ItemsSource = section switch
+        {
+            GameTitle.Jak3 => Jak3Checkpoints.Levels,
+            GameTitle.Jak2 when Selected == Edition.Jak2Reimagined => Jak2Checkpoints.ReimaginedLevels,
+            GameTitle.Jak2 => Jak2Checkpoints.Levels,
+            _ => DebugCheckpoints.Levels,
+        };
+        foreach (var list in new[] { DebugLevels, DebugSpots })
+        {
+            if (sequel) list.Resources[typeof(ScrollBar)] = ControlsScroll.Resources[typeof(ScrollBar)];
+            ScrollViewer.SetVerticalScrollBarVisibility(list, sequel ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled);
+        }
         FocusRow(DebugLevels, Math.Max(0, DebugLevels.SelectedIndex));
+        ShowTrialInfo();
         sounds.Confirm();
     }
 
@@ -29,13 +45,27 @@ public partial class MainWindow
     private async void LaunchDebug(object sender, RoutedEventArgs e)
     {
         if (playing || !DebugMenu.IsVisible || DebugSpots.SelectedItem is not DebugCheckpoint spot) return;
-        await RunGame(() => store.PrepareDebug(spot.Id), edition: null);
-        if (IsLoaded && !Dispatcher.HasShutdownStarted) DebugLaunch.Focus();
+        if (NeedsJak3Setup()) return;
+        await RunGame(() => DebugCommand(spot), edition: null);
+        if (IsLoaded && !Dispatcher.HasShutdownStarted)
+        {
+            ShowTrialInfo();
+            DebugLaunch.Focus();
+        }
     }
+
+    private ProcessStartInfo DebugCommand(DebugCheckpoint spot) => section switch
+    {
+        GameTitle.Jak3 => store.PrepareJak3Debug(spot.Id),
+        GameTitle.Jak2 => store.PrepareJak2Debug(spot.Id, reimagined: Selected == Edition.Jak2Reimagined,
+            trial: ReferenceEquals(DebugLevels.SelectedItem, Jak2Checkpoints.TimeTrials)),
+        _ => store.PrepareDebug(spot.Id),
+    };
 
     private static void FocusRow(ListBox list, int index)
     {
         list.SelectedIndex = index;
+        if (list.SelectedItem is not null) list.ScrollIntoView(list.SelectedItem);
         list.UpdateLayout(); // Rows for a newly shown level need their containers first.
         if (list.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item) item.Focus();
     }
@@ -67,8 +97,58 @@ public partial class MainWindow
         var level = (DebugLevel)DebugLevels.SelectedItem;
         var spot = (DebugCheckpoint)DebugSpots.SelectedItem;
         AutomationProperties.SetName(DebugLaunch, $"Launch {level.Name}, {spot.Name}");
+        ShowTrialInfo();
         // Choosing a level also resets the spot, and that already made its own sound.
         if (DebugSpots.IsKeyboardFocusWithin && Mouse.LeftButton == MouseButtonState.Pressed) sounds.Move();
+    }
+
+    private void ShowTrialInfo()
+    {
+        var course = Selected == Edition.Jak2Reimagined && ReferenceEquals(DebugLevels.SelectedItem, Jak2Checkpoints.TimeTrials)
+            ? Jak2Checkpoints.Courses.FirstOrDefault(c => ReferenceEquals(c.Start, DebugSpots.SelectedItem))
+            : null;
+        TrialInfo.Visibility = TrialHints.Visibility = course is null ? Visibility.Collapsed : Visibility.Visible;
+        DebugHints.Visibility = course is null ? Visibility.Visible : Visibility.Collapsed;
+        if (course is null)
+        {
+            AutomationProperties.SetHelpText(DebugLaunch, "");
+            return;
+        }
+
+        TrialGates.Text = $"{course.Gates} gates";
+        TrialGold.Text = $"Gold  {Jak2Trial.Time(course.Gold)}";
+        TrialBest.Text = "";
+        if (course.ReadBest(store.Jak2DebugProfilePath) is { } best)
+        {
+            TrialBest.Text = $"Personal best  {Jak2Trial.Time(best)}";
+            if (course.Medal(best) is { } medal) TrialBest.Text += $"  /  {medal}";
+        }
+        TrialBest.Visibility = TrialBest.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        TrialAction.Text = course.Id == 2 ? "Mount the Jet-Board before moving" : "Move to start the clock";
+        TrialRetry.Text = "ReJak → Retry spot";
+        try
+        {
+            var bindings = store.ReadTrialControls();
+            string Buttons(string name)
+            {
+                var action = bindings.Actions.FirstOrDefault(a => a.Name == name);
+                if (action is null) return "";
+                var key = bindings.Describe(action, Device.Keyboard);
+                var pad = bindings.Describe(action, Device.Controller, "playstation");
+                return string.Join(" or ", new[] { key, pad }.Where(b => b is not null));
+            }
+            if (course.Id == 2 && Buttons("Jet-Board") is { Length: > 0 } board)
+                TrialAction.Text = $"{board} for Jet-Board";
+            if (Buttons("Look / Debug menu") is { Length: > 0 } menu)
+                TrialRetry.Text = $"{menu} → ReJak → Retry spot";
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine(error);
+        }
+        AutomationProperties.SetHelpText(DebugLaunch, string.Join(". ",
+            new[] { TrialGates.Text, TrialGold.Text, TrialBest.Text, TrialAction.Text, TrialRetry.Text }.Where(s => s.Length > 0)));
     }
 
     private void NavigateDebug(Key key)

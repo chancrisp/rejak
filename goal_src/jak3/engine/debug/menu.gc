@@ -862,6 +862,12 @@
   arg0
   )
 
+;; Match the last drawn foreground column, including the offset of long menus.
+;; Only a fresh pointer event may change the selection.
+(define *rejak-debug-column* (the-as debug-menu #f))
+(define *rejak-debug-left* 0)
+(define *rejak-debug-top* 0)
+
 (defun debug-menu-render ((arg0 debug-menu) (arg1 int) (arg2 int) (arg3 debug-menu-node) (arg4 int))
   (let ((v1-0 0))
     (let* ((a0-1 (-> arg0 items))
@@ -881,6 +887,10 @@
         (set! arg2 (- arg2 (* 15 (+ v1-0 -16))))
         )
     )
+  (when (and *rejak-debug-checkpoint* (zero? arg4))
+    (set! *rejak-debug-column* arg0)
+    (set! *rejak-debug-left* (correct-x-int arg1))
+    (set! *rejak-debug-top* (+ arg2 5)))
   (with-dma-buffer-add-bucket ((s0-0 (-> *display* frames (-> *display* on-screen) debug-buf))
                                (bucket-id debug-menu)
                                )
@@ -942,6 +952,12 @@
 
 (defun debug-menu-context-render ((arg0 debug-menu-context))
   (let ((s4-0 6))
+    ;; Deep travel menus must keep the active column on screen at 4:3, too.
+    (when *rejak-debug-checkpoint*
+      (let ((right 6))
+        (dotimes (i (-> arg0 sel-length))
+          (+! right (+ 3 (-> arg0 sel-menu i pix-width))))
+        (set! s4-0 (min 6 (- (the int (* 512.0 (-> *video-params* relative-x-scale-reciprical))) right)))))
     (dotimes (s5-0 (-> arg0 sel-length))
       (let ((s3-0 (-> arg0 sel-menu s5-0)))
         (let ((a3-0 (-> s3-0 selected-item)))
@@ -1392,7 +1408,27 @@
   arg0
   )
 
+(defun rejak-debug-pointer! ((context debug-menu-context))
+  (let ((column *rejak-debug-column*)
+        (x (the int (-> *menu-pointer* x)))
+        (y (- (the int (-> *menu-pointer* y)) *rejak-debug-top*)))
+    (when (and column (> (-> context sel-length) 0)
+               (= column (-> context sel-menu (+ (-> context sel-length) -1)))
+               (>= x *rejak-debug-left*) (< x (+ *rejak-debug-left* (correct-x-int (-> column pix-width))))
+               (>= y 0) (< y (- (-> column pix-height) 10)))
+      (let ((items (-> column items)))
+        (dotimes (i (/ y 15))
+          (unless (null? items) (set! items (cdr items))))
+        (unless (null? items)
+          (set! (-> column selected-item) (the-as debug-menu-item (car items)))
+          (when (> (-> *menu-pointer* z) 0.0)
+            (logior! (cpad-pressed (-> context joypad-number)) (pad-buttons x))
+            (set! (-> *menu-pointer* z) 0.0))))))
+  (none))
+
 (defun debug-menus-default-joypad-func ((arg0 debug-menu-context))
+  (when (and *rejak-debug-checkpoint* (= *master-mode* 'menu) (>= (-> *menu-pointer* x) 0.0))
+    (rejak-debug-pointer! arg0))
   (cond
     ((cpad-pressed? (-> arg0 joypad-number) square)
      (cond
