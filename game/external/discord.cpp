@@ -15,8 +15,8 @@ int64_t gStartTime;
 
 static const std::map<GameVersion, std::string> rpc_client_ids = {
     {GameVersion::Jak1, "1587255110847954966"},
-    {GameVersion::Jak2, "1060390251694149703"},
-    {GameVersion::Jak3, "1226307413355790416"},
+    {GameVersion::Jak2, "1587954732197085398"},
+    {GameVersion::Jak3, "1587954830805180538"},
     {GameVersion::JakX, "1581101551307587587"}};
 
 void handleDiscordReady(const DiscordUser* user) {

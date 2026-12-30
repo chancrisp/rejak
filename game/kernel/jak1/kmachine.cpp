@@ -453,14 +453,13 @@ void update_discord_rpc(u32 discord_info) {
           Gfx::g_global_settings.reimagined_terrain ? "Reimagined" : "Faithful";
       memset(&rpc, 0, sizeof(rpc));
 
-      // Use uploaded ReJak Discord art keys ("rejak" and "sunspire").
-      const bool in_sunspire = !strcmp(level, "sunspire");
+      // Each area has its own picture in the ReJak Discord app, named after its level.
+      const auto base_level = get_base_level_name(level_name_remap, level);
+      const bool has_picture = level_names.contains(base_level) && base_level != "test-zone";
       std::snprintf(large_image_key, sizeof(large_image_key), "%s",
-                    in_sunspire ? "sunspire" : "rejak");
-      std::snprintf(small_image_key, sizeof(small_image_key), "%s",
-                    in_sunspire ? "rejak" : "");
-      std::snprintf(small_image_text, sizeof(small_image_text), "%s",
-                    in_sunspire ? "ReJak" : "");
+                    has_picture ? base_level.c_str() : "rejak");
+      std::snprintf(small_image_key, sizeof(small_image_key), "%s", has_picture ? "rejak" : "");
+      std::snprintf(small_image_text, sizeof(small_image_text), "%s", has_picture ? "ReJak" : "");
 
       std::snprintf(details, sizeof(details), "%s - %s", edition_name, area_name);
 

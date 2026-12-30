@@ -198,6 +198,29 @@ public sealed class EditionStore(Installation installation)
         throw new InvalidDataException($"Check {path}. Set the value to on or off.");
     }
 
+    // Beta 0.2 and earlier started Jak II and Jak 3 with Discord off. Turn it on once per profile.
+    // The marker keeps a player's own choice from then on.
+    private const string DiscordFile = "rejak-discord.txt";
+    private static void ShowOnDiscord(Profile profile)
+    {
+        var marker = SettingsFile(profile, DiscordFile);
+        if (profile.Game == GameTitle.Jak1 || Exists(marker)) return;
+        try
+        {
+            // The marker comes first, so a failure can never undo a player's choice on every launch.
+            WriteFile(marker, "on\n"u8.ToArray(), null);
+            var path = SettingsFile(profile, "pc-settings.gc");
+            var original = File.ReadAllBytes(path);
+            var updated = Document.Parse(path, original, profile.Game).Set("discord-rpc?", "#t");
+            if (!updated.AsSpan().SequenceEqual(original))
+                WriteFile(path, updated, original);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Discord is optional. The game still starts from settings that cannot be changed.
+        }
+    }
+
     private EditionSettings Read(Profile profile) => Guard(() =>
     {
         CheckProfile(profile);
@@ -432,6 +455,7 @@ public sealed class EditionStore(Installation installation)
         // defaults. The preview's defaults differ, so they have to be written out.
         if (!profile.EngineDefaults || !Exists(SettingsFile(profile, "pc-settings.gc")))
             Save(profile, settings);
+        ShowOnDiscord(profile);
         if (useControlsFrom.HasValue || !Exists(input))
         {
             var original = Exists(input) ? File.ReadAllBytes(input) : null;
@@ -513,7 +537,7 @@ public sealed class EditionStore(Installation installation)
         $"(settings #x{SettingsVersion(game):X}\n" +
         string.Concat(Entries(settings, game).Where(entry => !Omit(entry.Key, settings) && !MouseDefaults.Contains(entry))
             .Select(entry => $"  ({entry.Key} {entry.Value})\n")) +
-        $"  (discord-rpc? {Symbol(game == GameTitle.Jak1)})\n  )\n");
+        "  (discord-rpc? #t)\n  )\n");
 
     private string FromRoot(string relative) => Path.GetFullPath(relative, _root);
 
@@ -821,6 +845,15 @@ public sealed class EditionStore(Installation installation)
                 position = end;
             }
             return Encoding.Latin1.GetBytes(result.Append(_text, position, _text.Length - position).ToString());
+        }
+
+        /// <summary>Changes a key that is already in the file. A missing key keeps the game's default.</summary>
+        public byte[] Set(string key, string value)
+        {
+            var result = new StringBuilder(_text);
+            foreach (var entry in _entries.Where(entry => entry.Key == key && entry.Single).Reverse())
+                result.Remove(entry.Start, entry.End - entry.Start).Insert(entry.Start, value);
+            return Encoding.Latin1.GetBytes(result.ToString());
         }
 
         // The game applies repeated keys in order, so the last one wins.

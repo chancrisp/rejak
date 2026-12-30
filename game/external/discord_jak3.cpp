@@ -4,6 +4,7 @@ namespace jak3 {
 const std::map<std::string, std::string> level_names = {
     {"intro", "Intro"},
     {"title", "Title screen"},
+    {"wasintro", "Wasteland"},
     {"wascity", "Spargus City"},
     {"waspala", "Wasteland Palace"},
     {"wasstad", "Arena of Death"},

@@ -92,6 +92,20 @@ Expect(play.FileName == Path.Combine(root, "out", "rejak-jak3", "native", "bin",
        play.ArgumentList.SequenceEqual(["--game", "jak3", "--proj-path", root, "--config-path", profile,
                                         "--", "-boot", "-fakeiso"]), "Incorrect play command.");
 var text = File.ReadAllText(settingsFile);
+var discord = Path.Combine(Path.GetDirectoryName(settingsFile)!, "rejak-discord.txt");
+Expect(text.Contains("(discord-rpc? #t)") && File.Exists(discord), "New profiles show on Discord.");
+File.WriteAllText(settingsFile, text.Replace("(discord-rpc? #t)", "(discord-rpc? #f)"));
+_ = store.Prepare(Edition.Jak3);
+Expect(File.ReadAllText(settingsFile).Contains("(discord-rpc? #f)"), "A player's Discord choice must survive.");
+File.Delete(discord); // An older profile has no marker.
+_ = store.Prepare(Edition.Jak3);
+Expect(File.ReadAllText(settingsFile) == text && File.Exists(discord), "An older profile turns Discord on once.");
+File.Delete(discord);
+File.WriteAllText(settingsFile, text.Replace("(discord-rpc? #t)", "(discord-rpc? #f)"));
+File.SetAttributes(settingsFile, FileAttributes.ReadOnly);
+_ = store.Prepare(Edition.Jak3); // Read-only settings must not stop the game.
+File.SetAttributes(settingsFile, FileAttributes.Normal);
+File.WriteAllText(settingsFile, text);
 Expect(text.StartsWith("(settings #x300000000") && text.Contains("(fps 120)") && text.Contains("(vsync #f)") && text.Contains("(memcard-subtitles? #f)") &&
        !text.Contains("(subtitles? "), "Jak 3 settings format.");
 var defaults = store.ReadControls(Edition.Jak3);
