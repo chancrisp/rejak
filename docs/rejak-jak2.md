@@ -91,16 +91,16 @@ With the [Windows build tools](setup/system/windows.md) and .NET 10 SDK installe
 ```powershell
 .\scripts\rejak\Build-Jak2.ps1 -Part Native
 .\scripts\rejak\Build-Jak2.ps1 -Part Launcher
-& '.\Play Jak II.cmd'
+& '.\out\launcher-jak2\ReJak.Launcher.exe' --jak2
 ```
 
-[Play Jak II.cmd](../Play%20Jak%20II.cmd) opens the original edition. [Play Jak II Reimagined.cmd](../Play%20Jak%20II%20Reimagined.cmd) opens Reimagined.
+This opens the original edition. Add `--jak2-reimagined` to open Reimagined.
 
 Choose **Browse** and select an ISO of your own Jak II PS2 disc. Setup keeps the extracted files in `out\rejak-jak2\disc\jak2` and the compiled game in `out\jak2`. Once setup finishes, [prepare Jak II’s menu art and Atlas maps](rejak-windows.md#menu-art-and-atlas-maps) with `--game 2`.
 
 ## Faster builds
 
-Close Jak II before rebuilding game files. For repeated GOAL edits, double-click [Edit Jak II.cmd](../Edit%20Jak%20II.cmd) or run `.\scripts\rejak\Build-Jak2.ps1 -Part Edit` from PowerShell. The first build loads the game definitions. Leave that window open, save a source file and press **Enter** to rebuild. Wait for the prompt before playing. Type **reset** for a fresh compiler or **q** to close it and release its memory. Nothing runs after you quit.
+Close Jak II before rebuilding game files. For repeated GOAL edits, run `.\scripts\rejak\Build-Jak2.ps1 -Part Edit` from PowerShell. The first build loads the game definitions. Leave that window open, save a source file and press **Enter** to rebuild. Wait for the prompt before playing. Type **reset** for a fresh compiler or **q** to close it and release its memory. Nothing runs after you quit.
 
 For a single build, run `.\scripts\rejak\Build-Jak2.ps1 -Part Game` from the project root. Replace `Game` with the part you changed.
 

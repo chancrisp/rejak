@@ -50,21 +50,11 @@ try {
             "-p:OutputPath=$out" "-p:BaseIntermediateOutputPath=$obj" `
             -p:ReJakJak3Desktop=true -p:NuGetAudit=false
         Assert-Jak3BuildExit 'Launcher build'
-        $shortcut = Join-Path $checkout 'Jak 3.lnk'
-        if (-not (Test-Path -LiteralPath $shortcut)) {
-            $shell = New-Object -ComObject WScript.Shell
-            $link = $shell.CreateShortcut($shortcut)
-            $link.TargetPath = $launcher
-            $link.Arguments = '--jak3'
-            $link.WorkingDirectory = $checkout
-            $link.IconLocation = (Join-Path $checkout 'game\assets\jak3\rejak.ico') + ',0'
-            $link.Save()
-        }
     }
     if ($Part -in @('All', 'Game')) {
         if (-not (Test-Path -LiteralPath (Join-Path $disc 'buildinfo.json') -PathType Leaf)) {
             if ($Part -eq 'Game') { throw 'Import Jak 3 from your disc image in the launcher first.' }
-            Write-Host 'Open Play Jak 3.cmd and choose your Jak 3 ISO to build the game data.'
+            Write-Host "Start $launcher --jak3 and choose your Jak 3 ISO to build the game data."
             return
         }
         if (-not (Test-Path -LiteralPath $extractor -PathType Leaf)) { $extractor = $pinned }
@@ -100,7 +90,7 @@ try {
             throw 'The last Jak 3 build was interrupted. Rebuild with -Part Game.'
         }
         $missing = @(
-            foreach ($file in @($runtime, $launcher, 'Play Jak 3.cmd',
+            foreach ($file in @($runtime, $launcher,
                     'out\jak3\iso\KERNEL.CGO', 'out\jak3\iso\GAME.CGO', 'out\jak3\iso\TITLE.DGO',
                     'out\jak3\iso\WIN.DGO', 'out\jak3\iso\WCA.DGO', 'out\jak3\iso\VAGDIR.AYB',
                     'out\jak3\iso\VAGWAD.ENG', 'out\jak3\iso\VAGWAD.INT',
@@ -113,7 +103,7 @@ try {
             }
         )
         if ($missing.Count) { throw "Missing or empty build files: $($missing -join ', ')" }
-        Write-Host "Ready to start from $(Join-Path $checkout 'Play Jak 3.cmd')"
+        Write-Host "Ready to start: $launcher --jak3"
     }
 }
 finally {

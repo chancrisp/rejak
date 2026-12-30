@@ -82,7 +82,7 @@ The mouse moves the camera around Jak, with no top speed, and it stays where you
 
 The controls are saved in the mode's `input-settings.json`. The game's pause menu has its own list under the input options, which changes the same file for the connected controller. Debug Mode has a separate profile and keeps its own controls.
 
-In a source build, the shortcut opens `ReJak.exe` directly, without a console. You can pin this app to the taskbar. It uses the previously extracted game data in `out/jak1`. Keep the executable with its DLLs. If you move this checkout, recreate the shortcut pointing to the executable with no arguments. [Play ReJak.cmd](../Play%20ReJak.cmd) remains available for console diagnostics and missing-file checks.
+In a source build, open `out/build/Release/bin/ReJak.exe`. You can pin this app to the taskbar. It uses the previously extracted game data in `out/jak1`. Keep the executable with its DLLs.
 
 To rebuild from a Windows x64 developer shell, run `cmake --build out/build/Release --target ReJak gk --parallel 4`. The [vector artwork](../game/assets/jak1/rejak.svg) has a [256px PNG](../game/assets/jak1/rejak.png) for SDL and a [multisize ICO](../game/assets/jak1/rejak.ico) embedded in the Windows executable.
 

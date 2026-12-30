@@ -1738,7 +1738,7 @@ internal static class EditionChecks
 
     private static void CreateValidSyntheticRoot(string rootPath, string? omit = null)
     {
-        // Mirrors the runtime executable and extracted Jak 1 assets checked by Play ReJak.cmd and ReJak.exe.
+        // Mirrors the runtime executable and extracted Jak 1 assets checked by ReJak.exe.
         string[] requiredFiles =
         [
             Path.Combine("out", "build", "Release", "bin", "ReJak.exe"),

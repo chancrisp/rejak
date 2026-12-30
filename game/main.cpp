@@ -232,7 +232,7 @@ int main(int argc, char** argv) {
       if (!CreateProcessW(launcher.c_str(), nullptr, nullptr, nullptr, false, 0, nullptr,
                           root.c_str(), &startup, &child)) {
         MessageBoxW(nullptr,
-                    L"Could not open the ReJak launcher. Rebuild it or run Play ReJak.cmd.",
+                    L"Could not open the ReJak launcher. Rebuild it, then try again.",
                     L"ReJak", MB_OK | MB_ICONERROR);
         return 1;
       }

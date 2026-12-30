@@ -120,23 +120,12 @@ try {
     if ($Part -in @('All', 'Launcher')) {
         . (Join-Path $PSScriptRoot 'Launcher-Build.ps1')
         Invoke-Jak2LauncherBuild -Checkout $checkout -Work $work -Picker $picker -Rebuild:$Rebuild
-        foreach ($edition in @('Jak II', 'Jak II Reimagined')) {
-            $shortcut = Join-Path $checkout "$edition.lnk"
-            if (Test-Path -LiteralPath $shortcut) { continue }
-            $shell = New-Object -ComObject WScript.Shell
-            $link = $shell.CreateShortcut($shortcut)
-            $link.TargetPath = $launcher
-            $link.Arguments = if ($edition -eq 'Jak II') { '--jak2' } else { '--jak2 --jak2-reimagined' }
-            $link.WorkingDirectory = $checkout
-            $link.IconLocation = (Join-Path $checkout 'game\assets\jak2\rejak.ico') + ',0'
-            $link.Save()
-        }
     }
     if ($Part -in @('All', 'Game', 'Edit')) {
         $locks += Open-Jak2BuildLock 'game'
         if (-not (Test-Path -LiteralPath (Join-Path $disc 'buildinfo.json') -PathType Leaf)) {
             if ($Part -ne 'All') { throw 'Import Jak II from your disc image in the launcher first.' }
-            Write-Host 'Open Play Jak II.cmd and choose your Jak II ISO to build the game data.'
+            Write-Host "Start $launcher --jak2 and choose your Jak II ISO to build the game data."
             return
         }
         if (-not (Test-Path -LiteralPath $extractor -PathType Leaf)) { $extractor = $pinned }
@@ -171,7 +160,7 @@ try {
     }
     if ($Part -in @('All','Check')) {
         $missing = @(
-            foreach ($file in @($runtime, $launcher, 'Play Jak II.cmd', 'Play Jak II Reimagined.cmd',
+            foreach ($file in @($runtime, $launcher,
                     'game\graphics\opengl_renderer\shaders\rejak2_lighting.vert',
                     'game\graphics\opengl_renderer\shaders\rejak2_lighting.frag',
                     'game\graphics\opengl_renderer\shaders\rejak2_shadow.vert',
@@ -199,7 +188,7 @@ try {
             & $trialTest
             Assert-Jak2BuildExit 'Jak II time trial check'
         }
-        Write-Host "Ready to start from $(Join-Path $checkout 'Play Jak II.cmd')"
+        Write-Host "Ready to start: $launcher --jak2"
     }
 }
 finally {

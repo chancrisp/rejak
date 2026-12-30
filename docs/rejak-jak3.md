@@ -81,7 +81,7 @@ With the [Windows build tools](setup/system/windows.md) and .NET 10 SDK installe
 ```powershell
 .\scripts\rejak\Build-Jak3.ps1 -Part Native
 .\scripts\rejak\Build-Jak3.ps1 -Part Launcher
-& '.\Play Jak 3.cmd'
+& '.\out\launcher-jak3\ReJak.Launcher.exe' --jak3
 ```
 
 Choose **Play → Browse** and select your Jak 3 PS2 ISO. **Back** cancels setup. After validation, setup keeps the extracted disc files in `out\rejak-jak3\disc\jak3`. If the build stops after that step, **Try again** reuses those files. Once setup finishes, [prepare Jak 3’s menu art and Atlas maps](rejak-windows.md#menu-art-and-atlas-maps) with `--game 3`.
