@@ -6,7 +6,8 @@ $ErrorActionPreference = 'Stop'
 $root = (Split-Path $PSScriptRoot).Replace('\', '/')
 $native = "$root/out/build/Package"
 $version = '0.2'
-$package = "$root/out/package/v$version-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+$label = "v$version-beta" # Also the release tag.
+$package = "$root/out/package/$label-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 $folder = "$package/ReJak"
 
 function Invoke-Tool([string]$tool, [string[]]$arguments) {
@@ -18,18 +19,18 @@ function Invoke-Tool([string]$tool, [string[]]$arguments) {
 if (!$SkipNativeBuild) {
     $options = @()
     if (!(Test-Path "$native/build.ninja") -or
-        !(Select-String -LiteralPath "$native/CMakeCache.txt" -Pattern "^REJAK_PACKAGE_VERSION:STRING=v$([regex]::Escape($version))$" -Quiet)) {
+        !(Select-String -LiteralPath "$native/CMakeCache.txt" -Pattern "^REJAK_PACKAGE_VERSION:STRING=$([regex]::Escape($label))$" -Quiet)) {
         $options = '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
             '-DCMAKE_C_COMPILER=clang', '-DCMAKE_CXX_COMPILER=clang++', '-DSTATICALLY_LINK=ON',
             '-DZYDIS_BUILD_SHARED_LIB=OFF', '-DVIDEO_PLAYBACK=OFF', '-DINSTALL_GTEST=OFF', '-DCMAKE_POLICY_DEFAULT_CMP0091=NEW',
-            '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded', "-DREJAK_PACKAGE_VERSION:STRING=v$version"
+            '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded', "-DREJAK_PACKAGE_VERSION:STRING=$label"
     }
     # Always configure, because that is what writes the current commit into the programs.
     Invoke-Tool cmake (@('-S', $root, '-B', $native) + $options)
     Invoke-Tool cmake @('--build', $native, '--target', 'ReJak', 'extractor', 'rejak-atlas', '--parallel', '8')
 }
-if ((Get-Item -LiteralPath "$native/bin/ReJak.exe").VersionInfo.ProductVersion -ne "v$version") {
-    throw "The native game must be built for v$version. Run the package script without -SkipNativeBuild."
+if ((Get-Item -LiteralPath "$native/bin/ReJak.exe").VersionInfo.ProductVersion -ne $label) {
+    throw "The native game must be built for $label. Run the package script without -SkipNativeBuild."
 }
 
 New-Item -ItemType Directory "$folder/bin", "$folder/data", "$folder/licenses" | Out-Null
@@ -37,7 +38,7 @@ Copy-Item "$native/bin/ReJak.exe" $folder
 Copy-Item "$native/bin/extractor.exe" "$folder/bin"
 Copy-Item "$native/bin/rejak-atlas.exe" "$folder/bin"
 Copy-Item "$root/launcher/Readme.txt" "$folder/Readme.txt"
-[IO.File]::WriteAllText("$folder/version.txt", "v$version`r`n")
+[IO.File]::WriteAllText("$folder/version.txt", "$label`r`n")
 
 # Includes .NET, so players have nothing to install. A new build folder each time, because an incremental
 # build can miss replaced pictures. out/launcher stays as it is.
@@ -133,6 +134,6 @@ $zip = "$package/ReJak.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($folder, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
 $digest = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$zip.sha256", "$digest  ReJak.zip`n")
-Invoke-Tool python @('-B', "$root/launcher/tests/verify-package.py", $zip, "v$version")
+Invoke-Tool python @('-B', "$root/launcher/tests/verify-package.py", $zip, $label)
 $count = [IO.Directory]::GetFiles($folder, '*', 'AllDirectories').Length
 "{0}`n{1:N0} files, {2:N0} MB. Build {3}." -f $zip, $count, ((Get-Item $zip).Length / 1MB), $build

@@ -1,6 +1,6 @@
 # Play ReJak on Windows
 
-The [v0.2 download](https://github.com/chancrisp/rejak/releases/tag/v0.2) plays all three games. Extract the entire ZIP to a writable folder such as `C:\Games` and open `ReJak.exe`. To build from source instead, start with [the Windows build](#building-the-windows-launcher). See the [Jak II](rejak-jak2.md#local-build) and [Jak 3](rejak-jak3.md#local-builds) guides for their build commands.
+The [Beta 0.2 download](https://github.com/chancrisp/rejak/releases/tag/v0.2-beta) plays all three games. Extract the entire ZIP to a writable folder such as `C:\Games` and open `ReJak.exe`. To build from source instead, start with [the Windows build](#building-the-windows-launcher). See the [Jak II](rejak-jak2.md#local-build) and [Jak 3](rejak-jak3.md#local-builds) guides for their build commands.
 
 Select the game at the top. The first time, choose **Browse** and pick an ISO of your own PS2 disc. For Jak 3, choose **Play** first. When setup finishes, choose an edition if offered, then select **Play**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
 
@@ -278,9 +278,9 @@ Debug Mode also uses `out/launcher/scenes/DebugLettering.png` from `python launc
 
 ### Making the download
 
-Run `launcher/package.ps1` in an x64 Developer PowerShell with Python 3 on the build machine. Each run writes `ReJak.zip` and `ReJak.zip.sha256` under a new `out/package/v0.2-*` folder. Nothing is uploaded. The last step checks the compressed contents, version and checksum. To repeat that check, run `python -B launcher/tests/verify-package.py path/to/ReJak.zip v0.2` from the project root.
+Run `launcher/package.ps1` in an x64 Developer PowerShell with Python 3 on the build machine. Each run writes `ReJak.zip` and `ReJak.zip.sha256` under a new `out/package/v0.2-beta-*` folder. Nothing is uploaded. The last step checks the compressed contents, version and checksum. To repeat that check, run `python -B launcher/tests/verify-package.py path/to/ReJak.zip v0.2-beta` from the project root.
 
-The [v0.2 package](releases/v0.2.md) includes one Windows x64 game program, the self-contained launcher, importer, map reader, trilogy project files and licenses. The packager generates room lists and text IDs from the staged source. It checks for disc files, saves, local identities and missing native runtime dependencies. Players need no Python or development tools. Each game builds its own maps, mission list and menu artwork from the player's disc.
+The [Beta 0.2 package](releases/v0.2.md) includes one Windows x64 game program, the self-contained launcher, importer, map reader, trilogy project files and licenses. The packager generates room lists and text IDs from the staged source. It checks for disc files, saves, local identities and missing native runtime dependencies. Players need no Python or development tools. Each game builds its own maps, mission list and menu artwork from the player's disc.
 
 For a local release check, extract the ZIP in a separate folder and use a fresh test profile. Verify that each game tab is available before importing anything. Set up each game, reopen the launcher and check that setup stays complete. From the project root, point the launcher checks at the downloaded build's generated maps and lettering.
 

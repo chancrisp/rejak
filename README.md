@@ -1,6 +1,6 @@
 **ReJak** brings the Jak and Daxter trilogy to Windows with [OpenGOAL](https://opengoal.dev). You’ll need an ISO from your own PS2 disc for each game you play.
 
-**[Download v0.2 for Windows](https://github.com/chancrisp/rejak/releases/download/v0.2/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/tag/v0.2) · [Build from source](#build-on-windows)
+**[Download Beta 0.2 for Windows](https://github.com/chancrisp/rejak/releases/download/v0.2-beta/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/tag/v0.2-beta) · [Build from source](#build-on-windows)
 
 Extract the entire ZIP and open `ReJak.exe`. Choose a game at the top and select its ISO. For Jak 3, choose **Play** first. Allow at least 4 GB free for Jak 1 and 12 GB for each sequel, in addition to your ISOs.
 
