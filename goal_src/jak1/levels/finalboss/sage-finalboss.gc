@@ -412,8 +412,8 @@
                    (-> *math-camera* hvdf-off w)))
     ;; og:preserve-this widen the black backdrop to fill wide screens, like the opening's
     (#when PC_PORT
-      (if (not (-> *pc-settings* use-vis?))
-        (set! (-> *part-id-table* 2827 init-specs 3 initial-valuef) (* (meters 15) (-> *pc-settings* aspect-ratio-scale)))))
+      (set! (-> *part-id-table* 2827 init-specs 3 initial-valuef)
+            (if (-> *pc-settings* use-vis?) (meters 15) (* (meters 15) (-> *pc-settings* aspect-ratio-scale)))))
     (set! (-> *part-id-table* 2827 init-specs 8 initial-valuef) (* 128.0 (-> self credit-fade)))
     (cond
       ((< (-> self credit-fade) 1.0)
@@ -504,8 +504,8 @@
                                          (-> *math-camera* hvdf-off w)))
                           ;; og:preserve-this widen the white flash to fill wide screens
                           (#when PC_PORT
-                            (if (not (-> *pc-settings* use-vis?))
-                              (set! (-> *part-id-table* 2965 init-specs 3 initial-valuef) (* (meters 15) (-> *pc-settings* aspect-ratio-scale)))))
+                            (set! (-> *part-id-table* 2965 init-specs 3 initial-valuef)
+                                  (if (-> *pc-settings* use-vis?) (meters 15) (* (meters 15) (-> *pc-settings* aspect-ratio-scale)))))
                           (set! (-> *part-id-table* 2965 init-specs 8 initial-valuef) (fmax 0.0 (fmin 128.0 (* 0.75 (+ -240.0 f30-0)))))
                           (spawn (-> self particle-whiteout) *zero-vector*)
                           (set! f28-0 (fmin 2.0 (fmax 0.0 (* 0.033333335 (+ -235.0 f30-0)))))

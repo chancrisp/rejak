@@ -185,10 +185,10 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
         await Task.Run(PrepareBuild, cancel);
         Directory.CreateDirectory(Textures);
 
+        // The importer deletes the folder it replaces, and players may keep their own files in it.
+        var aside = iso is null ? null : SetDiscAside();
         try
         {
-            // The importer deletes the folder it replaces. It made any complete copy itself, but not always a partial one.
-            if (iso is not null && !DiscComplete(DiscFolder)) SetDiscAside();
             await Import(iso, new ImportProgress(discBytes), report, cancel);
             await Task.Run(MakeArt, cancel);
             await CompleteBuild(report, cancel);
@@ -197,6 +197,8 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
         finally
         {
             if (ClearsTemporaryDisc(iso is not null)) await RemoveTemporaryDisc(TemporaryDisc);
+            // A refused or cancelled disc leaves the earlier copy as it was.
+            if (aside is not null && !Path.Exists(DiscFolder)) Directory.Move(aside, DiscFolder);
         }
     }
 
@@ -267,11 +269,13 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
         Directory.Move(source, DiscFolder);
     }
 
-    // Nothing can be built from a copy with files missing, but it isn't this class's to delete.
-    private void SetDiscAside()
+    // Whatever is there already isn't this class's to delete.
+    private string? SetDiscAside()
     {
-        if (Directory.Exists(DiscFolder))
-            Directory.Move(DiscFolder, $"{DiscFolder}-incomplete-{DateTime.Now:yyyyMMdd-HHmmss}");
+        if (!Path.Exists(DiscFolder)) return null;
+        var aside = $"{DiscFolder}-replaced-{DateTime.Now:yyyyMMdd-HHmmss}";
+        Directory.Move(DiscFolder, aside);
+        return aside;
     }
 
     private async Task Import(string? iso, ImportProgress progress, Action<SetupStage, double> report,

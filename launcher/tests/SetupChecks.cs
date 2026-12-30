@@ -400,9 +400,57 @@ await Check("Replaces an incomplete disc copy and keeps the old files", async ()
         Same(SetupNeed.Nothing, setup.Need());
         True(File.Exists(Path.Combine(saved, "buildinfo.json")));
         False(File.Exists(Path.Combine(saved, "half.bin")));
-        var old = Directory.GetDirectories(Path.GetDirectoryName(saved)!, Path.GetFileName(saved) + "-incomplete-*").Single();
+        var old = Directory.GetDirectories(Path.GetDirectoryName(saved)!, Path.GetFileName(saved) + "-replaced-*").Single();
         foreach (var file in mine) Same("keep", File.ReadAllText(Path.Combine(old, file)));
     }
+});
+
+await Check("Keeps a finished disc copy when another ISO is chosen", async () =>
+{
+    foreach (var behaviour in new[] { "ok", "exit 4041", "slow" })
+    {
+        var (home, setup, iso) = NewSetup("replaced-" + behaviour.Replace(' ', '-'), behaviour);
+        var discs = Path.Combine(home, "data", "iso_data");
+        var saved = Path.Combine(discs, "jak1");
+        string[] mine = ["buildinfo.json", "My disc.7z"];
+        Directory.CreateDirectory(Path.Combine(saved, "DGO"));
+        foreach (var file in mine) File.WriteAllText(Path.Combine(saved, file), "keep");
+        Same(SetupNeed.Rebuild, setup.Need());
+
+        if (behaviour == "ok")
+        {
+            await setup.Run(iso, (_, _) => { }, default);
+            Same(SetupNeed.Nothing, setup.Need());
+            False(File.Exists(Path.Combine(saved, "My disc.7z")));
+            var old = Directory.GetDirectories(discs, "jak1-replaced-*").Single();
+            foreach (var file in mine) Same("keep", File.ReadAllText(Path.Combine(old, file)));
+            continue;
+        }
+        // A refused disc or a cancelled import leaves the earlier copy ready for Try again.
+        if (behaviour == "slow")
+        {
+            using var cancel = new CancellationTokenSource();
+            try
+            {
+                await setup.Run(iso, (_, fraction) => { if (fraction > .05) cancel.Cancel(); }, cancel.Token);
+                throw new Exception("The cancelled import finished.");
+            }
+            catch (OperationCanceledException) { }
+        }
+        else await ProblemAsync("This ISO is incomplete", () => setup.Run(iso, (_, _) => { }, default));
+        Same(SetupNeed.Rebuild, setup.Need());
+        foreach (var file in mine) Same("keep", File.ReadAllText(Path.Combine(saved, file)));
+        Same(1, Directory.GetFileSystemEntries(discs).Length);
+    }
+
+    // Even a plain file with that name belongs to the player.
+    var (place, first, disc) = NewSetup("replaced-file", "ok");
+    var plain = Path.Combine(place, "data", "iso_data", "jak1");
+    Directory.CreateDirectory(Path.GetDirectoryName(plain)!);
+    File.WriteAllText(plain, "keep");
+    await first.Run(disc, (_, _) => { }, default);
+    Same(SetupNeed.Nothing, first.Need());
+    Same("keep", File.ReadAllText(Directory.GetFiles(Path.GetDirectoryName(plain)!, "jak1-replaced-*").Single()));
 });
 
 await Check("Says when Windows protects the folder", async () =>
