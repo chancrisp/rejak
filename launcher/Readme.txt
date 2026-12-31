@@ -1,4 +1,4 @@
-ReJak Beta 0.2.2 for Windows x64
+ReJak Beta 0.2.2.1 for Windows x64
 
 Getting started
 1. Extract the entire ZIP to a writable folder, for example C:\Games.
@@ -17,14 +17,15 @@ Updating from an earlier version
 Close ReJak. Back up your ReJak folder and %APPDATA%\ReJak first. Extract
 the ZIP separately, then copy the contents of the new ReJak folder over
 the existing one, replacing matching files. Keep your existing data folder.
-ReJak updates each game once, using its saved disc copy. A new folder with no
+Coming from Beta 0.2.2, your games are ready to play. From older versions,
+ReJak updates each game once from its saved disc copy. A new folder with no
 disc data will ask for the ISO again. To go back, use the backed-up folder.
 Campaign saves stay in %APPDATA%\ReJak. Keep the installation folder too
 if you want to retain practice profiles and The Last Seed progress.
 
 What's new
-PS2 look, the first row in Settings, makes all three games look like they did
-on PS2. PS2 + TV adds the look of an old TV. Both keep your screen shape.
+The trophy sound is louder and no longer drops during cutscenes and Power Cell
+celebrations. The launcher's menu sounds are much quieter.
 
 What to try
 Jak 1 has Original and Reimagined. In Reimagined, look for the warp pad

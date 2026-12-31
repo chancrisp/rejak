@@ -5,7 +5,7 @@ param([switch]$SkipNativeBuild)
 $ErrorActionPreference = 'Stop'
 $root = (Split-Path $PSScriptRoot).Replace('\', '/')
 $native = "$root/out/build/Package"
-$version = '0.2.2'
+$version = '0.2.2.1'
 $label = "v$version-beta" # Also the release tag.
 $package = "$root/out/package/$label-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 $folder = "$package/ReJak"
@@ -45,7 +45,7 @@ Copy-Item "$root/launcher/Readme.txt" "$folder/Readme.txt"
 Invoke-Tool dotnet @('publish', "$root/launcher/ReJak.Launcher.csproj", '-c', 'Release', '-r', 'win-x64', '--self-contained',
     '-o', "$folder/launcher", "-p:OutputPath=$package/build/bin/",
     "-p:BaseIntermediateOutputPath=$package/build/obj/", '-p:DebugType=none',
-    "-p:Version=$version.0", '-p:IncludeSourceRevisionInInformationalVersion=false',
+    "-p:Version=$version", '-p:IncludeSourceRevisionInInformationalVersion=false',
     '-p:SatelliteResourceLanguages=en', '-p:NuGetAudit=false', '-v', 'quiet', '-nologo')
 
 # Only Git-tracked inputs. Never copy a developer's extracted atlas, menu textures or disc folders.
@@ -91,8 +91,11 @@ foreach ($file in $makers) {
     $hash.AppendData([IO.File]::ReadAllBytes("$root/launcher/$file"))
 }
 $build = [BitConverter]::ToString($hash.GetHashAndReset()).Replace('-', '').Substring(0, 16).ToLowerInvariant()
-# Beta 0.2 named the same game files differently. Keep its name so those players don't rebuild.
-$known = @{ '5542b799a19a050c' = '516136d3eaf5d6c9' }
+# These builds make the same game files as an earlier release. Keep its name so its players don't rebuild.
+$known = @{
+    '5542b799a19a050c' = '516136d3eaf5d6c9' # Beta 0.2
+    '43180275b206e7ff' = '942225cb5794bad6' # Beta 0.2.2. Only the trophy sound's playback changed.
+}
 if ($known[$build]) { $build = $known[$build] }
 [IO.File]::WriteAllText("$folder/data/build-id.txt", "$build`n")
 
@@ -106,8 +109,13 @@ foreach ($file in $files | Where-Object { $_ -notmatch '^goal_src/.+\.gc$|^game/
 }
 foreach ($file in $makers) { $hash.AppendData([IO.File]::ReadAllBytes("$root/launcher/$file")) }
 $converted = [BitConverter]::ToString($hash.GetHashAndReset()).Replace('-', '').Substring(0, 16).ToLowerInvariant()
+$known = @{ 'd6289a7e587dcaca' = '5e73156828e1c373' } # The same trophy sound change.
+if ($known[$converted]) { $converted = $known[$converted] }
 # Every released build and its converted files. Add each release here.
-$released = [ordered]@{ '516136d3eaf5d6c9' = '5e73156828e1c373' } # Beta 0.2 and 0.2.1
+$released = [ordered]@{
+    '516136d3eaf5d6c9' = '5e73156828e1c373' # Beta 0.2 and 0.2.1
+    '942225cb5794bad6' = '5e73156828e1c373' # Beta 0.2.2 and 0.2.2.1
+}
 $updates = @($build) + @($released.Keys | Where-Object { $_ -ne $build -and $released[$_] -eq $converted })
 [IO.File]::WriteAllText("$folder/data/code-update.txt", ($updates -join "`n") + "`n")
 
