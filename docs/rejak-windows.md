@@ -1,6 +1,6 @@
 # Play ReJak on Windows
 
-The [Beta 0.2.1 download](https://github.com/chancrisp/rejak/releases/tag/v0.2.1-beta) plays all three games. Extract the entire ZIP to a writable folder such as `C:\Games` and open `ReJak.exe`. To build from source instead, start with [the Windows build](#building-the-windows-launcher). See the [Jak II](rejak-jak2.md#local-build) and [Jak 3](rejak-jak3.md#local-builds) guides for their build commands.
+The [Beta 0.2.2 download](https://github.com/chancrisp/rejak/releases/tag/v0.2.2-beta) plays all three games. Extract the entire ZIP to a writable folder such as `C:\Games` and open `ReJak.exe`. To build from source instead, start with [the Windows build](#building-the-windows-launcher). See the [Jak II](rejak-jak2.md#local-build) and [Jak 3](rejak-jak3.md#local-builds) guides for their build commands.
 
 Select the game at the top. The first time, choose **Browse** and pick an ISO of your own PS2 disc. For Jak 3, choose **Play** first. When setup finishes, choose an edition if offered, then select **Play**. In the pause menu, open Settings and confirm **Quit Game** to go back to the launcher. **Return to Title** keeps the game open. Save your progress first.
 

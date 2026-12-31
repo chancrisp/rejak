@@ -1,6 +1,6 @@
 **ReJak** is a fan project that brings all three PS2 Jak and Daxter games to Windows in one launcher. Play them the way they were, or try Reimagined, which adds new places and things to do. You need an ISO from your own PS2 disc for each game.
 
-**[Download Beta 0.2.1 for Windows](https://github.com/chancrisp/rejak/releases/download/v0.2.1-beta/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/tag/v0.2.1-beta) · [Guide](docs/rejak-windows.md)
+**[Download Beta 0.2.2 for Windows](https://github.com/chancrisp/rejak/releases/download/v0.2.2-beta/ReJak.zip)** · [Release notes](https://github.com/chancrisp/rejak/releases/tag/v0.2.2-beta) · [Guide](docs/rejak-windows.md)
 
 ![ReJak launcher with Jak 1 Reimagined selected and tabs for Jak II and Jak 3](docs/img/rejak/launcher-jak1.png)
 
