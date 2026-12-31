@@ -280,9 +280,9 @@ Debug Mode also uses `out/launcher/scenes/DebugLettering.png` from `python launc
 
 ### Making the download
 
-Run `launcher/package.ps1` in an x64 Developer PowerShell with Python 3 on the build machine. Each run writes `ReJak.zip` and `ReJak.zip.sha256` under a new `out/package/v0.2.3-beta-*` folder. Nothing is uploaded. The last step checks the compressed contents, version and checksum. To repeat that check, run `python -B launcher/tests/verify-package.py path/to/ReJak.zip v0.2.3-beta` from the project root.
+Run `launcher/package.ps1` in an x64 Developer PowerShell with Python 3 on the build machine. Each run writes `ReJak.zip` and `ReJak.zip.sha256` under a new `out/package/v0.2.2-beta-*` folder. Nothing is uploaded. The last step checks the compressed contents, version and checksum. To repeat that check, run `python -B launcher/tests/verify-package.py path/to/ReJak.zip v0.2.2-beta` from the project root.
 
-The [Beta 0.2.3 package](releases/v0.2.3.md) includes one Windows x64 game program, the self-contained launcher, importer, map reader, trilogy project files and licenses. The packager generates room lists and text IDs from the staged source. It checks for disc files, saves, local identities and missing native runtime dependencies. Players need no Python or development tools. Each game builds its own maps, mission list and menu artwork from the player's disc.
+The [Beta 0.2.2 package](releases/v0.2.2.md) includes one Windows x64 game program, the self-contained launcher, importer, map reader, trilogy project files and licenses. The packager generates room lists and text IDs from the staged source. It checks for disc files, saves, local identities and missing native runtime dependencies. Players need no Python or development tools. Each game builds its own maps, mission list and menu artwork from the player's disc.
 
 For a local release check, extract the ZIP in a separate folder and use a fresh test profile. Verify that each game tab is available before importing anything. Set up each game, reopen the launcher and check that setup stays complete. From the project root, point the launcher checks at the downloaded build's generated maps and lettering.
 

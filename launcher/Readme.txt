@@ -1,4 +1,4 @@
-ReJak Beta 0.2.3 for Windows x64
+ReJak Beta 0.2.2 for Windows x64
 
 Getting started
 1. Extract the entire ZIP to a writable folder, for example C:\Games.
