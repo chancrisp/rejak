@@ -1,4 +1,4 @@
-ReJak Beta 0.2 for Windows x64
+ReJak Beta 0.2.1 for Windows x64
 
 Getting started
 1. Extract the entire ZIP to a writable folder, for example C:\Games.
@@ -13,17 +13,21 @@ game audio or saves are included. Keep your original ISOs outside the ReJak
 folder. Allow at least 4 GB free for Jak 1 and 12 GB for each sequel during
 setup.
 
-Updating from v0.1
+Updating from an earlier version
 Close ReJak. Back up your ReJak folder and %APPDATA%\ReJak first. Extract
 the ZIP separately, then copy the contents of the new ReJak folder over
 the existing one, replacing matching files. Keep your existing data folder.
-ReJak rebuilds Jak 1 from its saved disc copy once. A new folder with no
+ReJak may rebuild a game once from its saved disc copy. A new folder with no
 disc data will ask for the ISO again. To go back, use the backed-up folder.
 Campaign saves stay in %APPDATA%\ReJak. Keep the installation folder too
 if you want to retain practice profiles and The Last Seed progress.
 
 What's new
-Jak 1 has Faithful and Reimagined. In Reimagined, look for the warp pad
+Jak II and Jak 3 show on Discord under their own names. You can turn this
+off in each game's settings. Jak 1 has its own title page.
+
+What to try
+Jak 1 has Original and Reimagined. In Reimagined, look for the warp pad
 outside Samos's hut in Sandover Village to visit Sunspire Aqueduct.
 Jak II has Original and Reimagined. Try Slums Circuit on the Jet-Board.
 Jak 3 includes the campaign and Wasteland vehicle starts in Debug Mode.

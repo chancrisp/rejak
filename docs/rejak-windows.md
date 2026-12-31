@@ -6,8 +6,8 @@ Select the game at the top. The first time, choose **Browse** and pick an ISO of
 
 ## Jak 1 editions
 
-* **Faithful** keeps the original campaign and your current saves. New profiles start at 120 FPS with VSync off. Existing profiles keep their own settings.
-* **Reimagined** includes Sunspire Aqueduct, the [Blue Eco platforms on Geyser Rock](rejak-reimagined-ideas.md#geyser-rock) and sharper terrain textures. Select **Reimagined** on the right, then **Play**. It uses separate saves. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and a non-inverted horizontal camera.
+* **Original** keeps the original campaign and your current saves. New profiles start at 120 FPS with VSync off. Existing profiles keep their own settings.
+* **Reimagined** includes Sunspire Aqueduct, the [Blue Eco platforms on Geyser Rock](rejak-reimagined-ideas.md#geyser-rock) and sharper terrain textures. Select **Reimagined** below the title, then **Play**. It uses separate saves. New profiles start with 4× MSAA, a 150 FPS target, VSync off, an 18% stick deadzone and a non-inverted horizontal camera.
 
 To enter **Sunspire Aqueduct** in the Reimagined campaign, stand on the warp pad outside Samos’s hut in Sandover Village. When **Warp to Sunspire Aqueduct** appears, use the action shown. For a quick visit in a separate profile, choose **Debug Mode → Sunspire Aqueduct → Arrival overlook → Launch**.
 
@@ -30,13 +30,13 @@ Use the arrows or D-pad to highlight a chapter. Choose **Play** or press Enter o
 
 ## Settings
 
-Enter starts the game from **Faithful** or **Play**. F1 opens the settings. Use Up/Down to pick a row, Left/Right to change it, and Enter to save or Escape to cancel. XInput controllers use the D-pad or left stick, A to confirm, X for settings and B to cancel. Frame-rate choices follow the game menu. MSAA depends on GPU support.
+Enter starts the game from **Original**, **Reimagined** or **Play**. F1 opens the settings. Use Up/Down to pick a row, Left/Right to change it, and Enter to save or Escape to cancel. XInput controllers use the D-pad or left stick, A to confirm, X for settings and B to cancel. Frame-rate choices follow the game menu. MSAA depends on GPU support.
 
 **Camera X** defaults to **Modern** for new profiles. Push the right stick right to look right. Select **Original** for the reversed direction. This also changes the camera keys. The mouse always looks the way it moves. Vertical input stays the same.
 
 **Camera distance** adjusts the normal on-foot follow camera. Choose **Original**, **Far** (+15%) or **Farther** (+30%). Walls and authored camera regions can bring the camera closer. Save the setting before starting the game. Choose Original before opening the profile in an older build.
 
-**Stick deadzone** defaults to 30% in Faithful. At 0%, the game still treats both keyboard and controller center values as neutral. A worn stick may need a higher setting.
+**Stick deadzone** defaults to 30% in Original. At 0%, the game still treats both keyboard and controller center values as neutral. A worn stick may need a higher setting.
 
 **Smooth movement** is off by default. In Settings, turn it on for finer left-stick control when walking. The game scales the range outside the stick deadzone from zero to full speed. With a 30% deadzone, a 65% stick reading gives 50% movement input. The camera, triggers and button bindings stay the same. A 100% deadzone disables movement with this option on. Turn the option off and save before using a profile with an older build.
 
@@ -106,7 +106,7 @@ Debug Mode uses its own profile under `.rejak-debug`. It starts at the selected 
 
 The download keeps campaign profiles in `%APPDATA%\ReJak`. Debug Mode, Replay and The Last Seed use separate profiles in the `data` folder beside `ReJak.exe`. A source build keeps all of them in the project folder.
 
-Profiles live under `.rejak-player/OpenGOAL/jak1/` for Faithful and `.rejak-reimagined/OpenGOAL/jak1/` for Reimagined. The launcher never copies saves between editions. For a 60 Hz display or a slower PC, try **Faithful → Settings → 60 FPS**.
+Profiles live under `.rejak-player/OpenGOAL/jak1/` for Original and `.rejak-reimagined/OpenGOAL/jak1/` for Reimagined. The launcher never copies saves between editions. For a 60 Hz display or a slower PC, try **Original → Settings → 60 FPS**.
 
 ### Updating
 
@@ -164,15 +164,15 @@ For missions, **pick up the reward Power Cell** as described in the [HD trophy g
 | Battle Hardened | Gold | Pick up the white Eco in the final battle | `battle-hardened.png` |
 | Top of the Heap | Platinum | Earn the other 38 trophies | `top-of-the-heap.png` |
 
-Unlocks persist across slots in each edition's `trophies` folder, separate from the save banks and Faithful save backups. Loading an old save grants nothing retroactively. If you already passed a milestone, you can earn it on another slot. The launcher reads the numbered markers without changing them or opening your saves. Earned trophies stay local to this PC. There is no PSN connection.
+Unlocks persist across slots in each edition's `trophies` folder, separate from the save banks and the save backups. Loading an old save grants nothing retroactively. If you already passed a milestone, you can earn it on another slot. The launcher reads the numbered markers without changing them or opening your saves. Earned trophies stay local to this PC. There is no PSN connection.
 
 Each notification shows an original ReJak illustration and a small cup beside the title. To use your own artwork, put any of the PNGs listed above in the edition's `trophies` folder and restart the game. You can also replace individual cups with `bronze.png`, `silver.png`, `gold.png` or `platinum.png` and the sound with `unlock.wav`. Leave the numbered `.trophy` files in place.
 
 Use square PNGs from 16 to 1024 pixels and a mono or stereo WAV up to three seconds at 8–192 kHz. Each file can be up to 2 MiB. Missing or unreadable files fall back to the [ReJak artwork and sound](../game/assets/jak1/trophies). If neither copy of an illustration loads, the cup takes its place.
 
-### Faithful backups
+### Original backups
 
-The Windows launcher checks the whole Faithful `saves` folder before play and after the game exits. Changed files produce a verified snapshot under `.rejak-player/backups/jak1-saves-*`. Identical snapshots are skipped. A failed backup before launch stops play so you can check available space, file locks and folder permissions. A post-game error leaves the saves in place. Ignore any `incomplete-*` folders.
+The Windows launcher checks the whole Original `saves` folder before play and after the game exits. Changed files produce a verified snapshot under `.rejak-player/backups/jak1-saves-*`. Identical snapshots are skipped. A failed backup before launch stops play so you can check available space, file locks and folder permissions. A post-game error leaves the saves in place. Ignore any `incomplete-*` folders.
 
 Backups stay on this disk and never expire automatically. Keep a separate copy for drive failure. A copy can preserve an already damaged save. Use regular local files and keep unrelated data out of the saves folder. The launcher refuses links, cloud placeholders, more than 512 entries or over 32 MiB. A full set of eight banks takes about 528 KiB. Direct game launches bypass these checks.
 
@@ -253,7 +253,7 @@ dotnet run --project launcher/tests/LauncherInputChecks.csproj -c Release -p:NuG
 
 Run `python launcher/prepare_sounds.py` from the project root to regenerate the four launcher effects from your extracted `iso_data/jak1/SBK/COMMON.SBK`. The WAV files stay local in `out/launcher/sounds`. The launcher can run silently without them.
 
-The native executable opens `out/launcher/ReJak.Launcher.exe` when started without arguments. The picker starts the native game with an explicit profile and game arguments. If the picker is absent, the native executable boots Faithful directly. The console script also bypasses the picker. Keep the launcher output and its .NET runtime files together.
+The native executable opens `out/launcher/ReJak.Launcher.exe` when started without arguments. The picker starts the native game with an explicit profile and game arguments. If the picker is absent, the native executable boots Original directly. The console script also bypasses the picker. Keep the launcher output and its .NET runtime files together.
 
 The developer folder `goal_src/user` is optional. If it is absent, the runtime uses `unknown` for the debug username. To check this behavior in a fresh directory without opening the game, run the following from the project root.
 
@@ -262,9 +262,9 @@ cmake --build out/build/Release --target rejak-startup-test --parallel 2
 & .\out\build\Release\bin\rejak-startup-test.exe "out/startup-check-$([guid]::NewGuid())"
 ```
 
-The Jak 1 **Reimagined** launch passes `-reimagined` after `--` to enable the [Geyser Rock platforms](../goal_src/jak1/levels/training/rejak-relay.gc). For changes to those platforms, rebuild `TRA.DGO`. Faithful and the debug checkpoint picker leave them off.
+The Jak 1 **Reimagined** launch passes `-reimagined` after `--` to enable the [Geyser Rock platforms](../goal_src/jak1/levels/training/rejak-relay.gc). For changes to those platforms, rebuild `TRA.DGO`. Original and the debug checkpoint picker leave them off.
 
-The separate `--reimagined-terrain` option before `--` enables the optional path in [tfrag3.frag](../game/graphics/opengl_renderer/shaders/tfrag3.frag). It reconstructs close texture samples, adds a small amount of texture-aligned grain and contrast, then fades back to the usual filtering with distance. It skips tiny textures and backs off near transparency. Launch Faithful to return to the original filtering. To compare the two editions, match the FPS and MSAA settings first.
+The separate `--reimagined-terrain` option before `--` enables the optional path in [tfrag3.frag](../game/graphics/opengl_renderer/shaders/tfrag3.frag). It reconstructs close texture samples, adds a small amount of texture-aligned grain and contrast, then fades back to the usual filtering with distance. It skips tiny textures and backs off near transparency. Launch Original to return to the original filtering. To compare the two editions, match the FPS and MSAA settings first.
 
 The backgrounds in [launcher/Art](../launcher/Art) come from in-game screenshots. To replace them, run `python launcher/prepare_scenes.py FAITHFUL.png REIMAGINED.png MENU.png` with three clean 16:9 captures and rebuild the launcher. It needs Python 3.14 and Pillow. The ReJak wordmark can be rebuilt with `python launcher/draw_wordmark.py`, and the GitHub link preview with `python launcher/prepare_cover.py CAPTURES_FOLDER`; the script lists the files it needs. The guides use captures of the running launcher in [docs/img/rejak](img/rejak).
 
@@ -278,9 +278,9 @@ Debug Mode also uses `out/launcher/scenes/DebugLettering.png` from `python launc
 
 ### Making the download
 
-Run `launcher/package.ps1` in an x64 Developer PowerShell with Python 3 on the build machine. Each run writes `ReJak.zip` and `ReJak.zip.sha256` under a new `out/package/v0.2-beta-*` folder. Nothing is uploaded. The last step checks the compressed contents, version and checksum. To repeat that check, run `python -B launcher/tests/verify-package.py path/to/ReJak.zip v0.2-beta` from the project root.
+Run `launcher/package.ps1` in an x64 Developer PowerShell with Python 3 on the build machine. Each run writes `ReJak.zip` and `ReJak.zip.sha256` under a new `out/package/v0.2.1-beta-*` folder. Nothing is uploaded. The last step checks the compressed contents, version and checksum. To repeat that check, run `python -B launcher/tests/verify-package.py path/to/ReJak.zip v0.2.1-beta` from the project root.
 
-The [Beta 0.2 package](releases/v0.2.md) includes one Windows x64 game program, the self-contained launcher, importer, map reader, trilogy project files and licenses. The packager generates room lists and text IDs from the staged source. It checks for disc files, saves, local identities and missing native runtime dependencies. Players need no Python or development tools. Each game builds its own maps, mission list and menu artwork from the player's disc.
+The [Beta 0.2.1 package](releases/v0.2.1.md) includes one Windows x64 game program, the self-contained launcher, importer, map reader, trilogy project files and licenses. The packager generates room lists and text IDs from the staged source. It checks for disc files, saves, local identities and missing native runtime dependencies. Players need no Python or development tools. Each game builds its own maps, mission list and menu artwork from the player's disc.
 
 For a local release check, extract the ZIP in a separate folder and use a fresh test profile. Verify that each game tab is available before importing anything. Set up each game, reopen the launcher and check that setup stays complete. From the project root, point the launcher checks at the downloaded build's generated maps and lettering.
 

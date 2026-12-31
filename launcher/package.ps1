@@ -5,7 +5,7 @@ param([switch]$SkipNativeBuild)
 $ErrorActionPreference = 'Stop'
 $root = (Split-Path $PSScriptRoot).Replace('\', '/')
 $native = "$root/out/build/Package"
-$version = '0.2'
+$version = '0.2.1'
 $label = "v$version-beta" # Also the release tag.
 $package = "$root/out/package/$label-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 $folder = "$package/ReJak"
