@@ -168,6 +168,74 @@ await Check("Rebuilds after an update without the disc image", async () =>
     False(arguments.Contains("--extract"));
 });
 
+foreach (var game in new[] { GameTitle.Jak1, GameTitle.Jak2, GameTitle.Jak3 })
+await Check($"{game} updates only the code when nothing else changed", async () =>
+{
+    var (home, _, iso) = NewSetup($"code-{game.Id()}", "ok");
+    var data = Path.Combine(home, "data");
+    if (game != GameTitle.Jak1)
+    {
+        File.WriteAllBytes(iso, Disc(game == GameTitle.Jak2 ? "SCUS_972.65" : "SCUS_973.30"));
+        Directory.CreateDirectory(Path.Combine(data, "goal_src", game.Id(), "dgos"));
+        File.WriteAllText(Path.Combine(data, "goal_src", game.Id(), "game.gp"), "project");
+    }
+    Installation Open() => Installation.Download(home, Path.Combine(run, "safe-profiles"));
+    await new GameSetup(Open(), game).Run(iso, (_, _) => { }, default);
+    Directory.CreateDirectory(Path.Combine(data, "decompiler_out", game.Id()));
+    var kept = Path.Combine(data, "out", game.Id(), "obj", "level.go");
+    var calls = Path.Combine(data, "calls.txt");
+    // Moves to a new build and returns what the importer was asked to do.
+    async Task<string> Update(string build, string list, string importer = "ok")
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+        File.WriteAllText(kept, "converted");
+        File.WriteAllText(Path.Combine(data, Installation.BuildFile), build);
+        File.WriteAllText(Path.Combine(data, Installation.CodeUpdateFile), list);
+        File.WriteAllText(Path.Combine(data, "importer.txt"), importer);
+        File.Delete(calls);
+        Same(SetupNeed.Rebuild, new GameSetup(Open(), game).Need());
+        await new GameSetup(Open(), game).Run(null, (_, _) => { }, default);
+        Same(SetupNeed.Nothing, new GameSetup(Open(), game).Need());
+        Same(build, File.ReadAllText(Open().BuildStamp(game)));
+        return string.Join(" ", File.ReadAllLines(calls));
+    }
+    Same("code", await Update("build-b", "build-b\r\nbuild-0\r\nbuild-a\r\n"));
+    True(File.Exists(kept));
+    // Not listed, a list left over from another build, then an update that fails partway.
+    Same("full", await Update("build-c", "build-c\nbuild-a\n"));
+    False(File.Exists(kept));
+    Directory.CreateDirectory(Path.Combine(data, "decompiler_out", game.Id()));
+    Same("full", await Update("build-d", "build-x\nbuild-c\n"));
+    Same("code full", await Update("build-e", "build-e\nbuild-d\n", "code fails"));
+    False(File.Exists(kept));
+    Directory.Delete(Path.Combine(data, "decompiler_out", game.Id()));
+    Same("full", await Update("build-f", "build-f\nbuild-e\n"));
+});
+
+await Check("An interrupted code update gets a full rebuild", async () =>
+{
+    var (home, setup, iso) = NewSetup("code-interrupted", "ok");
+    var data = Path.Combine(home, "data");
+    await setup.Run(iso, (_, _) => { }, default);
+    Directory.CreateDirectory(Path.Combine(data, "decompiler_out", "jak1"));
+    Directory.CreateDirectory(Path.Combine(data, "out", "jak1", "obj"));
+    File.WriteAllText(Path.Combine(data, Installation.BuildFile), "build-b");
+    File.WriteAllText(Path.Combine(data, Installation.CodeUpdateFile), "build-b\nbuild-a\n");
+    File.WriteAllText(Path.Combine(data, "importer.txt"), "slow");
+    File.Delete(Path.Combine(data, "calls.txt"));
+    using var cancel = new CancellationTokenSource();
+    try
+    {
+        await NewSetupIn(home).Run(null, (stage, fraction) => { if (stage == SetupStage.Game && fraction > .1) cancel.Cancel(); }, cancel.Token);
+        throw new Exception("The cancelled update finished.");
+    }
+    catch (OperationCanceledException) { }
+    Same(SetupNeed.Rebuild, NewSetupIn(home).Need());
+    File.WriteAllText(Path.Combine(data, "importer.txt"), "ok");
+    await NewSetupIn(home).Run(null, (_, _) => { }, default);
+    Same("code full", string.Join(" ", File.ReadAllLines(Path.Combine(data, "calls.txt"))));
+});
+
 foreach (var (game, boot) in new[] { (GameTitle.Jak2, "SCUS_972.65"), (GameTitle.Jak3, "SCUS_973.30") })
 await Check($"{game} keeps a validated disc across interrupted setup and rebuilds once per update", async () =>
 {
@@ -715,8 +783,10 @@ internal static class FakeImporter
         var behaviour = File.ReadAllText(Path.Combine(project, "importer.txt")).Trim();
         File.WriteAllLines(Path.Combine(project, "arguments.txt"), args);
         File.WriteAllText(Path.Combine(project, "process.txt"), Environment.ProcessId.ToString());
-        bool disc = args.Contains("--extract");
-        if (args.Contains("--game"))
+        bool disc = args.Contains("--extract"), code = !disc && !args.Contains("--decompile");
+        File.AppendAllText(Path.Combine(project, "calls.txt"), code ? "code\n" : "full\n");
+        if (code && behaviour == "code fails") return 0;
+        if (args.Contains("--game") && !(code && args[Array.IndexOf(args, "--game") + 1] == "jak1"))
         {
             var game = args[Array.IndexOf(args, "--game") + 1];
             if (disc)

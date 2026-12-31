@@ -23,6 +23,12 @@ public sealed class Installation
     /// <summary>In data. The packaging script writes it, so it also marks a download.</summary>
     public const string BuildFile = "build-id.txt";
 
+    /// <summary>
+    /// In data. Names this build, then the earlier builds that differ from it only in game code.
+    /// Their levels, textures and other converted files are still right.
+    /// </summary>
+    public const string CodeUpdateFile = "code-update.txt";
+
     private Installation() { }
 
     /// <summary>The top folder. Only used to name files in messages.</summary>
@@ -66,6 +72,21 @@ public sealed class Installation
         if (!IsDownload) return true;
         var stamp = BuildStamp(title);
         try { return !string.IsNullOrWhiteSpace(Build) && File.Exists(stamp) && File.ReadAllText(stamp).Trim() == Build; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>True when only the game code changed since this game was last built.</summary>
+    internal bool OnlyCodeChanged(GameTitle title)
+    {
+        if (string.IsNullOrWhiteSpace(Build)) return false;
+        try
+        {
+            var stamp = BuildStamp(title);
+            var list = Path.Combine(Project, CodeUpdateFile);
+            if (!File.Exists(stamp) || !File.Exists(list)) return false;
+            var builds = File.ReadAllLines(list).Select(line => line.Trim()).Where(line => line.Length > 0).ToArray();
+            return builds.Length > 1 && builds[0] == Build && builds.Skip(1).Contains(File.ReadAllText(stamp).Trim());
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 

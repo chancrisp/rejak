@@ -11,7 +11,7 @@ public enum SetupNeed { Nothing, Rebuild, Disc }
 public enum SetupStage { Disc, Levels, Game, Maps }
 
 /// <summary>Follows the importer's own output. The shares of the bar come from a timed 63-second import.</summary>
-public sealed partial class ImportProgress(long discBytes, int levelFiles = 25)
+public sealed partial class ImportProgress(long discBytes, int levelFiles = 25, bool codeOnly = false)
 {
     // Where each stage starts on the bar.
     private const double Levels = .20, Game = .34;
@@ -19,7 +19,7 @@ public sealed partial class ImportProgress(long discBytes, int levelFiles = 25)
     private long _copied;
     private int _levels;
 
-    public SetupStage Stage { get; private set; } = discBytes > 0 ? SetupStage.Disc : SetupStage.Levels;
+    public SetupStage Stage { get; private set; } = codeOnly ? SetupStage.Game : discBytes > 0 ? SetupStage.Disc : SetupStage.Levels;
     public double Fraction { get; private set; }
 
     /// <summary>The importer exits normally even when the last step fails, so this is the only sign that it finished.</summary>
@@ -48,7 +48,10 @@ public sealed partial class ImportProgress(long discBytes, int levelFiles = 25)
         else if (Stage == SetupStage.Levels && Level().IsMatch(line))
             Move(SetupStage.Levels, Levels + (Game - Levels) * Math.Min(1, (4.0 + ++_levels) / (4 + levelFiles)));
         else if (Built().Match(line) is { Success: true } built)
-            Move(SetupStage.Game, Game + (.98 - Game) * Math.Min(100, int.Parse(built.Groups[1].Value)) / 100);
+        {
+            double start = codeOnly ? 0 : Game;
+            Move(SetupStage.Game, start + (.98 - start) * Math.Min(100, int.Parse(built.Groups[1].Value)) / 100);
+        }
         else if (line.Contains("Successfully built all "))
             Finished = true;
         return Fraction > before;
@@ -132,6 +135,7 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
         KeepLinkedFolders(iso is not null);
         KeepDiscImages(iso);
         using var importLock = installation.IsDownload || title == GameTitle.Jak3 ? LockImport() : null;
+        if (iso is null && await UpdateCode(report, cancel)) return;
         if (SeparateBuild)
         {
             // The stock extractor replaces its destination. Only give it a new, private
@@ -200,6 +204,30 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
             // A refused or cancelled disc leaves the earlier copy as it was.
             if (aside is not null && !Path.Exists(DiscFolder)) Directory.Move(aside, DiscFolder);
         }
+    }
+
+    // Compiles the new game code and keeps everything else. Returns false when that needs a full rebuild.
+    private async Task<bool> UpdateCode(Action<SetupStage, double> report, CancellationToken cancel)
+    {
+        if (!installation.OnlyCodeChanged(title) || !HasData || title == GameTitle.Jak3 && installation.Jak3BuildIncomplete ||
+            !BuildFolders.Append(Path.Combine(installation.Project, "decompiler_out", title.Id())).All(Directory.Exists))
+            return false;
+        // Without the stamp, an interrupted update gets a full rebuild next time.
+        File.Delete(Stamp);
+        if (title == GameTitle.Jak3) File.WriteAllText(installation.Jak3BuildState, "building");
+        try
+        {
+            await Import(null, new ImportProgress(0, codeOnly: true), report, cancel, codeOnly: true);
+            await CompleteBuild(report, cancel);
+        }
+        catch (Exception error) when (error is not OperationCanceledException) // The full rebuild explains lasting problems.
+        {
+            Debug.WriteLine(error);
+            return false;
+        }
+        if (title == GameTitle.Jak3) File.WriteAllText(installation.Jak3BuildState, "complete");
+        report(SetupStage.Game, 1);
+        return true;
     }
 
     private void PrepareBuild()
@@ -279,9 +307,10 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
     }
 
     private async Task Import(string? iso, ImportProgress progress, Action<SetupStage, double> report,
-                              CancellationToken cancel, string? stage = null, bool extractOnly = false)
+                              CancellationToken cancel, string? stage = null, bool extractOnly = false, bool codeOnly = false)
     {
-        string[] steps = iso is null
+        string[] steps = codeOnly ? [DiscFolder, "--folder", "--compile"]
+            : iso is null
             ? [DiscFolder, "--decompile", "--compile"]
             : extractOnly ? [iso, "--extract", "--validate"]
             : [iso, "--extract", "--validate", "--decompile", "--compile"];
@@ -295,7 +324,8 @@ public sealed class GameSetup(Installation installation, GameTitle title = GameT
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
-        string[] game = !SeparateBuild ? ["--menu-textures", Textures]
+        string[] game = codeOnly ? ["--game", title.Id()]
+            : !SeparateBuild ? ["--menu-textures", Textures]
             : stage is null ? ["--game", title.Id(), "--folder"]
             : ["--game", title.Id(), "--extract-path", stage];
         foreach (var argument in (string[])[.. steps, "--proj-path", installation.Project, .. game, "--disable-ansi"])

@@ -86,7 +86,8 @@ foreach ($file in $files | ForEach-Object { "data/$_" }) {
     $hash.AppendData([Text.Encoding]::UTF8.GetBytes("$file`n"))
     $hash.AppendData([IO.File]::ReadAllBytes("$folder/$file"))
 }
-foreach ($file in 'DiscArt.cs', 'DiscSounds.cs', 'ReplayLibrary.cs', 'Download/DiscMenu.cs', 'Download/DownloadAssets.cs', 'Download/AtlasPlate.cs') {
+$makers = 'DiscArt.cs', 'DiscSounds.cs', 'ReplayLibrary.cs', 'Download/DiscMenu.cs', 'Download/DownloadAssets.cs', 'Download/AtlasPlate.cs'
+foreach ($file in $makers) {
     $hash.AppendData([IO.File]::ReadAllBytes("$root/launcher/$file"))
 }
 $build = [BitConverter]::ToString($hash.GetHashAndReset()).Replace('-', '').Substring(0, 16).ToLowerInvariant()
@@ -94,6 +95,21 @@ $build = [BitConverter]::ToString($hash.GetHashAndReset()).Replace('-', '').Subs
 $known = @{ '5542b799a19a050c' = '516136d3eaf5d6c9' }
 if ($known[$build]) { $build = $known[$build] }
 [IO.File]::WriteAllText("$folder/data/build-id.txt", "$build`n")
+
+# When only game code or shaders changed since a player's build, the launcher keeps the converted levels
+# and textures and just compiles. Everything else counts here, including the tools and project files.
+$hash = [Security.Cryptography.IncrementalHash]::CreateHash('SHA256')
+$hash.AppendData([Text.Encoding]::UTF8.GetBytes("$($trees -join "`n")`n"))
+foreach ($file in $files | Where-Object { $_ -notmatch '^goal_src/.+\.gc$|^game/graphics/opengl_renderer/shaders/' }) {
+    $hash.AppendData([Text.Encoding]::UTF8.GetBytes("$file`n"))
+    $hash.AppendData([IO.File]::ReadAllBytes("$folder/data/$file"))
+}
+foreach ($file in $makers) { $hash.AppendData([IO.File]::ReadAllBytes("$root/launcher/$file")) }
+$converted = [BitConverter]::ToString($hash.GetHashAndReset()).Replace('-', '').Substring(0, 16).ToLowerInvariant()
+# Every released build and its converted files. Add each release here.
+$released = [ordered]@{ '516136d3eaf5d6c9' = '5e73156828e1c373' } # Beta 0.2 and 0.2.1
+$updates = @($build) + @($released.Keys | Where-Object { $_ -ne $build -and $released[$_] -eq $converted })
+[IO.File]::WriteAllText("$folder/data/code-update.txt", ($updates -join "`n") + "`n")
 
 $dotnet = Split-Path (Get-Command dotnet).Source
 Copy-Item "$root/LICENSE" "$folder/licenses/ReJak.txt"
@@ -145,4 +161,5 @@ $digest = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvaria
 [IO.File]::WriteAllText("$zip.sha256", "$digest  ReJak.zip`n")
 Invoke-Tool python @('-B', "$root/launcher/tests/verify-package.py", $zip, $label)
 $count = [IO.Directory]::GetFiles($folder, '*', 'AllDirectories').Length
-"{0}`n{1:N0} files, {2:N0} MB. Build {3}." -f $zip, $count, ((Get-Item $zip).Length / 1MB), $build
+"{0}`n{1:N0} files, {2:N0} MB. Build {3}, converted files {4}. Code-only update from: {5}." -f $zip, $count, ((Get-Item $zip).Length / 1MB), $build,
+    $converted, $(if ($updates.Count -gt 1) { $updates[1..($updates.Count - 1)] -join ', ' } else { 'none' })

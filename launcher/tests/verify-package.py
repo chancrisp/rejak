@@ -39,6 +39,9 @@ def verify(path, version):
             raise ValueError("Unexpected release version")
         if not re.fullmatch(rb"[0-9a-f]{16}", archive.read("ReJak/data/build-id.txt").strip()):
             raise ValueError("Invalid build ID")
+        updates = archive.read("ReJak/data/code-update.txt").decode().split()
+        if updates[:1] != [archive.read("ReJak/data/build-id.txt").decode().strip()]:
+            raise ValueError("The code update list is for another build")
         for filename in ("Readme.txt", "ReJak.exe", "bin/extractor.exe", "bin/rejak-atlas.exe",
                          "launcher/ReJak.Launcher.exe", "launcher/ReJak.Launcher.dll",
                          "launcher/ReJak.Launcher.runtimeconfig.json", "launcher/coreclr.dll",

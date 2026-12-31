@@ -17,7 +17,7 @@ Updating from an earlier version
 Close ReJak. Back up your ReJak folder and %APPDATA%\ReJak first. Extract
 the ZIP separately, then copy the contents of the new ReJak folder over
 the existing one, replacing matching files. Keep your existing data folder.
-ReJak rebuilds each game once from its saved disc copy. A new folder with no
+ReJak updates each game once, using its saved disc copy. A new folder with no
 disc data will ask for the ISO again. To go back, use the backed-up folder.
 Campaign saves stay in %APPDATA%\ReJak. Keep the installation folder too
 if you want to retain practice profiles and The Last Seed progress.
