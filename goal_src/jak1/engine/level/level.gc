@@ -716,7 +716,7 @@
     (when (and (= (-> this name) 'sunspire) (not (-> this vis-info 0)))
       (return #t))
     ;; og:preserve-this pc port added option to show every actor regardless
-    (if (not (-> *pc-settings* ps2-actor-vis?)) (return #t)))
+    (if (not (or *ps2-look?* (-> *pc-settings* ps2-actor-vis?))) (return #t)))
   ;; check the vis bits!
   (let* (;; lwu v1, 388(a0)
          (vis-data (-> this vis-bits))

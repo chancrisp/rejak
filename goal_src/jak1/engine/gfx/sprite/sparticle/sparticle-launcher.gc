@@ -669,7 +669,7 @@
          ;; og:preserve-this can we see it?
          (#if (not PC_PORT)
            (sphere-in-view-frustum? (the-as sphere gp-1))
-           (if (-> *pc-settings* ps2-parts?)
+           (if (or *ps2-look?* (-> *pc-settings* ps2-parts?))
              ;; og:preserve-this pc port: launchers have larger bsphere if you have ps2 parts off
              (sphere-in-view-frustum? (the-as sphere gp-1))
              (sphere-in-view-frustum? (the-as sphere (begin (*! (-> gp-1 w) 8.0) gp-1))))))))))
@@ -698,7 +698,7 @@
         (set! f30-0 0.0))
       ;; og:preserve-this if we have ps2 particles off, say we're at the camera
       (with-pc
-        (if (not (-> *pc-settings* ps2-parts?)) (set! f30-0 0.0)))
+        (if (not (or *ps2-look?* (-> *pc-settings* ps2-parts?))) (set! f30-0 0.0)))
       ;; loop over particles in the group.
       (let ((s2-1 (-> this length)))
         (while (begin

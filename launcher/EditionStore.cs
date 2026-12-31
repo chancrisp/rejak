@@ -60,6 +60,8 @@ internal static class EditionNames
     };
 }
 
+public enum Ps2Look { Off, Ps2, Tv }
+
 public sealed record EditionSettings(
     int Fps, int Msaa, float Deadzone, bool Subtitles, bool InvertCameraX, bool VSync,
     bool SmoothMovement = false, int CameraDistance = 0, int Saturation = 100,
@@ -69,6 +71,7 @@ public sealed record EditionSettings(
     public const float MouseXSpeed = 15, MouseYSpeed = 10;
     public bool SwapTriggers { get; init; } // The in-game R1/R2 setting also affects mapped controls.
     public bool ExtraCheckpoints { get; init; }
+    public Ps2Look Look { get; init; }
 }
 
 /// <summary>
@@ -177,7 +180,7 @@ public sealed class EditionStore(Installation installation)
     {
         var profile = ProfileOf(edition);
         var settings = Read(profile);
-        return settings with { ExtraCheckpoints = ExtraRetries(profile, out _) };
+        return settings with { ExtraCheckpoints = ExtraRetries(profile, out _), Look = LookOf(profile, out _) };
     });
 
     // The game rewrites pc-settings.gc on exit. Store the opt-in beside it,
@@ -196,6 +199,23 @@ public sealed class EditionStore(Installation installation)
             if (value is "on" or "off") return value == "on";
         }
         throw new InvalidDataException($"Check {path}. Set the value to on or off.");
+    }
+
+    // Kept beside pc-settings.gc for the same reason. Off leaves no file behind for new profiles.
+    private const string LookFile = "rejak-ps2-look.txt";
+    private static readonly string[] LookNames = ["off", "ps2", "tv"];
+    private static Ps2Look LookOf(Profile profile, out byte[]? original)
+    {
+        original = null;
+        var path = SettingsFile(profile, LookFile);
+        if (!Exists(path)) return Ps2Look.Off;
+        if (new FileInfo(path).Length <= 32)
+        {
+            original = File.ReadAllBytes(path);
+            var index = Array.IndexOf(LookNames, Encoding.UTF8.GetString(original).Trim());
+            if (index >= 0) return (Ps2Look)index;
+        }
+        throw new InvalidDataException($"Check {path}. Set the value to off, ps2 or tv.");
     }
 
     // Beta 0.2 and earlier started Jak II and Jak 3 with Discord off. Turn it on once per profile.
@@ -241,9 +261,12 @@ public sealed class EditionStore(Installation installation)
         var profile = ProfileOf(edition);
         CheckProfile(profile);
         var current = ExtraRetries(profile,out var original);
+        var look = LookOf(profile, out var oldLook);
         Save(profile,settings);
         if (profile.Game == GameTitle.Jak2 && current != settings.ExtraCheckpoints)
             WriteFile(SettingsFile(profile, RetryFile), Encoding.UTF8.GetBytes(settings.ExtraCheckpoints ? "on\n" : "off\n"), original);
+        if (look != settings.Look)
+            WriteFile(SettingsFile(profile, LookFile), Encoding.UTF8.GetBytes(LookNames[(int)settings.Look] + "\n"), oldLook);
         return true;
     });
 
@@ -434,6 +457,8 @@ public sealed class EditionStore(Installation installation)
 
         var settings = Read(profile);
         if (ExtraRetries(profile, out _)) last = [.. last, "--rejak-checkpoints"];
+        var look = LookOf(useControlsFrom is { } chosen ? ProfileOf(chosen) : profile, out _);
+        if (look != Ps2Look.Off) last = [.. last, "--rejak-ps2-look", ((int)look).ToString(CultureInfo.InvariantCulture)];
         var input = SettingsFile(profile, "input-settings.json");
         CheckJson(input);
         CheckJson(SettingsFile(profile, "display-settings.json"));
@@ -496,6 +521,7 @@ public sealed class EditionStore(Installation installation)
         : settings.Msaa is not (1 or 2 or 4 or 8 or 16) ? "MSAA must be 1, 2, 4, 8 or 16."
         : settings.Saturation is < 0 or > 100 ? "Saturation must be from 0% to 100%."
         : settings.CameraDistance is < 0 or > 2 ? "Select Original, Far or Farther for camera distance."
+        : !Enum.IsDefined(settings.Look) ? "Select Off, PS2 or PS2 + TV for PS2 look."
         : !(settings.Deadzone >= 0 && settings.Deadzone <= 1) ? "Stick deadzone must be from 0 to 1."
         : !float.IsFinite(settings.MouseX) || !float.IsFinite(settings.MouseY) ? "Mouse speed must be a number."
         : null;

@@ -82,6 +82,9 @@ struct GfxGlobalSettings {
   int brightness_contrast_alpha = 128;
   std::atomic<int> saturation_percent{100};
 
+  // Launch-only. Draws at the original resolution without modern filtering.
+  enum class Ps2Look { Off, Ps2, Tv } ps2_look = Ps2Look::Off;
+
   // current renderer
   const GfxRendererModule* renderer;
 

@@ -1,5 +1,7 @@
 #include "Shader.h"
 
+#include <set>
+
 #include "common/log/log.h"
 #include "common/util/Assert.h"
 #include "common/util/FileUtil.h"
@@ -42,6 +44,28 @@ Shader::Shader(const std::string& shader_name, GameVersion version) : m_name(sha
       ASSERT(source->starts_with("#version") && version_end != std::string::npos);
       source->insert(version_end + 1, "#define REJAK_JAK2_REIMAGINED 1\n#line 2\n");
     }
+  }
+
+  // The PS2 chose a mip level from distance alone, so surfaces seen edge-on stayed sharp and
+  // shimmered. The smaller screen derivative gives the same level at any angle.
+  static const std::set<std::string> distance_mips = {
+      "tfrag3", "shrub", "etie", "etie_base", "tie_wind", "merc2", "generic", "hfrag"};
+  if (Gfx::g_global_settings.ps2_look != GfxGlobalSettings::Ps2Look::Off &&
+      distance_mips.contains(shader_name)) {
+    const auto version_end = frag_src.find('\n');
+    ASSERT(frag_src.starts_with("#version") && version_end != std::string::npos);
+    frag_src.insert(version_end + 1, R"(vec4 ps2_texture(sampler2D tex, vec2 uv) {
+  vec2 size = vec2(textureSize(tex, 0));
+  vec2 dx = dFdx(uv) * size;
+  vec2 dy = dFdy(uv) * size;
+  float sum = dot(dx, dx) + dot(dy, dy);
+  float det = dx.x * dy.y - dx.y * dy.x;
+  float least = 0.5 * (sum - sqrt(max(sum * sum - 4.0 * det * det, 0.0)));
+  return textureLod(tex, uv, 0.5 * log2(max(least, 1e-8)));
+}
+#define texture(tex, uv) ps2_texture(tex, uv)
+#line 2
+)");
   }
 
   m_vert_shader = glCreateShader(GL_VERTEX_SHADER);

@@ -49,6 +49,12 @@
 
 (defun-extern get-pckernel-version pckernel-version)
 
+;; The launcher picks the PS2 look before the game starts. It overrides the graphics settings below
+;; without changing them.
+(define *ps2-look?* (and (nonzero? pc-get-ps2-look) (nonzero? (pc-get-ps2-look))))
+
+(define *ps2-look-saved-fps* 0)
+
 (defconstant PS2_VOICE_AMOUNT 48)
 
 (defconstant PC_VOICE_AMOUNT 256)

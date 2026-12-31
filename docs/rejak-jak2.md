@@ -61,7 +61,7 @@ Click a section of the pause ring to open it. Use the wheel to move between sect
 
 ## Launcher shortcuts
 
-- **F1 · Settings** changes frame rate, anti-aliasing, VSync, stick deadzone, smooth movement, camera direction and distance, subtitles and saturation. New profiles start with a 120 FPS target, VSync off and **Camera X** set to **Modern**.
+- **F1 · Settings** changes the PS2 look, frame rate, anti-aliasing, VSync, stick deadzone, smooth movement, camera direction and distance, subtitles and saturation. New profiles start with a 120 FPS target, VSync off and **Camera X** set to **Modern**.
 - **F2 · Trophies** shows 41 local awards with original names and artwork. The goals follow the [PS3 trophy list](https://www.truetrophies.com/game/Jak-2/trophies). Select a trophy to read its requirement. Reopen the list after play to see new awards.
 - **F3 · Debug Mode** opens the checkpoint picker.
 - **F4 · Controls** lets you rebind keys, mouse buttons and controller inputs. Adjust **Mouse camera** and **Mouse speed** here, then choose **Save**.

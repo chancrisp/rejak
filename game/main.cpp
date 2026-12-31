@@ -158,6 +158,9 @@ int main(int argc, char** argv) {
                "Enable the Reimagined terrain detail prototype for Jak 1");
   app.add_flag("--jak2-reimagined", Gfx::g_global_settings.jak2_reimagined,
                "Enable Jak II Reimagined lighting, surfaces and handling");
+  app.add_option("--rejak-ps2-look", Gfx::g_global_settings.ps2_look,
+                 "Match the PS2 picture: 0 = off, 1 = PS2, 2 = PS2 on a TV")
+      ->check(CLI::Range(0, 2));
   app.add_flag("--rejak-trial", time_trial, "Run a Jak II Reimagined Debug Mode time trial");
   auto* debug_mode = app.add_option("--rejak-debug", debug_checkpoint,
                                     "Start a checkpoint in the selected game's dedicated debug profile");

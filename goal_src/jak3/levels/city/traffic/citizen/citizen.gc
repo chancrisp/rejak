@@ -567,7 +567,7 @@
       (when (!= *nav-enemy-dummy-shadow-control* s5-6)
         (let ((f0-10 (vector-vector-distance (camera-pos) (-> this root trans))))
           (#when PC_PORT ;; og:preserve-this shadow cull toggle
-              (if (not (-> *pc-settings* ps2-shadow?))
+              (if (not (or *ps2-look?* (-> *pc-settings* ps2-shadow?)))
                   (set! f0-10 0.0)))
           (cond
             ((< 163840.0 f0-10)

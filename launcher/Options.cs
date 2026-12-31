@@ -14,7 +14,7 @@ public partial class MainWindow
 
     private void BuildOptions()
     {
-        string[] labels = ["Frame rate", "Anti aliasing", "VSync", "Stick deadzone",
+        string[] labels = ["PS2 look", "Frame rate", "Anti aliasing", "VSync", "Stick deadzone",
                            "Smooth movement", "Camera X", "Camera distance", "Subtitles", "Extra checkpoints"];
         foreach (string label in labels)
         {
@@ -139,15 +139,16 @@ public partial class MainWindow
         var previous = draft;
         draft = index switch
         {
-            0 => draft with { Fps = Cycle(draft.Fps, step, 60, 100, 120, 150) },
-            1 => draft with { Msaa = Cycle(draft.Msaa, step, 1, 2, 4, 8) },
-            2 => draft with { VSync = !draft.VSync },
-            3 => draft with { Deadzone = Math.Clamp(MathF.Round(draft.Deadzone + step * .01f, 2), 0, 1) },
-            4 => draft with { SmoothMovement = !draft.SmoothMovement },
-            5 => draft with { InvertCameraX = !draft.InvertCameraX },
-            6 => draft with { CameraDistance = Cycle(draft.CameraDistance, step, 0, 1, 2) },
-            7 => draft with { Subtitles = !draft.Subtitles },
-            8 => draft with { ExtraCheckpoints = !draft.ExtraCheckpoints },
+            0 => draft with { Look = (Ps2Look)Cycle((int)draft.Look, step, 0, 1, 2) },
+            1 => draft with { Fps = Cycle(draft.Fps, step, 60, 100, 120, 150) },
+            2 => draft with { Msaa = Cycle(draft.Msaa, step, 1, 2, 4, 8) },
+            3 => draft with { VSync = !draft.VSync },
+            4 => draft with { Deadzone = Math.Clamp(MathF.Round(draft.Deadzone + step * .01f, 2), 0, 1) },
+            5 => draft with { SmoothMovement = !draft.SmoothMovement },
+            6 => draft with { InvertCameraX = !draft.InvertCameraX },
+            7 => draft with { CameraDistance = Cycle(draft.CameraDistance, step, 0, 1, 2) },
+            8 => draft with { Subtitles = !draft.Subtitles },
+            9 => draft with { ExtraCheckpoints = !draft.ExtraCheckpoints },
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
         if (draft != previous) sounds.Adjust();
@@ -157,11 +158,19 @@ public partial class MainWindow
     private void DisplayValues()
     {
         static string Toggle(bool on) => on ? "On" : "Off";
-        string[] values = [$"{draft.Fps} FPS", draft.Msaa == 1 ? "Off" : $"{draft.Msaa}X MSAA",
+        bool ps2 = draft.Look != Ps2Look.Off;
+        string[] values = [draft.Look switch { Ps2Look.Ps2 => "PS2", Ps2Look.Tv => "PS2 + TV", _ => "Off" },
+                           $"{(ps2 ? Math.Min(draft.Fps, 60) : draft.Fps)} FPS", ps2 || draft.Msaa == 1 ? "Off" : $"{draft.Msaa}X MSAA",
                            Toggle(draft.VSync), FormattableString.Invariant($"{draft.Deadzone:0.##%}"),
                            Toggle(draft.SmoothMovement), draft.InvertCameraX ? "Original" : "Modern",
                            draft.CameraDistance switch { 1 => "Far", 2 => "Farther", _ => "Original" },
                            Toggle(draft.Subtitles), Toggle(draft.ExtraCheckpoints), $"{draft.Saturation}%"];
+        // The PS2 look sets these two itself. The player's own values return when it is off.
+        foreach (int index in new[] { 1, 2 })
+        {
+            rows[index].Row.IsEnabled = !ps2;
+            rows[index].Row.Opacity = ps2 ? .45 : 1;
+        }
         Saturation.Value = draft.Saturation;
         Ps2Label.Lit = draft.Saturation == EditionSettings.Ps2Saturation;
         ShowColorPreview(Saturation.IsKeyboardFocusWithin);
@@ -179,9 +188,9 @@ public partial class MainWindow
         {
             CheckIdle();
             draft = store.Read(Selected);
-            rows[8].Row.Visibility = section == GameTitle.Jak2 ? Visibility.Visible : Visibility.Collapsed;
+            rows[9].Row.Visibility = section == GameTitle.Jak2 ? Visibility.Visible : Visibility.Collapsed;
             foreach (var entry in rows)
-                if (entry.Row != Saturation) entry.Row.Height = section == GameTitle.Jak2 ? 44 : 50;
+                if (entry.Row != Saturation) entry.Row.Height = section == GameTitle.Jak2 ? 40 : 44;
             EditionTitle.Text = $"{EditionName} settings";
             DisplayValues();
             Home.Visibility = Visibility.Collapsed;
@@ -219,7 +228,7 @@ public partial class MainWindow
 
     private void NavigateOptions(Key key)
     {
-        var visible = rows.Where(r => r.Row.IsVisible).ToList();
+        var visible = rows.Where(r => r.Row.IsVisible && r.Row.IsEnabled).ToList();
         int index = visible.FindIndex(r => r.Row.IsFocused);
         switch (key)
         {

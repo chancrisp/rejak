@@ -1112,6 +1112,10 @@ void pc_set_msaa(int samples) {
   Gfx::g_global_settings.msaa_samples = samples;
 }
 
+int pc_get_ps2_look() {
+  return (int)Gfx::g_global_settings.ps2_look;
+}
+
 void pc_set_color_saturation(int percent) {
   Gfx::g_global_settings.saturation_percent.store(std::clamp(percent, 0, 100),
                                                   std::memory_order_relaxed);
@@ -1336,6 +1340,7 @@ void init_common_pc_port_functions(
   // graphics things
   make_func_symbol_func("pc-set-vsync", (void*)pc_set_vsync);
   make_func_symbol_func("pc-set-msaa", (void*)pc_set_msaa);
+  make_func_symbol_func("pc-get-ps2-look", (void*)pc_get_ps2_look);
   if (g_game_version != GameVersion::JakX) {
     make_func_symbol_func("pc-set-color-saturation", (void*)pc_set_color_saturation);
   }

@@ -612,6 +612,16 @@ void render_game_frame(int game_width,
     options.draw_region_width = draw_region_width;
     options.draw_region_height = draw_region_height;
     options.msaa_samples = msaa_samples;
+    const bool ps2_look = Gfx::g_global_settings.ps2_look != GfxGlobalSettings::Ps2Look::Off;
+    if (ps2_look) {
+      // Jak 1 drew 224 lines per field. Together the two fields made 448.
+      // The PS2 drew 512 pixels across 4:3. Wider pictures get more pixels of the same shape.
+      const float aspect =
+          draw_region_height > 0 ? (float)draw_region_width / draw_region_height : 4.f / 3.f;
+      options.game_res_w = std::clamp((int)std::lround(512.f * aspect * 3.f / 4.f), 320, 4096);
+      options.game_res_h = g_game_version == GameVersion::Jak1 ? 448 : 416;
+      options.msaa_samples = 1;
+    }
     options.brightness_contrast_color = brightness_contrast_color;
     options.brightness_contrast_alpha = brightness_contrast_alpha;
     options.draw_render_debug_window = g_gfx_data->debug_gui.should_draw_render_debug();
@@ -633,14 +643,16 @@ void render_game_frame(int game_width,
     if (g_gfx_data->debug_gui.get_screenshot_flag() || g_want_screenshot) {
       g_want_screenshot = false;
       options.save_screenshot = true;
-      options.internal_res_screenshot = true;
-      options.game_res_w = g_screen_shot_settings->width;
-      options.game_res_h = g_screen_shot_settings->height;
-      options.window_framebuffer_width = options.game_res_w;
-      options.window_framebuffer_height = options.game_res_h;
-      options.draw_region_width = options.game_res_w;
-      options.draw_region_height = options.game_res_h;
-      options.msaa_samples = g_screen_shot_settings->msaa;
+      if (!ps2_look) {
+        options.internal_res_screenshot = true;
+        options.game_res_w = g_screen_shot_settings->width;
+        options.game_res_h = g_screen_shot_settings->height;
+        options.window_framebuffer_width = options.game_res_w;
+        options.window_framebuffer_height = options.game_res_h;
+        options.draw_region_width = options.game_res_w;
+        options.draw_region_height = options.game_res_h;
+        options.msaa_samples = g_screen_shot_settings->msaa;
+      }
       options.screenshot_path =
           file_util::make_screenshot_filepath(g_game_version, get_screen_shot_name());
     }
@@ -654,7 +666,8 @@ void render_game_frame(int game_width,
       }
       options.screenshot_path = path;
       options.save_screenshot = true;
-      options.internal_res_screenshot = true;
+      // The PS2 look only has square pixels once it reaches the window.
+      options.internal_res_screenshot = !ps2_look;
       options.quick_screenshot = false;
     }
 

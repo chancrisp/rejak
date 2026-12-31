@@ -7,6 +7,7 @@
 
 #include "common/global_profiler/GlobalProfiler.h"
 
+#include "game/graphics/gfx.h"
 #include "game/runtime.h"
 
 constexpr float LOAD_BUDGET = 4.5f;
@@ -33,9 +34,12 @@ u64 add_texture(TexturePool& pool, const tfrag3::Texture& tex, bool is_common) {
                  tex.data.data());
   }
   glGenerateMipmap(GL_TEXTURE_2D);
-  float aniso = 0.0f;
-  glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &aniso);
-  glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, aniso);
+  // The PS2 had no anisotropic filtering.
+  if (Gfx::g_global_settings.ps2_look == GfxGlobalSettings::Ps2Look::Off) {
+    float aniso = 0.0f;
+    glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &aniso);
+    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, aniso);
+  }
   if (tex.load_to_pool) {
     TextureInput in;
     in.debug_page_name = tex.debug_tpage_name;

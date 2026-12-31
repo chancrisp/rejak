@@ -1189,7 +1189,7 @@
                          ;; og:preserve-this force high lods
                          (if (#if (not PC_PORT)
                                   (< (-> dc lod-set lod (-> dc lod-set max-lod) dist) dist-w)
-                                  (and (-> *pc-settings* ps2-lod-dist?) (< (-> dc lod-set lod (-> dc lod-set max-lod) dist) dist-w)))
+                                  (and (or *ps2-look?* (-> *pc-settings* ps2-lod-dist?)) (< (-> dc lod-set lod (-> dc lod-set max-lod) dist) dist-w)))
                              (return #f)
                              )
                          )
@@ -1202,7 +1202,7 @@
                       )
                     ;; og:preserve-this lod hacks!
                     (with-pc
-                      (when (not (-> *pc-settings* ps2-lod-dist?))
+                      (when (not (or *ps2-look?* (-> *pc-settings* ps2-lod-dist?)))
                         (set! lod-idx (minmax (-> *pc-settings* lod-force-actor) 0 (-> dc lod-set max-lod)))
                         (when (> (-> dc force-lod) -1)
                           (set! lod-idx (-> dc force-lod))
@@ -1211,7 +1211,7 @@
                       )
                     (if (#if (not PC_PORT)
                              (and (< (-> dc lod-set lod lod-idx dist) dist-w) (< (-> dc force-lod) 0))
-                             (and (-> *pc-settings* ps2-lod-dist?) (< (-> dc lod-set lod lod-idx dist) dist-w) (< (-> dc force-lod) 0))
+                             (and (or *ps2-look?* (-> *pc-settings* ps2-lod-dist?)) (< (-> dc lod-set lod lod-idx dist) dist-w) (< (-> dc force-lod) 0))
                              )
                         (return #f)
                         )

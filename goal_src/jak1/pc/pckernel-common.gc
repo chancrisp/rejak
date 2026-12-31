@@ -65,8 +65,13 @@
 
 (defmethod set-frame-rate! ((obj pc-settings) (rate int) (call-handlers symbol))
   "set the target framerate."
-  (if call-handlers (pc-set-frame-rate rate))
-  (if (and (!= 'fullscreen (pc-get-display-mode)) (!= (pc-get-active-display-refresh-rate) rate)) (set! (-> obj vsync?) #f))
+  ;; The PS2 look never runs faster than the PS2. The settings file keeps the rate that was asked for.
+  (let ((asked-rate rate))
+    (when *ps2-look?*
+      (set! *ps2-look-saved-fps* rate)
+      (if (> rate 60) (set! rate 60)))
+    (if call-handlers (pc-set-frame-rate rate))
+    (if (and (!= 'fullscreen (pc-get-display-mode)) (!= (pc-get-active-display-refresh-rate) asked-rate)) (set! (-> obj vsync?) #f)))
   (set! (-> obj target-fps) rate)
   (case rate
     ((50) (set-game-setting! obj 'video-mode 'pal))
@@ -137,8 +142,8 @@
   ;; -- end TODO
   (pc-discord-rpc-set (if (-> obj discord-rpc?) 1 0))
   (when #t ;; (not (-> obj ps2-lod-dist?))
-    (pc-renderer-tree-set-lod (pc-renderer-tree-type tfrag3) (-> obj lod-force-tfrag))
-    (pc-renderer-tree-set-lod (pc-renderer-tree-type tie3) (-> obj lod-force-tie)))
+    (pc-renderer-tree-set-lod (pc-renderer-tree-type tfrag3) (if *ps2-look?* 0 (-> obj lod-force-tfrag)))
+    (pc-renderer-tree-set-lod (pc-renderer-tree-type tie3) (if *ps2-look?* 0 (-> obj lod-force-tie))))
   (when *debug-segment*
     (pc-set-collision *collision-renderer*)
     (pc-set-collision-wireframe *collision-wireframe*)
@@ -193,7 +198,7 @@
   (when (not (-> obj use-vis?))
     (update-video-hacks obj))
   (cond
-    ((not (-> obj ps2-actor-vis?))
+    ((not (or *ps2-look?* (-> obj ps2-actor-vis?)))
      ;; kinda overkill.
      (set! (-> *ACTOR-bank* birth-dist) (meters 10000))
      (set! (-> *ACTOR-bank* pause-dist) (meters 10000))
@@ -568,7 +573,7 @@
 
 (defmethod handle-output-settings ((obj pc-settings) (file file-stream))
   "handle the text writing output for the 'settings' group"
-  (format file "  (fps ~D)~%" (-> obj target-fps))
+  (format file "  (fps ~D)~%" (if (nonzero? *ps2-look-saved-fps*) *ps2-look-saved-fps* (-> obj target-fps)))
   (format file "  (msaa ~D)~%" (-> obj gfx-msaa))
   (when (!= (-> obj color-saturation) 100)
     (format file "  (color-saturation ~D)~%" (-> obj color-saturation)))

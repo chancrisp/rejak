@@ -452,6 +452,8 @@
 (define-extern pc-set-game-resolution (function int int none))
 (define-extern pc-set-brightness-contrast (function int int none))
 (define-extern pc-set-msaa (function int none))
+(define-extern pc-get-ps2-look (function int)) ;; 0 = off, 1 = PS2, 2 = PS2 + TV
+(define-extern *ps2-look?* symbol)
 (define-extern pc-set-gfx-hack (function pc-gfx-hack symbol none))
 (define-extern pc-get-unix-timestamp (function int))
 (define-extern pc-filter-debug-string? (function string float symbol))

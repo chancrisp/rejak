@@ -397,7 +397,7 @@
                 )
           ;; og:preserve-this changed for PC port so lightning can always render from farther than 2 inches away...
           (#when PC_PORT
-              (if (not (-> *pc-settings* ps2-lod-dist?)) (set! (-> self lightning-quality) 1.0)))
+              (if (not (or *ps2-look?* (-> *pc-settings* ps2-lod-dist?))) (set! (-> self lightning-quality) 1.0)))
           )
         )
       )
@@ -639,7 +639,7 @@
   "If [[target]]'s position is within `80` [[meters]], set the scale to the value provided
    @see [[elec-gate::29]]"
   ;; og:preserve-this changed for PC port so we can render it at any distance
-  (if (#if PC_PORT (or (not (-> *pc-settings* ps2-lod-dist?)) (< (vector-vector-distance (-> this root trans) (target-pos 0)) (meters 80)))
+  (if (#if PC_PORT (or (not (or *ps2-look?* (-> *pc-settings* ps2-lod-dist?))) (< (vector-vector-distance (-> this root trans) (target-pos 0)) (meters 80)))
                    (< (vector-vector-distance (-> this root trans) (target-pos 0)) (meters 80)))
       (set-elec-scale! this arg0)
       )

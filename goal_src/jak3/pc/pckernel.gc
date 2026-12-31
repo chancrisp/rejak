@@ -290,7 +290,7 @@
 
   ((method-of-type pc-settings update) obj)
 
-  (set! *hires-sky* (-> obj hires-clouds?))
+  (set! *hires-sky* (and (not *ps2-look?*) (-> obj hires-clouds?)))
 
   (when (not (led-enabled? obj))
     (disable *led-fader-state*)

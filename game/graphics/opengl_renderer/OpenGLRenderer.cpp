@@ -2139,9 +2139,18 @@ void OpenGLRenderer::do_pcrtc_effects(float alp,
   auto& shader = render_state->shaders[ShaderId::POST_PROCESSING];
   shader.activate();
   glUniform1i(glGetUniformLocation(shader.id(), "tex_T0"), 0);
-  if (m_version == GameVersion::Jak1) {
+  if (m_version != GameVersion::JakX) {
     const int percent = Gfx::g_global_settings.saturation_percent.load(std::memory_order_relaxed);
     glUniform1f(glGetUniformLocation(shader.id(), "desaturation"), (100 - percent) / 100.f);
+  }
+  const auto look = Gfx::g_global_settings.ps2_look;
+  glUniform1i(glGetUniformLocation(shader.id(), "ps2_look"), (int)look);
+  if (look != GfxGlobalSettings::Ps2Look::Off) {
+    // Jak II and Jak 3 stretched each 512x416 of their frame to 640x448 for display.
+    glUniform2f(glGetUniformLocation(shader.id(), "signal_size"),
+                window_blit_src->width * (m_version == GameVersion::Jak1 ? 1.f : 1.25f), 448.f);
+    glUniform2f(glGetUniformLocation(shader.id(), "screen_size"),
+                (float)render_state->draw_region_w, (float)render_state->draw_region_h);
   }
   if (brightness_contrast_color < 0) {
     // subtractive blend - note that color is already negative

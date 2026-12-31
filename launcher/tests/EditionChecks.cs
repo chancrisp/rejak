@@ -132,6 +132,7 @@ internal static class EditionChecks
         {
             ("ProfilePaths_AbsoluteDistinctAndReadOnly", TestProfilePathsAbsoluteDistinctAndReadOnly),
             ("Reimagined_LaunchFlagsOnlyForReimagined", TestReimaginedLaunchFlags),
+            ("Ps2Look_PersistsAndKeepsOwnSettings", TestPs2Look),
             ("Read_ReadOnlyDefaultsAndReasonableValues", TestReadReadOnlyDefaultsAndReasonableValues),
             ("Camera_Settings", TestCameraSettings),
             ("Saturation_PerEditionAndReversible", TestSaturation),
@@ -725,6 +726,30 @@ internal static class EditionChecks
                 ValidateGoalSettingsFile(settingsPath, allowUnknownKeys: false, expectedSettings: recovery, requireAllManagedKeysPresent: true);
                 AssertSettingsEqual(recovery, store.Read(Edition.Reimagined), $"Recovery round-trip after malformed '{label}'");
             }
+        }
+    }
+
+    private static void TestPs2Look(string caseDir)
+    {
+        const string flag = "--rejak-ps2-look";
+        var root = Path.Combine(caseDir, "proj");
+        CreateValidSyntheticRoot(root);
+        var store = new EditionStore(root);
+        var player = store.Read(Edition.Faithful) with { Fps = 150, Msaa = 4 };
+        store.Save(Edition.Faithful, player);
+        var file = Path.Combine(store.ProfilePath(Edition.Faithful), "OpenGOAL", "jak1", "settings", "pc-settings.gc");
+        var before = File.ReadAllText(file);
+        AssertTrue(!store.Prepare(Edition.Faithful).ArgumentList.Contains(flag), "Off adds no option");
+        foreach (var look in new[] { Ps2Look.Ps2, Ps2Look.Tv, Ps2Look.Off })
+        {
+            store.Save(Edition.Faithful, player with { Look = look });
+            AssertEqual(look, store.Read(Edition.Faithful).Look, "Saved look");
+            AssertEqual(before, File.ReadAllText(file), "The player's own graphics settings");
+            var args = store.Prepare(Edition.Faithful).ArgumentList;
+            var at = args.IndexOf(flag);
+            AssertEqual(look == Ps2Look.Off ? "" : ((int)look).ToString(), at < 0 ? "" : args[at + 1], "Look option");
+            AssertTrue(at < args.IndexOf("--"), "Look is a runtime option");
+            AssertEqual(Ps2Look.Off, store.Read(Edition.Reimagined).Look, "Editions stay separate");
         }
     }
 
