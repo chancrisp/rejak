@@ -169,6 +169,18 @@ std::vector<s16> load_sound(const fs::path& path) {
       SDL_ConvertAudioSamples(&spec, raw, length, &mono, &converted, &size) && size > 0) {
     const auto* pcm = reinterpret_cast<const s16*>(converted);
     samples.assign(pcm, pcm + size / sizeof(s16));
+    // Custom sounds are often recorded quietly. Raise them to a common peak.
+    constexpr int TARGET_PEAK = 24000;
+    int peak = 0;
+    for (const int sample : samples) {
+      peak = std::max(peak, std::abs(sample));
+    }
+    if (peak > 0 && peak < TARGET_PEAK) {
+      const float gain = std::min(static_cast<float>(TARGET_PEAK) / peak, 8.f);
+      for (auto& sample : samples) {
+        sample = static_cast<s16>(sample * gain);
+      }
+    }
   }
   SDL_free(raw);
   SDL_free(converted);

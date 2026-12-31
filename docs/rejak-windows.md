@@ -118,7 +118,7 @@ Close ReJak and back up your `ReJak` folder and `%APPDATA%\ReJak`. Extract the n
 
 Select **Trophies** in the launcher (F2 or controller Y). Click a trophy or use Up/Down to see its illustration, tier and unlock requirement. A cup marks an earned trophy and a padlock marks a locked one. Change pages with Left/Right, Page Up/Page Down, the on-screen arrows or the mouse wheel. Select **Back**, press Escape or use controller B to return. Reopen the list to refresh it.
 
-Each edition has all 39 trophies from the [Jak 1 PS3 list](https://www.truetrophies.com/game/jak-and-daxter-the-precursor-legacy-v3/trophies), with 22 bronze, 12 silver, four gold and one platinum. Unlocks appear one at a time for four seconds in the upper right. The original ReJak sound effect follows the game's effects volume.
+Each edition has all 39 trophies from the [Jak 1 PS3 list](https://www.truetrophies.com/game/jak-and-daxter-the-precursor-legacy-v3/trophies), with 22 bronze, 12 silver, four gold and one platinum. Unlocks appear one at a time for four seconds in the upper right. The original ReJak sound effect plays at a fixed level, so cutscenes and the game's effects volume don't quiet it.
 
 Reach each collectible total in one playthrough. Spent Orbs count. Collecting the same Power Cell or Scout Fly twice counts only once.
 

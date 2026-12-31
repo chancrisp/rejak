@@ -106,8 +106,9 @@ void Player::PlayUiSound(std::vector<s16> samples) {
 
 void Player::Tick(s16Output* stream, int samples) {
   std::scoped_lock lock(mTickLock);
-  // Group 0 is the Jak 1 effects volume. Mix before the master volume stage.
-  const int gain = mUiCursor < mUiSamples.size() ? mVmanager.AdjustVolToGroup(0x7ffe, 0) : 0;
+  // Fixed level: the games lower the effects volume during cutscenes and Power Cell celebrations,
+  // which is when most trophies arrive. The master volume stage then halves it.
+  constexpr int UI_GAIN = 0x6000;
   static int htick = 200;
   static int stick = 48000;
   for (int i = 0; i < samples; i++) {
@@ -139,7 +140,7 @@ void Player::Tick(s16Output* stream, int samples) {
     htick++;
     s16 ui = 0;
     if (mUiCursor < mUiSamples.size()) {
-      ui = static_cast<s16>(mUiSamples[mUiCursor++] * gain / 0x7ffe);
+      ui = static_cast<s16>(mUiSamples[mUiCursor++] * UI_GAIN / 0x7ffe);
     }
     *stream++ = mSynth.Tick(ui);
   }
