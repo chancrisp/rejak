@@ -99,7 +99,7 @@ public partial class MainWindow
     {
         var bank = activeSlot?.Save;
         atlas = new(section,regions,bank);
-        var owner = section == GameTitle.Jak1 ? $"Jak 1  /  {EditionName}" : EditionName;
+        var owner = EditionName;
         AtlasEdition.Text = owner;
         missingOnly = bank is not null && atlas.Consistent;
         AtlasSlot.Content = activeSlot is null ? "No campaign save" : bank is null ?

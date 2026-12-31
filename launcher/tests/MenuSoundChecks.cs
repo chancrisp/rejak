@@ -96,6 +96,18 @@ using (var sound = new MenuSounds(Path.Combine(root, "out", "launcher")))
     sound.Dispose();
     Check(!sound.EnqueueVoice(Cue.Back, 2000, false), "Disposed mixer accepted input.");
 }
+// The sound hardware stays ready during use, then may sleep so the PC can too.
+using (var sound = new MenuSounds(Path.Combine(root, "out", "launcher")))
+{
+    Check(sound.ReadyFor(100) == 0, "Kept the hardware awake before any use.");
+    sound.Stay(100, false);
+    sound.Stay(5100, false);
+    Check(sound.ReadyFor(5100) == MenuSounds.RestMs, "Later input must extend the time.");
+    Check(sound.ReadyFor(5100 + MenuSounds.RestMs) == 0, "Kept the hardware awake after use.");
+    sound.Stay(500000, false);
+    sound.Rest();
+    Check(sound.ReadyFor(500001) == 0, "Kept the hardware awake in the background.");
+}
 Console.WriteLine($"Passed {checks} silent menu sound checks.");
 
 static void WriteMono(string path, short[] data)

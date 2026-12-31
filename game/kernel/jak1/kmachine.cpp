@@ -450,7 +450,7 @@ void update_discord_rpc(u32 discord_info) {
           get_full_level_name(level_names, level_name_remap, level);
       const char* area_name = strcmp(full_level_name, "unknown") ? full_level_name : level;
       const char* edition_name =
-          Gfx::g_global_settings.reimagined_terrain ? "Reimagined" : "Faithful";
+          Gfx::g_global_settings.reimagined_terrain ? "Reimagined" : "Original";
       memset(&rpc, 0, sizeof(rpc));
 
       // Each area has its own picture in the ReJak Discord app, named after its level.

@@ -8,6 +8,8 @@ namespace ReJak.Launcher;
 // Quiet, low-latency Windows playback for locally generated Jak 1 menu cues.
 // Loads PCM WAV clips into memory from the sounds folder and software-mixes overlapping cues
 // through an on-demand winmm waveOut stream that closes automatically when idle.
+// Sound hardware falls asleep after about ten quiet seconds and then swallows most of the next
+// cue, so a second stream loops silence while someone is using the launcher.
 // Never modifies Windows system/app volume or mute state, and degrades to silent no-ops if
 // assets are missing, invalid, or no audio output device is available.
 public sealed class MenuSounds : IDisposable
@@ -23,12 +25,14 @@ public sealed class MenuSounds : IDisposable
     private const int RepeatDebounceMs = 25;
     private const int IdleCloseMs = 5000; // Avoids restarting the device for each cue
     private const int StalledDeviceMs = 1000;
+    internal const int RestMs = 120000; // Then stop, because an open stream keeps the PC from sleeping
     private const int MaxClipBytes = 8 * 1024 * 1024;
 
     private const uint WaveMapper = unchecked((uint)-1);
     private const uint CallbackEvent = 0x00050000u;
     private const uint WhdrDone = 0x00000001u;
     private const uint WhdrPrepared = 0x00000002u;
+    private const uint WhdrLoop = 0x00000004u | 0x00000008u; // First and last block of the loop
 
     internal enum Cue
     {
@@ -105,6 +109,7 @@ public sealed class MenuSounds : IDisposable
     private readonly AutoResetEvent waveEvent = new(false);
 
     private long nextSequence;
+    private long restAt; // 0 while the sound hardware may sleep
     private Thread? worker;
     private bool disposed;
 
@@ -126,6 +131,41 @@ public sealed class MenuSounds : IDisposable
     public void Confirm() => Trigger(Cue.Confirm);
     public void Back() => Trigger(Cue.Back);
     public void Adjust() => Trigger(Cue.Adjust);
+
+    /// <summary>Someone is using the launcher. Keeps the sound hardware ready for the next cue.</summary>
+    public void Stay() => Stay(Environment.TickCount64, startWorker: true);
+
+    internal void Stay(long nowTick, bool startWorker)
+    {
+        lock (gate)
+        {
+            if (disposed || Array.TrueForAll(clips, clip => clip is null)) return;
+            bool resting = restAt == 0;
+            restAt = nowTick + RestMs;
+            if (resting && startWorker) StartWorker();
+        }
+    }
+
+    /// <summary>The launcher is in the background.</summary>
+    public void Rest()
+    {
+        lock (gate)
+        {
+            if (disposed || restAt == 0) return;
+            restAt = 0;
+            wake.Set();
+        }
+    }
+
+    // Milliseconds left to keep the hardware ready.
+    internal int ReadyFor(long nowTick)
+    {
+        lock (gate)
+        {
+            if (restAt <= nowTick) restAt = 0;
+            return restAt == 0 ? 0 : (int)(restAt - nowTick);
+        }
+    }
 
     private void Trigger(Cue cue)
     {
@@ -171,22 +211,25 @@ public sealed class MenuSounds : IDisposable
             FadeOldestAtLimit(null, MaxActiveVoices);
             voices[slot] = new Voice { Cue = cue, Samples = clip, Sequence = nextSequence++ };
 
-            if (startWorker)
-            {
-                if (worker is null)
-                {
-                    worker = new Thread(MixerLoop)
-                    {
-                        IsBackground = true,
-                        Name = "ReJak.MenuSounds",
-                        Priority = ThreadPriority.AboveNormal,
-                    };
-                    worker.Start();
-                }
-                wake.Set();
-            }
+            if (startWorker) StartWorker();
             return true;
         }
+    }
+
+    // Caller holds gate.
+    private void StartWorker()
+    {
+        if (worker is null)
+        {
+            worker = new Thread(MixerLoop)
+            {
+                IsBackground = true,
+                Name = "ReJak.MenuSounds",
+                Priority = ThreadPriority.AboveNormal,
+            };
+            worker.Start();
+        }
+        wake.Set();
     }
 
     // Caller holds gate.
@@ -311,6 +354,17 @@ public sealed class MenuSounds : IDisposable
         }
     }
 
+    private static WaveFormatEx Format() => new()
+    {
+        FormatTag = 1, // WAVE_FORMAT_PCM
+        Channels = OutputChannels,
+        SamplesPerSec = SampleRate,
+        BitsPerSample = 16,
+        BlockAlign = OutputChannels * 2,
+        AvgBytesPerSec = SampleRate * OutputChannels * 2,
+        Size = 0,
+    };
+
     private void MixerLoop()
     {
         var buffers = new short[BufferCount][];
@@ -323,6 +377,41 @@ public sealed class MenuSounds : IDisposable
         IntPtr waveOut = IntPtr.Zero;
         uint hdrSize = (uint)Marshal.SizeOf<WaveHdr>();
         var waitHandles = new WaitHandle[] { wake, waveEvent };
+        var silence = new short[BufferSamples * 10];
+        var quietHeader = new WaveHdr[1];
+        GCHandle silencePin = default, quietPin = default;
+        IntPtr quiet = IntPtr.Zero;
+        bool held = false; // Windows kept a stream, so its memory must stay where it is.
+
+        void StopSilence()
+        {
+            if (quiet == IntPtr.Zero) return;
+            _ = waveOutReset(quiet);
+            _ = waveOutUnprepareHeader(quiet, quietPin.AddrOfPinnedObject(), hdrSize);
+            held |= waveOutClose(quiet) != 0;
+            quiet = IntPtr.Zero;
+        }
+
+        void PlaySilence()
+        {
+            if (quiet != IntPtr.Zero || held) return;
+            var format = Format();
+            if (waveOutOpen(out quiet, WaveMapper, ref format, IntPtr.Zero, IntPtr.Zero, 0) != 0)
+            {
+                quiet = IntPtr.Zero;
+                return;
+            }
+            quietHeader[0] = new WaveHdr
+            {
+                Data = silencePin.AddrOfPinnedObject(),
+                BufferLength = (uint)(silence.Length * sizeof(short)),
+                Loops = uint.MaxValue,
+            };
+            IntPtr header = quietPin.AddrOfPinnedObject();
+            bool ready = waveOutPrepareHeader(quiet, header, hdrSize) == 0;
+            quietHeader[0].Flags |= WhdrLoop;
+            if (!ready || waveOutWrite(quiet, header, hdrSize) != 0) StopSilence();
+        }
 
         void CloseDevice()
         {
@@ -341,7 +430,7 @@ public sealed class MenuSounds : IDisposable
                     }
                     inFlight[i] = false;
                 }
-                _ = waveOutClose(waveOut);
+                held |= waveOutClose(waveOut) != 0;
             }
             catch (Exception ex)
             {
@@ -355,17 +444,7 @@ public sealed class MenuSounds : IDisposable
 
         bool OpenDevice()
         {
-            var format = new WaveFormatEx
-            {
-                FormatTag = 1, // WAVE_FORMAT_PCM
-                Channels = OutputChannels,
-                SamplesPerSec = SampleRate,
-                BitsPerSample = 16,
-                BlockAlign = OutputChannels * 2,
-                AvgBytesPerSec = SampleRate * OutputChannels * 2,
-                Size = 0,
-            };
-
+            var format = Format();
             waveEvent.Reset();
             uint res = waveOutOpen(
                 out waveOut,
@@ -408,12 +487,22 @@ public sealed class MenuSounds : IDisposable
                 bufferPins[i] = GCHandle.Alloc(buffers[i], GCHandleType.Pinned);
             }
             headersPin = GCHandle.Alloc(headers, GCHandleType.Pinned);
+            silencePin = GCHandle.Alloc(silence, GCHandleType.Pinned);
+            quietPin = GCHandle.Alloc(quietHeader, GCHandleType.Pinned);
             IntPtr headersAddr = headersPin.AddrOfPinnedObject();
 
             while (!Volatile.Read(ref disposed))
             {
                 if (!HasActiveVoices())
                 {
+                    if (ReadyFor(Environment.TickCount64) is > 0 and var left)
+                    {
+                        // The cues come first in case the driver only takes one stream.
+                        if (waveOut != IntPtr.Zero || !held && OpenDevice()) PlaySilence();
+                        wake.WaitOne(left);
+                        continue;
+                    }
+                    StopSilence();
                     if (waveOut != IntPtr.Zero)
                     {
                         // Keep the device warm briefly for rapid UI navigation, then release it.
@@ -433,7 +522,7 @@ public sealed class MenuSounds : IDisposable
                     }
                 }
 
-                if (waveOut == IntPtr.Zero && !OpenDevice())
+                if (waveOut == IntPtr.Zero && (held || !OpenDevice()))
                 {
                     ClearVoices();
                     continue;
@@ -477,6 +566,7 @@ public sealed class MenuSounds : IDisposable
                     if (deviceError)
                     {
                         CloseDevice();
+                        StopSilence(); // It was on the same device. The next pass starts it again.
                         ClearVoices();
                         break;
                     }
@@ -496,10 +586,13 @@ public sealed class MenuSounds : IDisposable
         finally
         {
             CloseDevice();
-            if (headersPin.IsAllocated) headersPin.Free();
+            StopSilence();
+            if (!held && headersPin.IsAllocated) headersPin.Free();
+            if (!held && silencePin.IsAllocated) silencePin.Free();
+            if (!held && quietPin.IsAllocated) quietPin.Free();
             for (int i = 0; i < BufferCount; i++)
             {
-                if (bufferPins[i].IsAllocated) bufferPins[i].Free();
+                if (!held && bufferPins[i].IsAllocated) bufferPins[i].Free();
             }
         }
     }
@@ -591,6 +684,7 @@ public sealed class MenuSounds : IDisposable
         {
             if (disposed) return;
             disposed = true;
+            restAt = 0;
             Array.Clear(voices, 0, voices.Length);
             thread = worker;
         }

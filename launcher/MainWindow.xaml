@@ -13,6 +13,7 @@
     </WindowChrome.WindowChrome>
     <Window.Resources>
         <BitmapImage x:Key="MenuScene" UriSource="Art/Menu.jpg"/>
+        <BitmapImage x:Key="Jak1Title" UriSource="Art/Jak1-Title.jpg"/>
         <BitmapImage x:Key="Jak2Title" UriSource="Art/Jak2-Title.jpg"/>
         <BitmapImage x:Key="Jak2Menu" UriSource="Art/Jak2-Menu.jpg"/>
         <BitmapImage x:Key="Jak3Title" UriSource="Art/Jak3-Title.jpg"/>
@@ -20,24 +21,6 @@
         <SolidColorBrush x:Key="MenuTint" Color="#AB53180B"/>
         <SolidColorBrush x:Key="ControlsTint" Color="#C053180B"/>
         <SolidColorBrush x:Key="OptionsTint" Color="#9E7B210A"/>
-        <LinearGradientBrush x:Key="SeamDark" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Offset="0" Color="#FF471E0C"/>
-            <GradientStop Offset=".72" Color="#FF471E0C"/>
-            <GradientStop Offset=".79" Color="#00471E0C"/>
-            <GradientStop Offset="1" Color="#00471E0C"/>
-        </LinearGradientBrush>
-        <LinearGradientBrush x:Key="SeamGold" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Offset="0" Color="#FFDA8B40"/>
-            <GradientStop Offset=".72" Color="#FFDA8B40"/>
-            <GradientStop Offset=".79" Color="#00DA8B40"/>
-            <GradientStop Offset="1" Color="#00DA8B40"/>
-        </LinearGradientBrush>
-        <LinearGradientBrush x:Key="SeamLight" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Offset="0" Color="#FFFEE59D"/>
-            <GradientStop Offset=".72" Color="#FFFEE59D"/>
-            <GradientStop Offset=".79" Color="#00FEE59D"/>
-            <GradientStop Offset="1" Color="#00FEE59D"/>
-        </LinearGradientBrush>
         <DropShadowEffect x:Key="Shadow" Color="#090404" BlurRadius="10" ShadowDepth="3" Direction="270" Opacity="1"/>
         <Style TargetType="Button" x:Key="Plain">
             <Setter Property="Background" Value="Transparent"/>
@@ -126,49 +109,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style TargetType="RadioButton" x:Key="Edition">
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="#FFF3DA"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Grid Background="Transparent">
-                            <StackPanel VerticalAlignment="Bottom" Margin="{TemplateBinding Padding}">
-                                <Grid Height="57" Width="451" HorizontalAlignment="Center">
-                                    <local:MenuText x:Name="Label" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Height="57" Width="451"/>
-                                    <Path x:Name="HoverMark" Visibility="Hidden" IsHitTestVisible="False"
-                                          Height="4" Width="250" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2"
-                                          Fill="#CCFFD563" Stretch="Fill" Data="M0,4 14,1 250,0 238,3Z"/>
-                                    <Path x:Name="FocusMark" Visibility="Hidden" IsHitTestVisible="False"
-                                          Height="7" Width="330" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,1"
-                                          Fill="#FFFFE699" Stroke="#552408" StrokeThickness="1.2" Stretch="Fill"
-                                          Data="M0,5 18,1 330,0 312,5Z"/>
-                                </Grid>
-                                <local:MenuText Text="{Binding Path=(AutomationProperties.HelpText), RelativeSource={RelativeSource TemplatedParent}}"
-                                                Height="25" Width="490" Margin="0,8,0,16"/>
-                            </StackPanel>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="HoverMark" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="Label" Property="Lit" Value="True"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Label" Property="Lit" Value="True"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="HoverMark" Property="Visibility" Value="Collapsed"/>
-                                <Setter TargetName="FocusMark" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="Label" Property="Lit" Value="True"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="RadioButton" x:Key="Jak2Choice">
-            <Setter Property="GroupName" Value="Jak2Edition"/>
+        <Style TargetType="RadioButton" x:Key="EditionChoice">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
@@ -263,93 +204,73 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <ControlTemplate x:Key="EditionPlate" TargetType="ContentControl">
+            <Grid Width="658" Height="84">
+                <Path Fill="#E3120E10" Stroke="#33170C" StrokeThickness="5" StrokeLineJoin="Round"
+                      Data="M2,43 26,9 312,6 329,2 346,6 632,9 656,43 634,75 345,77 329,82 313,77 24,75Z"/>
+                <Path Fill="#CA7232" Data="M3,43 26,9 315,6 303,11 28,14Z M655,43 632,9 343,6 355,11 630,14Z
+                                               M3,43 24,75 315,77 302,72 26,71Z M655,43 634,75 343,77 356,72 632,71Z"/>
+                <Path Fill="#FED279" Data="M15,27 26,9 277,7 28,12Z M643,27 632,9 381,7 630,12Z
+                                               M23,68 27,71 282,73 26,74Z M635,68 631,71 376,73 632,74Z"/>
+                <ContentPresenter/>
+                <Grid HorizontalAlignment="Center" Width="76" Height="84" IsHitTestVisible="False">
+                    <Path Stroke="#48250D" StrokeThickness="3" Fill="#AB5623"
+                              Data="M38,1 51,8 69,20 74,42 68,65 38,83 8,65 2,42 7,20Z"/>
+                    <Path Fill="#FFD776" Data="M5,43 8,20 38,3 66,20 68,28 62,21 38,12 16,22Z"/>
+                    <Ellipse Fill="#160F19" Stroke="#4A200D" StrokeThickness="3" Width="59" Height="59"/>
+                    <ContentPresenter Content="{TemplateBinding Tag}" Width="48" Height="48"/>
+                </Grid>
+            </Grid>
+        </ControlTemplate>
     </Window.Resources>
     <Viewbox>
         <Grid x:Name="Stage" Width="1200" Height="675" ClipToBounds="True">
-            <Grid Clip="M0,0 L664,0 536,675 0,675Z" Background="#407F78">
-                <Image Source="Art/Faithful.jpg" HorizontalAlignment="Left" Width="720" Stretch="UniformToFill"/>
-                <Rectangle>
-                    <Rectangle.Fill>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Offset="0" Color="#6C100910"/>
-                            <GradientStop Offset=".22" Color="#00100910"/>
-                            <GradientStop Offset=".46" Color="#00100910"/>
-                            <GradientStop Offset=".70" Color="#B12D0E08"/>
-                            <GradientStop Offset=".81" Color="#E61C0B09"/>
-                            <GradientStop Offset="1" Color="#F323100A"/>
-                        </LinearGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
-                <Rectangle x:Name="FaithfulShade" Fill="#201C1C"/>
-            </Grid>
-            <Grid Clip="M664,0 L1200,0 1200,675 536,675Z" Background="#407F78">
-                <Image Source="Art/Reimagined.jpg" HorizontalAlignment="Right" Width="720" Stretch="UniformToFill"/>
-                <Rectangle>
-                    <Rectangle.Fill>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Offset="0" Color="#6C100910"/>
-                            <GradientStop Offset=".22" Color="#00100910"/>
-                            <GradientStop Offset=".46" Color="#00100910"/>
-                            <GradientStop Offset=".70" Color="#B12D0E08"/>
-                            <GradientStop Offset=".81" Color="#E61C0B09"/>
-                            <GradientStop Offset="1" Color="#F323100A"/>
-                        </LinearGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
-                <Rectangle x:Name="ReimaginedShade" Fill="#201C1C"/>
-            </Grid>
-            <Path Stroke="{StaticResource SeamDark}" StrokeThickness="10" Data="M664,0 L536,675"/>
-            <Path Stroke="{StaticResource SeamGold}" StrokeThickness="5" Data="M664,0 L536,675"/>
-            <Path Stroke="{StaticResource SeamLight}" StrokeThickness="2" Data="M662,0 L534,675"/>
             <Grid x:Name="Home">
-                <Canvas x:Name="Embers" IsHitTestVisible="False"/>
-                <Image x:Name="FirstLogo" Source="Art/ReJak.png" Width="440" VerticalAlignment="Top" Margin="0,37,0,0"
-                       RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False"/>
-                <RadioButton x:Name="Faithful" Style="{StaticResource Edition}" Content="Faithful"
-                             AutomationProperties.Name="Faithful" AutomationProperties.HelpText="Classic / Current saves"
-                             HorizontalAlignment="Left" Margin="0,57,0,136" Width="665" Clip="M0,0 L653,0 562,482 0,482 Z"
-                             Padding="0,0,93,5" Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
-                <RadioButton x:Name="Reimagined" Style="{StaticResource Edition}" Content="Reimagined"
-                             AutomationProperties.Name="Reimagined" AutomationProperties.HelpText="New areas / Sunspire"
-                             HorizontalAlignment="Right" Margin="0,57,0,136" Width="640" Padding="28,0,0,5" Clip="M93,0 L640,0 640,482 2,482 Z"
-                             Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
-                <Grid x:Name="SequelScene" Visibility="Collapsed" Background="#100E0F" IsHitTestVisible="False">
-                    <Image x:Name="SequelTitle" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <Grid Background="#100E0F" IsHitTestVisible="False">
+                    <Image x:Name="GameScene" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <!-- The menu sits here. This also covers the game's own Start prompt. -->
                     <Rectangle>
                         <Rectangle.Fill>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Offset=".55" Color="#000A0808"/>
+                                <GradientStop x:Name="SceneFade" Offset=".55" Color="#000A0808"/>
                                 <GradientStop Offset=".76" Color="#FF100D0D"/>
                                 <GradientStop Offset="1" Color="#FF100D0D"/>
                             </LinearGradientBrush>
                         </Rectangle.Fill>
                     </Rectangle>
                 </Grid>
-                <Grid x:Name="Jak2Editions" Visibility="Collapsed" HorizontalAlignment="Center"
-                      VerticalAlignment="Bottom" Width="658" Height="84" Margin="0,0,0,145">
-                    <Path Fill="#E3120E10" Stroke="#33170C" StrokeThickness="5" StrokeLineJoin="Round"
-                          Data="M2,43 26,9 312,6 329,2 346,6 632,9 656,43 634,75 345,77 329,82 313,77 24,75Z"/>
-                    <Path Fill="#CA7232" Data="M3,43 26,9 315,6 303,11 28,14Z M655,43 632,9 343,6 355,11 630,14Z
-                                                       M3,43 24,75 315,77 302,72 26,71Z M655,43 634,75 343,77 356,72 632,71Z"/>
-                    <Path Fill="#FED279" Data="M15,27 26,9 277,7 28,12Z M643,27 632,9 381,7 630,12Z
-                                                       M23,68 27,71 282,73 26,74Z M635,68 631,71 376,73 632,74Z"/>
-                    <RadioButton x:Name="Jak2Original" Style="{StaticResource Jak2Choice}" Content="Original"
-                                 HorizontalAlignment="Left" Width="276" Height="65" Margin="23,0,0,0"
-                                 AutomationProperties.Name="Jak II Original" AutomationProperties.HelpText="Original campaign saves"
-                                 Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
-                    <RadioButton x:Name="Jak2Reimagined" Style="{StaticResource Jak2Choice}" Content="Reimagined"
-                                 HorizontalAlignment="Right" Width="276" Height="65" Margin="0,0,23,0"
-                                 AutomationProperties.Name="Jak II Reimagined" AutomationProperties.HelpText="Separate campaign saves"
-                                 Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
-                    <Grid HorizontalAlignment="Center" Width="76" Height="84" IsHitTestVisible="False">
-                        <Path Stroke="#48250D" StrokeThickness="3" Fill="#AB5623"
-                              Data="M38,1 51,8 69,20 74,42 68,65 38,83 8,65 2,42 7,20Z"/>
-                        <Path Fill="#FFD776" Data="M5,43 8,20 38,3 66,20 68,28 62,21 38,12 16,22Z"/>
-                        <Ellipse Fill="#160F19" Stroke="#4A200D" StrokeThickness="3" Width="59" Height="59"/>
-                        <Image Source="Art/DarkEco.png" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <ContentControl x:Name="Jak1Editions" Visibility="Collapsed" Template="{StaticResource EditionPlate}" Focusable="False"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,145">
+                    <ContentControl.Tag>
+                        <local:MenuArt Icon="Cell"/>
+                    </ContentControl.Tag>
+                    <Grid>
+                        <RadioButton x:Name="Faithful" Style="{StaticResource EditionChoice}" GroupName="Jak1Edition" Content="Original"
+                                     HorizontalAlignment="Left" Width="276" Height="65" Margin="23,0,0,0"
+                                     AutomationProperties.Name="Jak 1 Original" AutomationProperties.HelpText="Original campaign saves"
+                                     Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
+                        <RadioButton x:Name="Reimagined" Style="{StaticResource EditionChoice}" GroupName="Jak1Edition" Content="Reimagined"
+                                     HorizontalAlignment="Right" Width="276" Height="65" Margin="0,0,23,0"
+                                     AutomationProperties.Name="Jak 1 Reimagined" AutomationProperties.HelpText="Separate campaign saves"
+                                     Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
                     </Grid>
-                </Grid>
+                </ContentControl>
+                <ContentControl x:Name="Jak2Editions" Visibility="Collapsed" Template="{StaticResource EditionPlate}" Focusable="False"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,145">
+                    <ContentControl.Tag>
+                        <Image Source="Art/DarkEco.png" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </ContentControl.Tag>
+                    <Grid>
+                        <RadioButton x:Name="Jak2Original" Style="{StaticResource EditionChoice}" GroupName="Jak2Edition" Content="Original"
+                                     HorizontalAlignment="Left" Width="276" Height="65" Margin="23,0,0,0"
+                                     AutomationProperties.Name="Jak II Original" AutomationProperties.HelpText="Original campaign saves"
+                                     Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
+                        <RadioButton x:Name="Jak2Reimagined" Style="{StaticResource EditionChoice}" GroupName="Jak2Edition" Content="Reimagined"
+                                     HorizontalAlignment="Right" Width="276" Height="65" Margin="0,0,23,0"
+                                     AutomationProperties.Name="Jak II Reimagined" AutomationProperties.HelpText="Separate campaign saves"
+                                     Checked="ChooseEdition" GotKeyboardFocus="FocusChoice"/>
+                    </Grid>
+                </ContentControl>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,23">
                     <StackPanel x:Name="PrimaryActions" Orientation="Horizontal" HorizontalAlignment="Center">
                         <Button x:Name="Play" Style="{StaticResource MenuButton}" Content="Play" Width="154" Height="56"

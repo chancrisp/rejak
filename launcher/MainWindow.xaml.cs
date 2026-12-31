@@ -38,6 +38,10 @@ public partial class MainWindow : Window
         store = new(installation);
         sounds = new(installation.Art);
         Closed += (_, _) => sounds.Dispose();
+        Activated += (_, _) => sounds.Stay();
+        Deactivated += (_, _) => sounds.Rest();
+        PreviewMouseMove += (_, _) => { if (IsActive) sounds.Stay(); };
+        PreviewMouseWheel += (_, _) => { if (IsActive) sounds.Stay(); };
         Closing += FinishSetup;
         var area = SystemParameters.WorkArea;
         Width = Math.Min(1120, Math.Min(area.Width * .95, area.Height * .95 * 16 / 9));
@@ -47,16 +51,15 @@ public partial class MainWindow : Window
         Faithful.IsChecked = true;
         (jak2Reimagined ? Jak2Reimagined : Jak2Original).IsChecked = true;
         InitializeSections(start);
-        if (SystemParameters.ClientAreaAnimation)
-            AddFireflies();
         Loaded += (_, _) => StartSetup();
         Closed += (_, _) => listener?.Dispose();
         Deactivated += (_, _) => { if (waiting is not null) StopWaiting(); };
-        PreviewKeyDown += (_, _) => usingPad = false;
-        PreviewMouseDown += (_, _) => usingPad = false;
+        PreviewKeyDown += (_, _) => { usingPad = false; sounds.Stay(); };
+        PreviewMouseDown += (_, _) => { usingPad = false; sounds.Stay(); };
         _ = new Gamepad(this, key =>
         {
             usingPad = true;
+            sounds.Stay();
             if (IgnorePad(key)) return;
             if (MenuNotice.IsVisible || key != Key.Escape || !(Home.IsVisible || Setup.IsVisible && importing is null && !SetupBack.IsVisible)) Navigate(key);
         }, repeatVertical: () => DebugMenu.IsVisible || ControlsMenu.IsVisible || AtlasPage.IsVisible || ReplayPage.IsVisible);
@@ -83,43 +86,12 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AddFireflies()
-    {
-        var random = new Random(47);
-        for (int i = 0; i < 18; i++)
-        {
-            int size = random.Next(3, 8);
-            var speck = new Ellipse
-            {
-                Width = size, Height = size, Opacity = 0,
-                Fill = new RadialGradientBrush(Colors.LightYellow, Color.FromArgb(0, 255, 180, 26))
-            };
-            Canvas.SetLeft(speck, random.Next(25, 1140));
-            Canvas.SetTop(speck, random.Next(262, 579));
-            Embers.Children.Add(speck);
-            var duration = TimeSpan.FromSeconds(random.Next(4, 9));
-            var delay = TimeSpan.FromMilliseconds(random.Next(0, 4100));
-            var drift = new TranslateTransform();
-            speck.RenderTransform = drift;
-            drift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -110, duration)
-                { BeginTime = delay, RepeatBehavior = RepeatBehavior.Forever });
-            speck.BeginAnimation(OpacityProperty, new DoubleAnimation(0, .9, duration / 2)
-                { BeginTime = delay, AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
-        }
-    }
-
     private void FocusChoice(object sender, KeyboardFocusChangedEventArgs e) =>
         ((RadioButton)sender).IsChecked = true;
 
     private void ChooseEdition(object sender, RoutedEventArgs e)
     {
         if (IsLoaded) sounds.Adjust();
-        if (section == GameTitle.Jak1)
-        {
-            bool faithful = Selected == Edition.Faithful;
-            Fade(FaithfulShade, faithful ? 0 : .34);
-            Fade(ReimaginedShade, faithful ? .34 : 0);
-        }
         AutomationProperties.SetName(Play, $"Play {EditionName}");
         AutomationProperties.SetName(ReplayButton, $"Replay {EditionName}");
         AutomationProperties.SetName(Settings, $"{EditionName} settings");
@@ -127,15 +99,6 @@ public partial class MainWindow : Window
         AutomationProperties.SetName(AtlasButton, $"{EditionName} atlas");
         AutomationProperties.SetName(Trophies, $"{EditionName} trophies");
         AutomationProperties.SetName(DebugMode, sequel ? $"{EditionName} Debug Mode" : "Debug Mode");
-    }
-
-    private static void Fade(FrameworkElement layer, double target)
-    {
-        double start = layer.Opacity;
-        layer.Opacity = target;
-        if (layer.IsLoaded && SystemParameters.ClientAreaAnimation)
-            layer.BeginAnimation(OpacityProperty, new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(180))
-                { FillBehavior = FillBehavior.Stop });
     }
 
     private void CheckIdle(GameTitle? launchTitle = null)
@@ -338,7 +301,7 @@ public partial class MainWindow : Window
             if (key is Key.Down or Key.Up)
             {
                 if (Setup.IsVisible) (SetupRetry.IsVisible ? SetupRetry : SetupBrowse).Focus();
-                else if (key == Key.Down && Jak2Editions.IsVisible) SelectedJak2Choice.Focus();
+                else if (key == Key.Down && Choices is not null) SelectedChoice.Focus();
                 else (key == Key.Down ? Play : Settings).Focus();
                 return;
             }
@@ -399,33 +362,23 @@ public partial class MainWindow : Window
                     target.Focus();
                     break;
                 }
-                if (Jak2Editions.IsVisible)
+                if (Choices is { } choices)
                 {
-                    (key == Key.Left ? Jak2Original : Jak2Reimagined).Focus();
+                    (key == Key.Left ? choices.Original : choices.Reimagined).Focus();
                     break;
                 }
-                if (sequel || (GamePicker.IsVisible && key == Key.Right && Reimagined.IsChecked == true))
-                {
-                    StepGame(key == Key.Right);
-                    break;
-                }
-                var choice = key == Key.Left ? Faithful : Reimagined;
-                if (!choice.IsEnabled) break;
-                choice.IsChecked = true;
-                choice.Focus();
+                StepGame(key == Key.Right);
                 break;
             case Key.Up:
                 if (page >= 0) Play.Focus();
-                else if (Jak2Editions.IsVisible && !Jak2Editions.IsKeyboardFocusWithin) SelectedJak2Choice.Focus();
-                else if (GamePicker.IsVisible && (sequel || Faithful.IsFocused || Reimagined.IsFocused))
-                    SelectedTab.Focus();
-                else (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
+                else if (Choices is not null && !SelectedChoice.IsFocused) SelectedChoice.Focus();
+                else if (GamePicker.IsVisible) SelectedTab.Focus();
                 break;
             case Key.Down:
                 if (PrimaryActions.IsKeyboardFocusWithin)
                     (Play.IsFocused ? Settings : SeedButton.IsFocused ? Trophies : AtlasButton).Focus();
-                else if (page >= 0 && sequel) SelectedTab.Focus();
-                else if (page >= 0) (Selected == Edition.Faithful ? Faithful : Reimagined).Focus();
+                else if (page >= 0 && GamePicker.IsVisible) SelectedTab.Focus();
+                else if (page >= 0) SelectedChoice.Focus();
                 else Play.Focus();
                 break;
             case Key.F1: OpenSettings(this, new()); break;

@@ -54,7 +54,7 @@ internal static class EditionNames
 
     public static string Label(this Edition edition) => edition switch
     {
-        Edition.Faithful or Edition.Reimagined => edition.ToString(),
+        Edition.Reimagined => "Jak 1 Reimagined",
         Edition.Jak2Reimagined => "Jak II Reimagined",
         _ => edition.Game().Label(),
     };

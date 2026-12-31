@@ -14,7 +14,7 @@ You need 4 GB free for Jak 1 and 12 GB for each sequel, plus your ISOs. Already 
 
 ## Games
 
-- **[Jak 1](docs/rejak-windows.md#jak-1-editions):** the Faithful original, or Reimagined with the new Sunspire Aqueduct area.
+- **[Jak 1](docs/rejak-windows.md#jak-1-editions):** the original, or Reimagined with the new Sunspire Aqueduct area.
 - **[Jak II](docs/rejak-jak2.md):** Original, or Reimagined with Jet-Board races and Photo mode.
 - **[Jak 3](docs/rejak-jak3.md):** the full campaign, plus quick starts in the Wasteland vehicles.
 - **[The Last Seed](docs/rejak-windows.md#the-last-seed):** a short story that carries your choices across all three games.

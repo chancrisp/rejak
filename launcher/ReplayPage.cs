@@ -33,7 +33,7 @@ public partial class MainWindow
             bossFights = replayChapters.SelectMany(c => c.Entries).Where(e => e.Boss).ToArray();
             returnToJournal = fromJournal;
             replayImage = null;
-            ReplayEdition.Text = section == GameTitle.Jak1 ? "Jak 1 / " + EditionName : EditionName;
+            ReplayEdition.Text = EditionName;
             ReplayNote.Text = section == GameTitle.Jak2 && store.Read(Selected).ExtraCheckpoints
                 ? "Extra checkpoints on / Separate saves / Trophies off" : "Separate saves / Trophies off";
             ReplayBack.Width = PromptLabelWidth(section, "Back", ReplayBack.Height, 109);

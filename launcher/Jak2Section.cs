@@ -11,14 +11,25 @@ public partial class MainWindow
     private bool sequel => section != GameTitle.Jak1;
     private (GameTitle Title, Button Tab)[] tabs = [];
     private Button SelectedTab => tabs.First(entry => entry.Title == section).Tab;
-    private RadioButton SelectedJak2Choice => Selected == Edition.Jak2Reimagined ? Jak2Reimagined : Jak2Original;
+    private (RadioButton Original, RadioButton Reimagined)? Choices => section switch
+    {
+        GameTitle.Jak1 => (Faithful, Reimagined),
+        GameTitle.Jak2 => (Jak2Original, Jak2Reimagined),
+        _ => null,
+    };
+    private RadioButton SelectedChoice =>
+        Choices is { } pair && pair.Reimagined.IsChecked == true ? pair.Reimagined : Choices!.Value.Original;
 
     private void InitializeSections(GameTitle start)
     {
         (GameTitle Title, Button Tab)[] choices =
             [(GameTitle.Jak1, Jak1Tab), (GameTitle.Jak2, Jak2Tab), (GameTitle.Jak3, Jak3Tab)];
         tabs = choices.Where(t => t.Title == GameTitle.Jak1 || installation.HasSource(t.Title)).ToArray();
-        if (tabs.Length == 1) return;
+        if (tabs.Length == 1)
+        {
+            ShowSection(GameTitle.Jak1);
+            return;
+        }
         foreach (var choice in choices)
             ((StackPanel)choice.Tab.Parent).Visibility = tabs.Contains(choice) ? Visibility.Visible : Visibility.Collapsed;
 
@@ -87,13 +98,12 @@ public partial class MainWindow
     {
         section = title;
         Stage.SetValue(MenuArt.TitleProperty, title);
-        Jak1Mark.Visibility = sequel ? Visibility.Collapsed : Visibility.Visible;
-        Jak2Mark.Visibility = Jak2Editions.Visibility =
-            title == GameTitle.Jak2 ? Visibility.Visible : Visibility.Collapsed;
-        Jak3Mark.Visibility = title == GameTitle.Jak3 ? Visibility.Visible : Visibility.Collapsed;
-        SequelScene.Visibility = sequel ? Visibility.Visible : Visibility.Collapsed;
-        SequelTitle.Source = sequel ? (ImageSource)Resources[$"{title}Title"] : null;
-        FirstLogo.Visibility = Embers.Visibility = Faithful.Visibility = Reimagined.Visibility = Jak1Mark.Visibility;
+        static Visibility When(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+        Jak1Mark.Visibility = Jak1Editions.Visibility = When(title == GameTitle.Jak1);
+        Jak2Mark.Visibility = Jak2Editions.Visibility = When(title == GameTitle.Jak2);
+        Jak3Mark.Visibility = When(title == GameTitle.Jak3);
+        GameScene.Source = (ImageSource)Resources[$"{title}Title"];
+        SceneFade.Offset = title == GameTitle.Jak1 ? .66 : .55; // Its logo reaches further down.
         Title = sequel ? $"ReJak - {title.Label()}" : "ReJak";
         foreach (var t in tabs)
             AutomationProperties.SetItemStatus(t.Tab, t.Title == title ? "Selected" : "");
