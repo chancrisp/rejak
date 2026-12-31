@@ -50,7 +50,7 @@ using (var sound = new MenuSounds(Path.Combine(root, "out", "launcher")))
         Check(!inFlight[slot], "Reused a buffer still owned by Windows.");
         inFlight[slot] = true;
         for (int f = 0; f < Frames; f++, cursor++)
-            if (buffers[slot][2 * f] != (cursor < samples.Length ? samples[cursor] : 0))
+            if (buffers[slot][2 * f] != (cursor < samples.Length ? samples[cursor] / 4 : 0))
                 throw new InvalidOperationException("Discontinuity after batched completions.");
     }
     Check(cursor >= samples.Length, "Last frames missing from the refill.");
@@ -69,7 +69,7 @@ foreach (var cue in Enum.GetValues<Cue>())
         Check(sound.MixBlock(output), $"Early end of {cue}.");
         for (int f = 0; f < Frames; ++f)
         {
-            int expected = start + f < samples.Length ? samples[start + f] : 0;
+            int expected = start + f < samples.Length ? samples[start + f] / 4 : 0;
             if (output[2 * f] != expected || output[2 * f + 1] != expected)
                 throw new InvalidOperationException($"{cue} frame {start + f} changed or stacked.");
         }
@@ -82,16 +82,16 @@ using (var sound = new MenuSounds(Path.Combine(root, "out", "launcher")))
     Check(sound.EnqueueVoice(Cue.Move, 100, false), "First move dropped.");
     Check(!sound.EnqueueVoice(Cue.Move, 110, false), "Debounce missed.");
     Check(sound.EnqueueVoice(Cue.Confirm, 110, false), "Distinct cue dropped.");
-    Check(sound.MixBlock(output) && output[^1] == 12400, "Distinct cues should overlap.");
+    Check(sound.MixBlock(output) && output[^1] == 3100, "Distinct cues should overlap.");
     Check(sound.EnqueueVoice(Cue.Move, 130, false), "Started cue blocked a later move.");
-    Check(sound.MixBlock(output) && output[^1] == 18600, "Later move missing.");
+    Check(sound.MixBlock(output) && output[^1] == 4650, "Later move missing.");
     for (int i = 0; i < 48; i++)
     {
         int last = output[^1];
         Check(sound.EnqueueVoice(Cue.Confirm, 160 + i * 30, false), "No free voice.");
         Check(sound.MixBlock(output), "Dropped block under rapid input.");
         Check(output[0] == last, "Abrupt cutoff at a block boundary.");
-        Check(output.All(s => s >= 0 && s <= 4 * 6200), "Overlapping cues exceeded headroom.");
+        Check(output.All(s => s >= 0 && s <= 6200), "Overlapping cues exceeded headroom.");
     }
     sound.Dispose();
     Check(!sound.EnqueueVoice(Cue.Back, 2000, false), "Disposed mixer accepted input.");

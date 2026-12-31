@@ -22,6 +22,7 @@ public sealed class MenuSounds : IDisposable
     private const int MaxActiveVoices = 4; // Superseded voices fade out on top of these
     private const int MaxVoices = MaxActiveVoices * 2;
     private const int FadeOutFrames = 192; // 4 ms click-free voice replacement ramp
+    private const int Quieter = 4; // The disc's own level is loud next to other programs
     private const int RepeatDebounceMs = 25;
     private const int IdleCloseMs = 5000; // Avoids restarting the device for each cue
     private const int StalledDeviceMs = 1000;
@@ -315,7 +316,7 @@ public sealed class MenuSounds : IDisposable
         }
 
         for (int i = 0; i < BufferSamples; i++)
-            destination[i] = (short)Math.Clamp(mixScratch[i], short.MinValue, short.MaxValue);
+            destination[i] = (short)Math.Clamp(mixScratch[i] / Quieter, short.MinValue, short.MaxValue);
         return true;
     }
 
