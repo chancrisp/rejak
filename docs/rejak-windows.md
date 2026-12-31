@@ -40,6 +40,8 @@ Enter starts the game from **Original**, **Reimagined** or **Play**. F1 opens th
 
 **Smooth movement** is off by default. In Settings, turn it on for finer left-stick control when walking. The game scales the range outside the stick deadzone from zero to full speed. With a 30% deadzone, a 65% stick reading gives 50% movement input. The camera, triggers and button bindings stay the same. A 100% deadzone disables movement with this option on. Turn the option off and save before using a profile with an older build.
 
+**PS2 look** draws all three games at their original PS2 pixel size, without modern smoothing or texture sharpening, and with the original detail distances, shadows and particles. **PS2** shows the plain pixels. **PS2 + TV** looks like an old tube TV, with fine scanlines that are easiest to see above 1080p. Both run at up to 60 FPS with anti-aliasing off. Your own frame rate and anti-aliasing return when you choose **Off**. The picture keeps your usual screen shape. Reimagined keeps its new lighting and areas. Each mode saves its own choice.
+
 **Saturation** adjusts color intensity without changing resolution or texture detail. Drag the slider or use Left/Right. The background previews the change. Click **PS2** for a softer, PS2-inspired palette at 75%. At 0% the game is grayscale. At 100% it uses the default colors. Each mode saves its own setting. Before using a profile with an older build, set saturation back to 100% and save.
 
 Once the game opens, click the title screen or press **Enter**. Choose **New Game**, then select an empty save slot. **Load Game** resumes an existing slot.
@@ -278,9 +280,9 @@ Debug Mode also uses `out/launcher/scenes/DebugLettering.png` from `python launc
 
 ### Making the download
 
-Run `launcher/package.ps1` in an x64 Developer PowerShell with Python 3 on the build machine. Each run writes `ReJak.zip` and `ReJak.zip.sha256` under a new `out/package/v0.2.1-beta-*` folder. Nothing is uploaded. The last step checks the compressed contents, version and checksum. To repeat that check, run `python -B launcher/tests/verify-package.py path/to/ReJak.zip v0.2.1-beta` from the project root.
+Run `launcher/package.ps1` in an x64 Developer PowerShell with Python 3 on the build machine. Each run writes `ReJak.zip` and `ReJak.zip.sha256` under a new `out/package/v0.2.3-beta-*` folder. Nothing is uploaded. The last step checks the compressed contents, version and checksum. To repeat that check, run `python -B launcher/tests/verify-package.py path/to/ReJak.zip v0.2.3-beta` from the project root.
 
-The [Beta 0.2.1 package](releases/v0.2.1.md) includes one Windows x64 game program, the self-contained launcher, importer, map reader, trilogy project files and licenses. The packager generates room lists and text IDs from the staged source. It checks for disc files, saves, local identities and missing native runtime dependencies. Players need no Python or development tools. Each game builds its own maps, mission list and menu artwork from the player's disc.
+The [Beta 0.2.3 package](releases/v0.2.3.md) includes one Windows x64 game program, the self-contained launcher, importer, map reader, trilogy project files and licenses. The packager generates room lists and text IDs from the staged source. It checks for disc files, saves, local identities and missing native runtime dependencies. Players need no Python or development tools. Each game builds its own maps, mission list and menu artwork from the player's disc.
 
 For a local release check, extract the ZIP in a separate folder and use a fresh test profile. Verify that each game tab is available before importing anything. Set up each game, reopen the launcher and check that setup stays complete. From the project root, point the launcher checks at the downloaded build's generated maps and lettering.
 
