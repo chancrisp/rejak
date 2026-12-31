@@ -74,9 +74,15 @@ foreach ($title in $titles) {
     $files += "atlas/$title.json"
 }
 
-# The launcher rebuilds the player's game files when this changes.
+# The launcher rebuilds the player's game files when this changes. The importer and map reader count by
+# their source, because the programs also hold the commit and build time, which change every release.
+$tools = 'common', 'decompiler', 'goalc', 'game/sound', 'game/common', 'third-party', 'scripts/rejak/atlas-mesh.cpp', 'CMakeLists.txt'
+if (git -C $root status --porcelain --untracked-files=no -- $tools) { throw 'Commit the changes to the setup tools first.' }
+$trees = git -C $root rev-parse @($tools | ForEach-Object { "HEAD:$_" })
+if ($LASTEXITCODE -ne 0) { throw 'Git could not identify the setup tools.' }
 $hash = [Security.Cryptography.IncrementalHash]::CreateHash('SHA256')
-foreach ($file in @($files | ForEach-Object { "data/$_" }) + 'bin/extractor.exe' + 'bin/rejak-atlas.exe') {
+$hash.AppendData([Text.Encoding]::UTF8.GetBytes("$($trees -join "`n")`n"))
+foreach ($file in $files | ForEach-Object { "data/$_" }) {
     $hash.AppendData([Text.Encoding]::UTF8.GetBytes("$file`n"))
     $hash.AppendData([IO.File]::ReadAllBytes("$folder/$file"))
 }
@@ -84,6 +90,9 @@ foreach ($file in 'DiscArt.cs', 'DiscSounds.cs', 'ReplayLibrary.cs', 'Download/D
     $hash.AppendData([IO.File]::ReadAllBytes("$root/launcher/$file"))
 }
 $build = [BitConverter]::ToString($hash.GetHashAndReset()).Replace('-', '').Substring(0, 16).ToLowerInvariant()
+# Beta 0.2 named the same game files differently. Keep its name so those players don't rebuild.
+$known = @{ '5542b799a19a050c' = '516136d3eaf5d6c9' }
+if ($known[$build]) { $build = $known[$build] }
 [IO.File]::WriteAllText("$folder/data/build-id.txt", "$build`n")
 
 $dotnet = Split-Path (Get-Command dotnet).Source
